@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taste</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <nav class="site-tabs" aria-label="Sections"><a href="/" aria-current="page">Training</a><a href="/playground">Playground</a></nav>
+  <main id="round" class="round" hidden>
+    <header class="top">
+      <div class="top-line">
+        <span class="tag"><span class="tag-label">Medium</span> <span id="medium"></span></span>
+        <span class="tag"><span class="tag-label">Platform</span> <span id="platform"></span></span>
+        <span class="tag"><span class="tag-label">Context</span> <span id="context"></span></span>
+        <span id="progress" class="progress"></span>
+      </div>
+      <h1 id="question"></h1>
+      <p id="varies" class="varies"></p>
+    </header>
+
+    <section id="options" class="options" aria-label="Options"></section>
+
+    <div id="motion" class="motion" hidden>
+      <button type="button" id="motion-play" class="quiet" title="Play or pause the demonstration">Play <kbd>Space</kbd></button>
+      <input id="motion-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub through the motion (← and → step)">
+      <span id="motion-time" class="motion-time">0.00s</span>
+      <button type="button" id="motion-try" class="quiet" aria-pressed="true" title="Stop at the start so you can try the options yourself; Play runs the demonstration">Try it yourself</button>
+      <div id="motion-speeds" class="speeds" role="group" aria-label="Speed">
+        <button type="button" class="quiet" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" class="quiet" data-speed="0.5" aria-pressed="false">½×</button>
+        <button type="button" class="quiet" data-speed="0.25" aria-pressed="false">¼×</button>
+        <button type="button" class="quiet" data-speed="0.1" aria-pressed="false">⅒×</button>
+      </div>
+    </div>
+
+    <footer class="bottom">
+      <label class="visually-hidden" for="overall-feedback">Why you chose as you did</label>
+      <textarea id="overall-feedback" rows="1" placeholder="Why? What makes it good, or the others bad (optional)"></textarea>
+      <button type="button" id="sketch-idea" class="quiet" aria-pressed="false" title="Draw an idea on a blank canvas">Sketch</button>
+      <button type="button" id="compare" class="quiet" title="Compare the options one at a time at full size; ← and → switch">Full size <kbd>F</kbd></button>
+      <button type="button" id="replay-all" class="quiet" title="Replay every option">Replay <kbd>R</kbd></button>
+      <button type="button" id="skip" class="quiet">Skip</button>
+      <button type="button" id="none" class="secondary" aria-pressed="false">None of these</button>
+      <button type="button" id="submit" class="primary">Submit <kbd>⌘↵</kbd></button>
+      <span id="error" class="error" role="alert"></span>
+    </footer>
+  </main>
+
+  <main id="waiting" class="waiting" hidden>
+    <p id="waiting-text">No rounds waiting.</p>
+    <p class="waiting-detail">New rounds appear here as soon as Claude adds them.</p>
+  </main>
+
+  <dialog id="viewer" class="viewer" aria-label="Full-size option">
+    <div class="viewer-bar">
+      <button type="button" id="viewer-prev" class="quiet" aria-label="Previous option">←</button>
+      <span id="viewer-title"></span>
+      <button type="button" id="viewer-next" class="quiet" aria-label="Next option">→</button>
+      <span class="spacer"></span>
+      <button type="button" id="viewer-replay" class="quiet">Replay <kbd>R</kbd></button>
+      <button type="button" id="viewer-choose" class="secondary">Choose</button>
+      <button type="button" id="viewer-close" class="quiet">Close</button>
+    </div>
+    <div id="viewer-stage" class="viewer-stage"></div>
+  </dialog>
+
+  <dialog id="sketch" class="viewer" aria-label="Sketch">
+    <div class="viewer-bar">
+      <span id="sketch-title"></span>
+      <span class="spacer"></span>
+      <div id="sketch-colors" class="colors" role="group" aria-label="Pen colour">
+        <button type="button" class="swatch" data-color="#ff3b30" aria-label="Red" aria-pressed="true"></button>
+        <button type="button" class="swatch" data-color="#1d1d1f" aria-label="Black" aria-pressed="false"></button>
+        <button type="button" class="swatch" data-color="#0a84ff" aria-label="Blue" aria-pressed="false"></button>
+      </div>
+      <button type="button" id="sketch-undo" class="quiet">Undo <kbd>⌘Z</kbd></button>
+      <button type="button" id="sketch-clear" class="quiet">Clear</button>
+      <button type="button" id="sketch-done" class="primary">Done <kbd>Esc</kbd></button>
+    </div>
+    <div id="sketch-stage" class="viewer-stage"></div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "taste",
+  "owner": { "name": "Forrest Boyer" },
+  "plugins": [
+    {
+      "name": "taste",
+      "source": "./plugin",
+      "description": "Learns a person's visual and interaction taste from choices between design options, keeps it in a separate taste library, and designs from it."
+    }
+  ]
+}

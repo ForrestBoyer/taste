@@ -1,0 +1,279 @@
+// Reads and writes a taste library: one folder per round under rounds/,
+// holding round.json and one HTML file per option. A round is pending until
+// round.json carries an answer. The library is one person's taste and lives
+// apart from this skill, which holds only the method.
+
+import { readFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+// What the design is built as. Rounds learned before media existed were all
+// web designs.
+export const MEDIA = ['web', 'ios', 'android', 'macos', 'windows', 'game'];
+export const DEFAULT_MEDIUM = 'web';
+// The device it is used on.
+export const PLATFORMS = ['desktop', 'mobile', 'tablet', 'tv', 'console', 'watch'];
+export const TOPIC_KINDS = ['components', 'combinations', 'concepts', 'layouts', 'patterns'];
+export const VERDICTS = ['chosen', 'none', 'skipped'];
+export const DEFAULT_VIEWPORTS = {
+  desktop: { width: 1280, height: 800 },
+  mobile: { width: 390, height: 844 },
+  tablet: { width: 820, height: 1180 },
+  tv: { width: 1920, height: 1080 },
+  console: { width: 1920, height: 1080 },
+  watch: { width: 205, height: 251 },
+};
+
+const TOPIC_PATTERN = new RegExp(`^(${TOPIC_KINDS.join('|')})/[a-z0-9]+(-[a-z0-9]+)*$`);
+const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const OPTION_ID_PATTERN = /^[a-z]$/;
+
+// The file that remembers which library this machine trains and designs from.
+export function pointerPath() {
+  const config = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+  return path.join(config, 'taste', 'library');
+}
+
+// The library to use: the one named on the command line, then TASTE_LIBRARY,
+// then the one this machine was last pointed at. Null when there is none.
+export function findLibrary(named) {
+  if (named) return path.resolve(named);
+  if (process.env.TASTE_LIBRARY) return path.resolve(process.env.TASTE_LIBRARY);
+  try {
+    const pointed = readFileSync(pointerPath(), 'utf8').trim();
+    return pointed ? path.resolve(pointed) : null;
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export function requireLibrary(named) {
+  const library = findLibrary(named);
+  if (library) return library;
+  console.error([
+    'No taste library to use. Either:',
+    '  node scripts/library.mjs init <folder>   start an empty one',
+    '  node scripts/library.mjs use <folder>    use one that exists',
+    '  or pass --library <folder>',
+  ].join('\n'));
+  process.exit(2);
+}
+
+export function roundsDir(library) {
+  return path.join(library, 'rounds');
+}
+
+// One file per topic, holding what is true everywhere down to what is true
+// only in one medium, platform or context.
+export function playgroundDir(library) {
+  return path.join(library, 'playground');
+}
+
+export function preferencePath(library, topic) {
+  return path.join(library, 'preferences', `${topic}.md`);
+}
+
+// Why the user likes what they like: the reasons that run across topics.
+export function whyPath(library) {
+  return path.join(library, 'preferences', 'why.md');
+}
+
+export function notesDir(library) {
+  return path.join(library, 'notes');
+}
+
+export function validateRound(round, folderName) {
+  const errors = [];
+  if (!round || typeof round !== 'object') return ['round.json is not an object'];
+  if (round.id !== folderName) errors.push(`id "${round.id}" does not match folder "${folderName}"`);
+  if (!ID_PATTERN.test(round.id ?? '')) errors.push('id must be lowercase words joined by hyphens');
+  if (!MEDIA.includes(round.medium)) errors.push(`medium must be one of ${MEDIA.join(', ')}`);
+  if (!PLATFORMS.includes(round.platform)) errors.push(`platform must be one of ${PLATFORMS.join(', ')}`);
+  if (!Array.isArray(round.topics) || round.topics.length === 0) {
+    errors.push('topics must list at least one topic');
+  } else {
+    for (const topic of round.topics) {
+      if (!TOPIC_PATTERN.test(topic)) errors.push(`topic "${topic}" must look like components/toggle`);
+    }
+  }
+  if (!ID_PATTERN.test(round.context ?? '')) {
+    errors.push('context must name the setting in lowercase words joined by hyphens, such as settings-list');
+  }
+  if (typeof round.question !== 'string' || !round.question.trim()) errors.push('question is required');
+  if (round.viewport !== undefined) {
+    const { width, height } = round.viewport ?? {};
+    if (!(width > 0 && height > 0)) errors.push('viewport needs positive width and height');
+  }
+  if (round.timelineMs !== undefined && !(Number.isFinite(round.timelineMs) && round.timelineMs > 0)) {
+    errors.push('timelineMs must be a positive number of milliseconds');
+  }
+  if (!Array.isArray(round.options) || round.options.length < 1 || round.options.length > 8) {
+    errors.push('options must hold 1 to 8 options');
+  } else {
+    const seen = new Set();
+    for (const option of round.options) {
+      if (!OPTION_ID_PATTERN.test(option.id ?? '')) errors.push(`option id "${option.id}" must be one letter`);
+      if (seen.has(option.id)) errors.push(`option id "${option.id}" is repeated`);
+      seen.add(option.id);
+      if (typeof option.file !== 'string' || option.file.includes('/') || !option.file.endsWith('.html')) {
+        errors.push(`option "${option.id}" needs an .html file in the round folder`);
+      }
+    }
+  }
+  if (round.answer != null) errors.push(...validateAnswer(round, round.answer));
+  return errors;
+}
+
+export function validateAnswer(round, answer) {
+  const errors = [];
+  const optionIds = (round.options ?? []).map((option) => option.id);
+  if (!VERDICTS.includes(answer?.verdict)) errors.push(`verdict must be one of ${VERDICTS.join(', ')}`);
+  const chosen = answer?.chosen ?? [];
+  if (!Array.isArray(chosen)) errors.push('chosen is a list of option ids');
+  else {
+    if (answer?.verdict === 'chosen' && chosen.length === 0) errors.push('a chosen verdict names at least one option');
+    if (answer?.verdict !== 'chosen' && chosen.length > 0) errors.push('only a chosen verdict names options');
+    if (new Set(chosen).size !== chosen.length) errors.push('chosen lists each option once');
+    for (const id of chosen) if (!optionIds.includes(id)) errors.push(`chosen names unknown option "${id}"`);
+  }
+  const order = answer?.shownOrder ?? [];
+  if (order.length !== optionIds.length || !optionIds.every((id) => order.includes(id))) {
+    errors.push('shownOrder lists every option once');
+  }
+  for (const [id, score] of Object.entries(answer?.scores ?? {})) {
+    if (!optionIds.includes(id)) errors.push(`score names unknown option "${id}"`);
+    if (!Number.isInteger(score) || score < 1 || score > 10) errors.push(`score for "${id}" must be a whole number from 1 to 10`);
+  }
+  for (const [key, strokes] of Object.entries(answer?.feedback?.sketches ?? {})) {
+    if (key !== 'overall' && !optionIds.includes(key)) errors.push(`sketch names unknown option "${key}"`);
+    // Sent as strokes; stored as the name of the drawing made from them.
+    const stored = typeof strokes === 'string' && strokes === `sketch-${key}.svg`;
+    if (!stored && !validStrokes(strokes)) errors.push(`sketch for "${key}" is not a list of strokes`);
+  }
+  const optionFeedback = answer?.feedback?.options ?? {};
+  for (const id of Object.keys(optionFeedback)) {
+    if (!optionIds.includes(id)) errors.push(`feedback names unknown option "${id}"`);
+  }
+  return errors;
+}
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+function validStrokes(strokes) {
+  return Array.isArray(strokes) && strokes.length > 0 && strokes.length <= 2000 && strokes.every((stroke) =>
+    COLOR.test(stroke?.color ?? '')
+    && Number.isFinite(stroke.width) && stroke.width > 0 && stroke.width < 200
+    && Array.isArray(stroke.points) && stroke.points.length > 0 && stroke.points.length <= 20000
+    && stroke.points.every((point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)));
+}
+
+function sketchSvg(strokes, { width, height }) {
+  const marks = strokes.map(({ color, width: weight, points }) => (points.length === 1
+    ? `<circle cx="${points[0][0]}" cy="${points[0][1]}" r="${weight / 2}" fill="${color}"/>`
+    : `<polyline points="${points.map((point) => point.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${weight}" stroke-linecap="round" stroke-linejoin="round"/>`));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n${marks.join('\n')}\n</svg>\n`;
+}
+
+// An option with its sketch laid over it, to open and see both together.
+function sketchedOption(html, svg) {
+  const overlay = `<div style="position:fixed;inset:0;pointer-events:none;z-index:2147483647">${svg}</div>`;
+  return html.includes('</body>') ? html.replace('</body>', `${overlay}</body>`) : html + overlay;
+}
+
+// Answers once named a single chosen option, or null, rather than a list.
+function chosenList(chosen) {
+  if (chosen == null) return [];
+  return typeof chosen === 'string' ? [chosen] : chosen;
+}
+
+async function readRound(library, folderName) {
+  const file = path.join(roundsDir(library), folderName, 'round.json');
+  const round = JSON.parse(await fs.readFile(file, 'utf8'));
+  round.medium ??= DEFAULT_MEDIUM;
+  if (round.answer) round.answer.chosen = chosenList(round.answer.chosen);
+  const errors = validateRound(round, folderName);
+  if (errors.length) throw new Error(`Round ${folderName} is invalid: ${errors.join('; ')}`);
+  return round;
+}
+
+export async function listRounds(library) {
+  let entries;
+  try {
+    entries = await fs.readdir(roundsDir(library), { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+  const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return Promise.all(folders.map((name) => readRound(library, name)));
+}
+
+export function isPending(round) {
+  return round.answer == null;
+}
+
+export function viewportOf(round) {
+  return round.viewport ?? DEFAULT_VIEWPORTS[round.platform];
+}
+
+export async function loadRoundWithHtml(library, round) {
+  const folder = path.join(roundsDir(library), round.id);
+  const options = await Promise.all(
+    round.options.map(async (option) => ({
+      ...option,
+      html: await fs.readFile(path.join(folder, option.file), 'utf8'),
+    })),
+  );
+  return { ...round, viewport: viewportOf(round), options };
+}
+
+export async function saveAnswer(library, id, answer) {
+  const rounds = await listRounds(library);
+  const round = rounds.find((candidate) => candidate.id === id);
+  if (!round) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
+  if (!isPending(round)) throw Object.assign(new Error(`Round "${id}" is already answered`), { status: 409 });
+  const clean = {
+    answeredAt: new Date().toISOString(),
+    verdict: answer?.verdict,
+    chosen: answer?.verdict === 'chosen' ? chosenList(answer.chosen) : [],
+    shownOrder: answer?.shownOrder,
+    scores: Object.fromEntries(Object.entries(answer?.scores ?? {}).filter(([, score]) => score != null)),
+    feedback: {
+      overall: trimText(answer?.feedback?.overall),
+      options: Object.fromEntries(
+        Object.entries(answer?.feedback?.options ?? {})
+          .map(([key, value]) => [key, trimText(value)])
+          .filter(([, value]) => value),
+      ),
+    },
+  };
+  const sketches = answer?.feedback?.sketches ?? {};
+  const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches } });
+  if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
+  const folder = path.join(roundsDir(library), id);
+  const viewport = viewportOf(round);
+  if (Object.keys(sketches).length) clean.feedback.sketches = {};
+  const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
+    .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
+  if (moments.length) clean.feedback.sketchAt = Object.fromEntries(moments);
+  for (const [key, strokes] of Object.entries(sketches)) {
+    const svg = sketchSvg(strokes, viewport);
+    await fs.writeFile(path.join(folder, `sketch-${key}.svg`), svg);
+    clean.feedback.sketches[key] = `sketch-${key}.svg`;
+    if (key === 'overall') continue;
+    const option = round.options.find((candidate) => candidate.id === key);
+    const html = await fs.readFile(path.join(folder, option.file), 'utf8');
+    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg));
+  }
+  const file = path.join(folder, 'round.json');
+  const temporary = `${file}.${process.pid}.tmp`;
+  await fs.writeFile(temporary, `${JSON.stringify({ ...round, answer: clean }, null, 2)}\n`);
+  await fs.rename(temporary, file);
+  return clean;
+}
+
+function trimText(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}

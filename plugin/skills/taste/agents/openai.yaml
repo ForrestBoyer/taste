@@ -1,0 +1,4 @@
+interface:
+  display_name: "Taste"
+  short_description: "Learn the user's design taste across web, apps and games, and design from it"
+  default_prompt: "Use $taste to run a taste training session."

@@ -1,0 +1,565 @@
+{
+  "sections": [
+    {
+      "name": "Overall direction",
+      "media": [
+        "*"
+      ],
+      "why": "The whole look and feel that every other choice should fit; judged on whole screens.",
+      "topics": [
+        {
+          "id": "concepts/visual-style",
+          "about": "The overall aesthetic, judged on complete screens"
+        },
+        {
+          "id": "concepts/chrome",
+          "about": "How much interface surrounds the content, and how loudly"
+        },
+        {
+          "id": "concepts/visual-hierarchy",
+          "about": "How emphasis leads the eye through a screen"
+        },
+        {
+          "id": "concepts/consistency",
+          "about": "How alike or varied related elements are across a screen"
+        }
+      ]
+    },
+    {
+      "name": "Foundations",
+      "media": [
+        "*"
+      ],
+      "why": "Shape every screen, so they inform the most later design.",
+      "topics": [
+        {
+          "id": "concepts/density",
+          "about": "Spacing, padding and how much fits on screen"
+        },
+        {
+          "id": "concepts/corner-radius",
+          "about": "Roundness of controls, cards and containers"
+        },
+        {
+          "id": "concepts/typography",
+          "about": "Typefaces, type scale, weight and line height"
+        },
+        {
+          "id": "concepts/color-palette",
+          "about": "Neutrals, accent use and saturation"
+        },
+        {
+          "id": "concepts/surfaces",
+          "about": "Separating layers: borders, shadows, fills and elevation"
+        },
+        {
+          "id": "concepts/iconography",
+          "about": "Icon style, weight and when to use icons over words"
+        },
+        {
+          "id": "concepts/dark-mode",
+          "about": "How the palette and surfaces translate to dark"
+        }
+      ]
+    },
+    {
+      "name": "Layouts",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "How screens are structured; each layout frames many components.",
+      "topics": [
+        {
+          "id": "concepts/grid-and-alignment",
+          "about": "Columns, alignment and how edges line up"
+        },
+        {
+          "id": "concepts/content-width",
+          "about": "How wide content runs and what fills extra space"
+        },
+        {
+          "id": "layouts/dashboard",
+          "about": "Overview screens of figures and recent activity"
+        },
+        {
+          "id": "layouts/list-detail",
+          "about": "A list beside or above the selected item"
+        },
+        {
+          "id": "layouts/settings-page",
+          "about": "Screens of grouped preferences"
+        },
+        {
+          "id": "layouts/form-page",
+          "about": "Screens built around entering information"
+        },
+        {
+          "id": "layouts/feed",
+          "about": "Scrolling streams of items"
+        },
+        {
+          "id": "layouts/article",
+          "about": "Long-form reading"
+        },
+        {
+          "id": "layouts/landing-page",
+          "about": "Marketing and introduction pages"
+        }
+      ]
+    },
+    {
+      "name": "Motion",
+      "media": [
+        "*"
+      ],
+      "why": "How the interface moves decides much of how it feels.",
+      "topics": [
+        {
+          "id": "concepts/easing",
+          "about": "Acceleration curves and springiness"
+        },
+        {
+          "id": "concepts/motion-duration",
+          "about": "How fast things move"
+        },
+        {
+          "id": "patterns/press-feedback",
+          "about": "What a control does the moment it is pressed"
+        },
+        {
+          "id": "patterns/hover-feedback",
+          "about": "Hover states on desktop"
+        },
+        {
+          "id": "patterns/page-transition",
+          "about": "Moving between screens"
+        },
+        {
+          "id": "patterns/expand-collapse",
+          "about": "Revealing and hiding content in place"
+        },
+        {
+          "id": "patterns/enter-exit",
+          "about": "How overlays, items and toasts appear and leave"
+        },
+        {
+          "id": "patterns/drag-feedback",
+          "about": "Lifting, moving and dropping things"
+        }
+      ]
+    },
+    {
+      "name": "Loading and feedback",
+      "media": [
+        "*"
+      ],
+      "why": "Waiting, success and failure are felt on every action.",
+      "topics": [
+        {
+          "id": "components/loading-indicator",
+          "about": "Spinners, bars and other in-progress signs"
+        },
+        {
+          "id": "patterns/skeleton",
+          "about": "Placeholder layouts while content loads"
+        },
+        {
+          "id": "patterns/progressive-loading",
+          "about": "How content arrives: all at once, staggered or streamed"
+        },
+        {
+          "id": "patterns/success-confirmation",
+          "about": "Showing that something worked"
+        },
+        {
+          "id": "patterns/error-state",
+          "about": "Failures, validation and recovery"
+        },
+        {
+          "id": "patterns/empty-state",
+          "about": "Screens with nothing in them yet"
+        },
+        {
+          "id": "components/toast",
+          "about": "Brief notices"
+        }
+      ]
+    },
+    {
+      "name": "Core controls",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "The parts people touch most.",
+      "topics": [
+        {
+          "id": "components/button",
+          "about": "Primary, secondary and quiet buttons"
+        },
+        {
+          "id": "components/text-input",
+          "about": "Fields, labels and placeholder text"
+        },
+        {
+          "id": "components/toggle",
+          "about": "On and off switches"
+        },
+        {
+          "id": "components/checkbox",
+          "about": "Multiple selection"
+        },
+        {
+          "id": "components/radio-button",
+          "about": "Single selection"
+        },
+        {
+          "id": "components/select",
+          "about": "Dropdowns and pickers"
+        },
+        {
+          "id": "components/slider",
+          "about": "Choosing within a range"
+        },
+        {
+          "id": "components/segmented-control",
+          "about": "Switching between a few views or values"
+        },
+        {
+          "id": "components/tabs",
+          "about": "Switching sections"
+        }
+      ]
+    },
+    {
+      "name": "Combinations",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "How components look and behave together, which can differ from how each looks alone.",
+      "topics": [
+        {
+          "id": "combinations/button-group",
+          "about": "Buttons side by side, such as primary with secondary"
+        },
+        {
+          "id": "combinations/input-with-button",
+          "about": "A field with its action, such as search or subscribe"
+        },
+        {
+          "id": "combinations/icon-with-label",
+          "about": "Icons paired with text"
+        },
+        {
+          "id": "combinations/form-row",
+          "about": "Label, field, help text and error together"
+        },
+        {
+          "id": "combinations/list-row",
+          "about": "Leading image, text, metadata and trailing action in one row"
+        },
+        {
+          "id": "combinations/card-with-actions",
+          "about": "Cards that carry their own controls"
+        },
+        {
+          "id": "combinations/mixed-controls",
+          "about": "Different controls sharing one panel"
+        },
+        {
+          "id": "combinations/status-on-content",
+          "about": "Badges and statuses placed on items"
+        }
+      ]
+    },
+    {
+      "name": "App chrome",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "The frame around content and how the app is navigated.",
+      "topics": [
+        {
+          "id": "patterns/navigation",
+          "about": "Sidebars, top bars and tab bars"
+        },
+        {
+          "id": "components/toolbar",
+          "about": "Rows of actions above content"
+        },
+        {
+          "id": "components/page-header",
+          "about": "Titles and actions at the top of a screen"
+        },
+        {
+          "id": "components/scroll-bar",
+          "about": "Scroll bars and scroll edges"
+        },
+        {
+          "id": "components/focus-ring",
+          "about": "Keyboard focus indication"
+        },
+        {
+          "id": "components/dialog",
+          "about": "Modal dialogs"
+        },
+        {
+          "id": "components/sheet",
+          "about": "Bottom and side sheets"
+        },
+        {
+          "id": "components/menu",
+          "about": "Context and overflow menus"
+        },
+        {
+          "id": "components/tooltip",
+          "about": "Hints on hover or long press"
+        }
+      ]
+    },
+    {
+      "name": "Native platforms",
+      "media": [
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "How a native app sits on its platform: how closely it follows the platform's own conventions, and the pieces only native apps have.",
+      "topics": [
+        {
+          "id": "concepts/platform-conventions",
+          "about": "How closely to follow the platform's own look and behaviour, against a custom identity"
+        },
+        {
+          "id": "components/navigation-bar",
+          "about": "The bar at the top of a native screen: title size, back control, actions"
+        },
+        {
+          "id": "components/tab-bar",
+          "about": "The bottom or side bar that switches between an app's main areas"
+        },
+        {
+          "id": "patterns/swipe-actions",
+          "about": "Actions revealed by swiping a row"
+        },
+        {
+          "id": "patterns/pull-to-refresh",
+          "about": "Refreshing content by pulling it down"
+        },
+        {
+          "id": "components/widget",
+          "about": "Glanceable views outside the app, such as home screen widgets"
+        }
+      ]
+    },
+    {
+      "name": "Content",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "How information itself is presented.",
+      "topics": [
+        {
+          "id": "components/list",
+          "about": "Rows of items"
+        },
+        {
+          "id": "components/card",
+          "about": "Grouped content in containers"
+        },
+        {
+          "id": "components/table",
+          "about": "Data in rows and columns"
+        },
+        {
+          "id": "components/badge",
+          "about": "Counts, statuses and tags"
+        },
+        {
+          "id": "components/avatar",
+          "about": "People and accounts"
+        },
+        {
+          "id": "components/chart",
+          "about": "Data visualization style"
+        }
+      ]
+    },
+    {
+      "name": "Explainers, walkthroughs and diagrams",
+      "media": [
+        "*"
+      ],
+      "why": "How ideas are explained rather than operated: pages that teach, sequences that guide, and pictures of how things fit together.",
+      "topics": [
+        {
+          "id": "concepts/visual-explanation",
+          "about": "When a small drawn figure explains instead of words, and how it is drawn"
+        },
+        {
+          "id": "layouts/explainer",
+          "about": "A page that teaches one idea, mixing prose, figures and interactive pieces"
+        },
+        {
+          "id": "layouts/walkthrough",
+          "about": "A guided sequence of steps, standalone or laid over a product"
+        },
+        {
+          "id": "patterns/step-progression",
+          "about": "Moving between steps: pacing, progress shown, going back and skipping"
+        },
+        {
+          "id": "components/callout",
+          "about": "Pointers, highlights and annotations that draw attention to part of something"
+        },
+        {
+          "id": "concepts/illustration-style",
+          "about": "Spot illustrations and figures: line, fill, colour and detail"
+        },
+        {
+          "id": "concepts/diagram-style",
+          "about": "The overall look of diagrams: line, fill, colour, type and how much is drawn"
+        },
+        {
+          "id": "layouts/diagram",
+          "about": "How a diagram is arranged: flow direction, grouping, spacing and reading order"
+        },
+        {
+          "id": "components/diagram-node",
+          "about": "Boxes, shapes and labels standing for things in a diagram"
+        },
+        {
+          "id": "components/connector",
+          "about": "Lines and arrows between nodes: routing, weight, heads and labels"
+        },
+        {
+          "id": "patterns/interactive-figure",
+          "about": "Figures the reader can play with: sliders, hover detail, stepping through states"
+        },
+        {
+          "id": "concepts/explanation-density",
+          "about": "How much is said and shown at once before the reader moves on"
+        }
+      ]
+    },
+    {
+      "name": "Flows",
+      "media": [
+        "web",
+        "ios",
+        "android",
+        "macos",
+        "windows"
+      ],
+      "why": "Multi-step experiences built from everything above.",
+      "topics": [
+        {
+          "id": "patterns/onboarding",
+          "about": "First run and setup"
+        },
+        {
+          "id": "patterns/forms",
+          "about": "Layout, grouping and validation of forms"
+        },
+        {
+          "id": "patterns/search",
+          "about": "Finding things"
+        },
+        {
+          "id": "patterns/settings",
+          "about": "Organizing preferences"
+        },
+        {
+          "id": "patterns/destructive-actions",
+          "about": "Deleting and other actions that are hard to undo"
+        },
+        {
+          "id": "patterns/notifications",
+          "about": "Alerts and inboxes"
+        }
+      ]
+    },
+    {
+      "name": "Games",
+      "media": [
+        "game"
+      ],
+      "why": "How a game looks, sounds in motion and responds: its feel and the interface laid over play.",
+      "topics": [
+        {
+          "id": "concepts/art-direction",
+          "about": "The overall look of the game world, judged on scenes"
+        },
+        {
+          "id": "concepts/game-feel",
+          "about": "How responsive and weighty control feels: acceleration, snap, follow-through"
+        },
+        {
+          "id": "layouts/hud",
+          "about": "The interface over play: what is shown, where and how much"
+        },
+        {
+          "id": "layouts/main-menu",
+          "about": "The first screen and the menus around play"
+        },
+        {
+          "id": "patterns/hit-feedback",
+          "about": "What happens on impact: flashes, pauses, particles, shake"
+        },
+        {
+          "id": "patterns/reward-feedback",
+          "about": "Celebrating progress: pickups, level-ups, unlocks"
+        },
+        {
+          "id": "components/health-bar",
+          "about": "Showing health, energy and other meters"
+        },
+        {
+          "id": "concepts/camera",
+          "about": "How the camera frames, follows and moves"
+        },
+        {
+          "id": "patterns/pause-menu",
+          "about": "Pausing and the menu it opens"
+        },
+        {
+          "id": "patterns/tutorial",
+          "about": "Teaching play: prompts, hints and first minutes"
+        },
+        {
+          "id": "components/inventory",
+          "about": "Showing and managing items"
+        }
+      ]
+    }
+  ],
+  "media": {
+    "*": "every medium",
+    "web": "websites and web apps",
+    "ios": "native iPhone and iPad apps",
+    "android": "native Android apps",
+    "macos": "native Mac apps",
+    "windows": "native Windows apps",
+    "game": "games, on any platform"
+  }
+}

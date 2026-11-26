@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// Serves the taste trial page and records answers into the library.
+// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>]
+
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { playgroundDir, isPending, listRounds, loadRoundWithHtml, saveAnswer, requireLibrary } from './lib/store.mjs';
+
+const { values: args } = parseArgs({
+  options: {
+    port: { type: 'string', default: '4747' },
+    host: { type: 'string', default: '127.0.0.1' },
+    library: { type: 'string' },
+  },
+});
+const library = requireLibrary(args.library);
+const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/app');
+const staticFiles = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/app.css': ['app.css', 'text/css; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/motion-clock.js': ['motion-clock.js', 'text/javascript; charset=utf-8'],
+  '/playground': ['playground.html', 'text/html; charset=utf-8'],
+};
+// The playground: every settled decision used together in one desktop and
+// one mobile app. It is built from the taste, so it lives in the library.
+const NO_PLAYGROUND = '<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px system-ui;color:#8e8e93;background:Canvas">Nothing here yet. It fills in as decisions settle.';
+const playgroundTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+// Sketches make answers larger than text alone.
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+// Changes each time the server starts, so an open page knows to reload.
+const VERSION = String(Date.now());
+
+async function state() {
+  const rounds = await listRounds(library);
+  const pending = rounds.filter(isPending);
+  return {
+    version: VERSION,
+    pending: pending.length,
+    answered: rounds.length - pending.length,
+    next: pending.length ? await loadRoundWithHtml(library, pending[0]) : null,
+  };
+}
+
+async function readBody(request) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw Object.assign(new Error('Answer is too large'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw Object.assign(new Error('Answer is not valid JSON'), { status: 400 });
+  }
+}
+
+function send(response, status, body, type = 'application/json; charset=utf-8') {
+  response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+  response.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
+}
+
+const server = http.createServer(async (request, response) => {
+  const { pathname } = new URL(request.url, 'http://localhost');
+  try {
+    if (request.method === 'GET' && staticFiles[pathname]) {
+      const [file, type] = staticFiles[pathname];
+      return send(response, 200, await fs.readFile(path.join(appDir, file)), type);
+    }
+    const playgroundMatch = pathname.match(/^\/playground\/([a-z0-9-]+\.(html|css|js|svg))$/);
+    if (request.method === 'GET' && playgroundMatch) {
+      const file = await fs.readFile(path.join(playgroundDir(library), playgroundMatch[1])).catch((error) => {
+        if (error.code === 'ENOENT' && playgroundMatch[2] === 'html') return NO_PLAYGROUND;
+        throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
+      });
+      return send(response, 200, file, playgroundTypes[path.extname(playgroundMatch[1])]);
+    }
+    if (request.method === 'GET' && pathname === '/api/state') {
+      return send(response, 200, await state());
+    }
+    const answerMatch = pathname.match(/^\/api\/rounds\/([a-z0-9-]+)\/answer$/);
+    if (request.method === 'POST' && answerMatch) {
+      const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
+      console.log(`answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
+      return send(response, 200, await state());
+    }
+    send(response, 404, { error: 'Not found' });
+  } catch (error) {
+    if (!error.status) console.error(error);
+    send(response, error.status ?? 500, { error: error.message });
+  }
+});
+
+server.listen(Number(args.port), args.host, () => {
+  console.log(`Taste training at http://${args.host === '0.0.0.0' ? 'localhost' : args.host}:${args.port}`);
+  console.log(`Library: ${library}`);
+});

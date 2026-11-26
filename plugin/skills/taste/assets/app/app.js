@@ -1,0 +1,683 @@
+const MEDIUM_NAMES = { web: 'Web', ios: 'iOS', android: 'Android', macos: 'macOS', windows: 'Windows', game: 'Game' };
+const POLL_MS = 2000;
+const el = (id) => document.getElementById(id);
+
+let round = null;
+let shown = [];
+// The options the user has chosen, or 'none' when they reject them all.
+let selection = new Set();
+let rejectAll = false;
+let scores = {};
+// Drawings keyed by option id, or 'overall' for one on a blank page: a list
+// of strokes in the option's own pixels.
+let sketches = {};
+// For a motion round, the moment each option was drawn on, in milliseconds.
+let sketchAt = {};
+let viewerIndex = 0;
+// Motion rounds run every option on one clock the page controls.
+let clockSource = '';
+const motion = { speed: 1, paused: false, time: 0, looping: false };
+const STEP_MS = 50;
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function shuffle(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// In a motion round the clock runs ahead of the option's own code.
+function frameHtml(option, startAt) {
+  if (!round.timelineMs) return option.html;
+  const config = JSON.stringify({ startAt, paused: motion.paused, speed: motion.speed });
+  const script = `<script>window.__motionClock=${config};\n${clockSource}</script>`;
+  const head = option.html.match(/<head[^>]*>/i);
+  if (!head) return script + option.html;
+  const at = head.index + head[0].length;
+  return option.html.slice(0, at) + script + option.html.slice(at);
+}
+
+function makeFrame(option, startAt = motion.time) {
+  const frame = document.createElement('iframe');
+  frame.sandbox = 'allow-scripts';
+  frame.option = option;
+  frame.time = startAt;
+  frame.srcdoc = frameHtml(option, startAt);
+  frame.title = `Option ${shown.indexOf(option) + 1}`;
+  frame.width = round.viewport.width;
+  frame.height = round.viewport.height;
+  return frame;
+}
+
+// Small viewports, such as a cropped component, may be enlarged to fill
+// the space; whole screens are only ever shrunk.
+const MAX_SCALE = 2;
+
+function fit(stage, frame, maxWidth, maxHeight, maxScale = 1) {
+  const { width, height } = round.viewport;
+  const scale = Math.min(maxScale, maxWidth / width, maxHeight / height);
+  stage.style.width = `${width * scale}px`;
+  stage.style.height = `${height * scale}px`;
+  frame.style.transform = `scale(${scale})`;
+}
+
+// Arrange the options in whichever number of columns shows them largest,
+// preferring side by side when the sizes are close.
+function bestGrid(count, areaWidth, areaHeight, lineHeight, gapX, gapY) {
+  const { width, height } = round.viewport;
+  let best = null;
+  for (let cols = count; cols >= 1; cols -= 1) {
+    const rows = Math.ceil(count / cols);
+    const cellWidth = (areaWidth - gapX * (cols - 1)) / cols;
+    const cellHeight = (areaHeight - gapY * (rows - 1)) / rows - lineHeight;
+    const scale = Math.min(MAX_SCALE, cellWidth / width, cellHeight / height);
+    if (!best || scale > best.scale * 1.15) best = { cols, cellWidth, cellHeight, scale };
+  }
+  return best;
+}
+
+function layout() {
+  if (!round) return;
+  const area = el('options');
+  const style = getComputedStyle(area);
+  const areaWidth = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const areaHeight = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  // The line under each option may wrap once the option is sized, so size
+  // twice, the second time with the line's height as it then is.
+  let lineHeight = 40;
+  for (let pass = 0; pass < 2; pass += 1) {
+    const grid = bestGrid(area.children.length, areaWidth, areaHeight, lineHeight, parseFloat(style.columnGap), parseFloat(style.rowGap));
+    area.style.gridTemplateColumns = `repeat(${grid.cols}, auto)`;
+    for (const card of area.children) {
+      const stage = card.querySelector('.stage');
+      fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, MAX_SCALE);
+      card.style.width = stage.style.width;
+    }
+    const tallest = Math.max(...[...area.querySelectorAll('.card-line')].map((line) => line.offsetHeight));
+    if (tallest + 8 <= lineHeight) break;
+    lineHeight = tallest + 8;
+  }
+  if (el('viewer').open) layoutViewer();
+}
+
+function renderRound(next, counts) {
+  round = next;
+  // Steps along a scale read best in order and labelled; other rounds are blind.
+  shown = next.ordered ? [...next.options] : shuffle(next.options);
+  selection = new Set();
+  rejectAll = false;
+  scores = {};
+  sketches = {};
+  sketchAt = {};
+  updateSketchButtons();
+  // Motion waits at the start for the user to try it; Play runs the demonstration.
+  Object.assign(motion, { speed: 1, paused: true, time: 0, looping: false });
+  el('motion').hidden = !next.timelineMs;
+  el('motion-scrub').max = String(next.timelineMs ?? 0);
+  updateMotionControls();
+  el('medium').textContent = MEDIUM_NAMES[next.medium] ?? next.medium;
+  el('platform').textContent = next.platform[0].toUpperCase() + next.platform.slice(1);
+  el('context').textContent = next.context.replaceAll('-', ' ');
+  el('question').textContent = next.question;
+  el('varies').textContent = next.varies ?? '';
+  el('varies').hidden = !next.varies;
+  el('overall-feedback').value = '';
+  el('error').textContent = '';
+  el('options').className = `options ${next.platform}`;
+  // A round of one asks the user to confirm a settled design: Yes or No.
+  const single = shown.length === 1;
+  el('none').textContent = single ? 'No' : 'None of these';
+  el('options').replaceChildren(
+    ...shown.map((option, index) => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.dataset.option = option.id;
+      card.innerHTML = `
+        <div class="stage"></div>
+        <div class="card-line">
+          <button type="button" class="choose secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}">${single ? 'Yes' : index + 1}</button>
+          ${option.label ? `<span class="option-label">${escapeHtml(option.label)}</span>` : ''}
+          <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
+            ${Array.from({ length: 10 }, (_, i) => `<button type="button" class="score-value" data-score="${i + 1}" aria-pressed="false">${i + 1}</button>`).join('')}
+          </div>
+          <button type="button" class="quiet sketch-toggle" aria-pressed="false" title="Draw on this option">Sketch</button>
+          <button type="button" class="quiet note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}">Why</button>
+          <button type="button" class="quiet expand" title="View full size" aria-label="View option ${index + 1} full size">⤢</button>
+        </div>
+        <label class="visually-hidden" for="feedback-${option.id}">Why option ${index + 1} works or doesn't</label>
+        <textarea id="feedback-${option.id}" rows="2" placeholder="Why ${index + 1} works, or doesn't" hidden></textarea>`;
+      card.querySelector('.stage').append(makeFrame(option));
+      card.querySelector('.choose').addEventListener('click', () => select(option.id));
+      card.querySelectorAll('.score-value').forEach((button) =>
+        button.addEventListener('click', () => setScore(card, option.id, Number(button.dataset.score))),
+      );
+      card.querySelector('.note-toggle').addEventListener('click', (event) => toggleNote(card, event.currentTarget));
+      card.querySelector('.expand').addEventListener('click', () => openViewer(index));
+      card.querySelector('.sketch-toggle').addEventListener('click', () => openSketch(option.id));
+      return card;
+    }),
+  );
+  updateProgress(counts);
+  updateSelection();
+  el('waiting').hidden = true;
+  el('round').hidden = false;
+  window.scrollTo(0, 0);
+  requestAnimationFrame(layout);
+}
+
+function updateProgress({ pending, answered }) {
+  const after = pending - 1;
+  el('progress').textContent = `${answered} answered · ${after} more waiting`;
+}
+
+// Reloading the document restarts its animations and timed states, such as a
+// loading sequence, from the beginning.
+function replay(frame, startAt = 0) {
+  frame.time = startAt;
+  frame.srcdoc = '';
+  frame.srcdoc = frameHtml(frame.option, startAt);
+}
+
+function allFrames() {
+  return [...el('options').querySelectorAll('iframe'), ...el('viewer-stage').querySelectorAll('iframe')];
+}
+
+function replayAll() {
+  motion.paused = false;
+  motion.time = 0;
+  allFrames().forEach((frame) => replay(frame));
+  updateMotionControls();
+}
+
+// ---------- Motion controls ----------
+
+function postAll(message) {
+  for (const frame of allFrames()) frame.contentWindow?.postMessage(message, '*');
+}
+
+// Seeking forward advances each clock; seeking back restarts the option at
+// that time. Either way it carries on playing or stays paused as it was.
+function seek(time, paused = motion.paused) {
+  motion.paused = paused;
+  motion.time = Math.min(Math.max(0, time), round.timelineMs);
+  motion.looping = false;
+  for (const frame of allFrames()) {
+    if (frame.time <= motion.time) frame.contentWindow?.postMessage({ paused, seek: motion.time }, '*');
+    else replay(frame, motion.time);
+    frame.time = motion.time;
+  }
+  updateMotionControls();
+}
+
+// While the scrubber is held the motion waits at the handle, then resumes
+// if it was playing.
+let playingBeforeScrub = null;
+function startScrub() {
+  playingBeforeScrub = !motion.paused;
+}
+function endScrub() {
+  if (playingBeforeScrub === null) return;
+  const resume = playingBeforeScrub;
+  playingBeforeScrub = null;
+  seek(Number(el('motion-scrub').value), !resume);
+}
+
+function togglePlay() {
+  if (motion.paused && motion.time >= round.timelineMs) {
+    replayAll();
+    return;
+  }
+  motion.paused = !motion.paused;
+  postAll({ paused: motion.paused });
+  updateMotionControls();
+}
+
+function setSpeed(speed) {
+  motion.speed = speed;
+  postAll({ speed });
+  updateMotionControls();
+}
+
+function updateMotionControls() {
+  if (!round?.timelineMs) return;
+  el('motion-play').innerHTML = `${motion.paused ? 'Play' : 'Pause'} <kbd>Space</kbd>`;
+  el('motion-try').setAttribute('aria-pressed', String(motion.paused && motion.time === 0));
+  el('motion-scrub').value = String(Math.min(motion.time, round.timelineMs));
+  el('motion-time').textContent = `${(Math.min(motion.time, round.timelineMs) / 1000).toFixed(2)}s`;
+  for (const button of el('motion-speeds').children) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === motion.speed));
+  }
+}
+
+// The first option's clock drives the scrubber, and the run loops at its end.
+window.addEventListener('message', (event) => {
+  const time = event.data?.motionTime;
+  if (typeof time !== 'number' || !round?.timelineMs) return;
+  const frames = allFrames();
+  const frame = frames.find((candidate) => candidate.contentWindow === event.source);
+  if (!frame) return;
+  frame.time = time;
+  if (frame !== frames[0] || motion.paused) return;
+  motion.time = time;
+  if (time < round.timelineMs / 2) motion.looping = false;
+  if (time >= round.timelineMs && !motion.looping) {
+    motion.looping = true;
+    replayAll();
+    return;
+  }
+  updateMotionControls();
+});
+
+// A note stays open while it has text, so feedback is never hidden.
+function toggleNote(card, button) {
+  const note = card.querySelector('textarea');
+  const open = note.hidden || note.value.trim() !== '';
+  note.hidden = !open;
+  button.setAttribute('aria-pressed', String(open));
+  if (open) note.focus();
+  layout();
+}
+
+// Pressing the current score again clears it; scores are optional.
+function setScore(card, optionId, score) {
+  if (scores[optionId] === score) delete scores[optionId];
+  else scores[optionId] = score;
+  card.querySelectorAll('.score-value').forEach((button) => {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.score) === scores[optionId]));
+  });
+}
+
+function select(optionId) {
+  if (selection.has(optionId)) selection.delete(optionId);
+  else selection.add(optionId);
+  rejectAll = false;
+  updateSelection();
+}
+
+function toggleRejectAll() {
+  rejectAll = !rejectAll;
+  if (rejectAll) selection.clear();
+  updateSelection();
+}
+
+// Submitting with nothing chosen keeps the feedback without a pick.
+function verdict() {
+  if (rejectAll) return 'none';
+  return selection.size > 0 ? 'chosen' : 'skipped';
+}
+
+function canSubmit() {
+  return true;
+}
+
+function updateSelection() {
+  for (const card of el('options').children) {
+    const chosen = selection.has(card.dataset.option);
+    card.classList.toggle('selected', chosen);
+    const button = card.querySelector('.choose');
+    button.setAttribute('aria-pressed', String(chosen));
+    const number = shown.findIndex((o) => o.id === card.dataset.option) + 1;
+    button.textContent = chosen ? `${number} ✓` : String(number);
+  }
+  el('none').setAttribute('aria-pressed', String(rejectAll));
+  el('none').classList.toggle('active', rejectAll);
+  el('submit').disabled = !canSubmit();
+  if (el('viewer').open) updateViewerChoose();
+}
+
+function showWaiting(counts) {
+  round = null;
+  el('round').hidden = true;
+  el('waiting').hidden = false;
+  el('waiting-text').textContent = counts.answered
+    ? `No rounds waiting. ${counts.answered} answered so far.`
+    : 'No rounds waiting.';
+}
+
+// A page left open across a server restart reloads to pick up the new
+// version, at once if nothing has been entered and otherwise after this
+// answer is sent.
+let version = null;
+
+function untouched() {
+  return selection.size === 0 && !rejectAll && Object.keys(scores).length === 0 && Object.keys(sketches).length === 0
+    && [...document.querySelectorAll('textarea')].every((box) => !box.value.trim());
+}
+
+function staleVersion(state) {
+  version ??= state.version;
+  return state.version !== version;
+}
+
+async function checkVersion() {
+  try {
+    const state = await (await fetch('/api/state')).json();
+    if (staleVersion(state) && (!round || untouched())) location.reload();
+  } catch {
+    // The server may be restarting; try again on the next check.
+  }
+}
+setInterval(checkVersion, 3000);
+
+function apply(state) {
+  if (staleVersion(state)) {
+    location.reload();
+    return;
+  }
+  if (state.next) renderRound(state.next, state);
+  else showWaiting(state);
+}
+
+async function poll() {
+  try {
+    const state = await (await fetch('/api/state')).json();
+    if (!round) apply(state);
+  } finally {
+    if (!round) setTimeout(poll, POLL_MS);
+  }
+}
+
+async function submit(verdict) {
+  if (!round) return;
+  const options = {};
+  for (const option of round.options) options[option.id] = el(`feedback-${option.id}`).value;
+  const body = {
+    verdict,
+    chosen: verdict === 'chosen' ? [...selection] : [],
+    shownOrder: shown.map((option) => option.id),
+    scores,
+    feedback: { overall: el('overall-feedback').value, options, sketches, sketchAt },
+  };
+  el('submit').disabled = true;
+  const response = await fetch(`/api/rounds/${round.id}/answer`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    el('error').textContent = result.error;
+    updateSelection();
+    return;
+  }
+  if (el('viewer').open) el('viewer').close();
+  if (el('sketch').open) el('sketch').close();
+  apply(result);
+  if (!round) poll();
+}
+
+// ---------- Sketches ----------
+
+const PEN_PX = 4;
+let sketchKey = null;
+let sketchStrokes = [];
+let sketchColor = '#ff3b30';
+let stroke = null;
+let sketchMoment = 0;
+
+function openSketch(key) {
+  sketchKey = key;
+  sketchStrokes = structuredClone(sketches[key] ?? []);
+  sketchMoment = sketchAt[key] ?? motion.time;
+  const stage = document.createElement('div');
+  stage.className = 'stage sketch-surface';
+  let backdrop;
+  if (key === 'overall') {
+    backdrop = document.createElement('div');
+    backdrop.className = 'blank';
+    backdrop.style.width = `${round.viewport.width}px`;
+    backdrop.style.height = `${round.viewport.height}px`;
+  } else {
+    // A moving option holds still at the moment shown, so the drawing
+    // has something fixed to sit on.
+    const paused = motion.paused;
+    motion.paused = true;
+    backdrop = makeFrame(shown.find((option) => option.id === key), sketchMoment);
+    motion.paused = paused;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.addEventListener('pointerdown', startStroke);
+  canvas.addEventListener('pointermove', extendStroke);
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  stage.append(backdrop, canvas);
+  el('sketch-stage').replaceChildren(stage);
+  const number = shown.findIndex((option) => option.id === key) + 1;
+  const moment = round.timelineMs && key !== 'overall' ? ` at ${(sketchMoment / 1000).toFixed(2)}s` : '';
+  el('sketch-title').textContent = key === 'overall' ? 'Sketch an idea' : `Sketch on option ${number}${moment}`;
+  el('sketch').showModal();
+  layoutSketch();
+}
+
+function sketchStage() {
+  return el('sketch-stage').firstChild;
+}
+
+function layoutSketch() {
+  const host = el('sketch-stage');
+  const stage = sketchStage();
+  if (!stage) return;
+  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4);
+  const canvas = stage.querySelector('canvas');
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(stage.clientWidth * ratio);
+  canvas.height = Math.round(stage.clientHeight * ratio);
+  drawSketch();
+}
+
+// Strokes are kept in the option's own pixels, so they line up with it at
+// any size.
+function sketchScale() {
+  return sketchStage().clientWidth / round.viewport.width;
+}
+
+function drawSketch() {
+  const canvas = sketchStage()?.querySelector('canvas');
+  if (!canvas) return;
+  const context = canvas.getContext('2d');
+  const scale = canvas.width / round.viewport.width;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  for (const { color, width, points } of sketchStrokes) {
+    context.strokeStyle = color;
+    context.fillStyle = color;
+    context.lineWidth = width;
+    if (points.length === 1) {
+      context.beginPath();
+      context.arc(points[0][0], points[0][1], width / 2, 0, Math.PI * 2);
+      context.fill();
+      continue;
+    }
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (const point of points.slice(1)) context.lineTo(...point);
+    context.stroke();
+  }
+}
+
+function pointOf(event) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const scale = sketchScale();
+  return [
+    Math.round(((event.clientX - rect.left) / scale) * 10) / 10,
+    Math.round(((event.clientY - rect.top) / scale) * 10) / 10,
+  ];
+}
+
+function startStroke(event) {
+  event.currentTarget.setPointerCapture(event.pointerId);
+  stroke = { color: sketchColor, width: Math.round((PEN_PX / sketchScale()) * 10) / 10, points: [pointOf(event)] };
+  sketchStrokes.push(stroke);
+  drawSketch();
+}
+
+function extendStroke(event) {
+  if (!stroke) return;
+  const point = pointOf(event);
+  const last = stroke.points.at(-1);
+  if (Math.hypot(point[0] - last[0], point[1] - last[1]) * sketchScale() < 1.5) return;
+  stroke.points.push(point);
+  drawSketch();
+}
+
+function endStroke() {
+  stroke = null;
+}
+
+function undoStroke() {
+  sketchStrokes.pop();
+  drawSketch();
+}
+
+// Closing keeps the drawing; Clear and Undo are how to take it back.
+function keepSketch() {
+  if (sketchKey === null) return;
+  if (sketchStrokes.length) sketches[sketchKey] = sketchStrokes;
+  else delete sketches[sketchKey];
+  if (sketchStrokes.length && round.timelineMs && sketchKey !== 'overall') sketchAt[sketchKey] = Math.round(sketchMoment);
+  else delete sketchAt[sketchKey];
+  sketchKey = null;
+  el('sketch-stage').replaceChildren();
+  updateSketchButtons();
+}
+
+function updateSketchButtons() {
+  for (const card of el('options').children) {
+    const has = Boolean(sketches[card.dataset.option]);
+    const button = card.querySelector('.sketch-toggle');
+    button.setAttribute('aria-pressed', String(has));
+    button.textContent = has ? 'Sketch ✓' : 'Sketch';
+  }
+  const idea = Boolean(sketches.overall);
+  el('sketch-idea').setAttribute('aria-pressed', String(idea));
+  el('sketch-idea').textContent = idea ? 'Sketch ✓' : 'Sketch';
+}
+
+function setSketchColor(color) {
+  sketchColor = color;
+  for (const swatch of el('sketch-colors').children) {
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.color === color));
+  }
+}
+
+function openViewer(index) {
+  viewerIndex = index;
+  el('viewer').showModal();
+  layoutViewer(true);
+}
+
+function layoutViewer(rebuild = false) {
+  const stageHost = el('viewer-stage');
+  if (rebuild) {
+    const stage = document.createElement('div');
+    stage.className = 'stage';
+    stage.append(makeFrame(shown[viewerIndex]));
+    stageHost.replaceChildren(stage);
+    const label = shown[viewerIndex].label ? ` · ${shown[viewerIndex].label}` : '';
+    el('viewer-title').textContent = `Option ${viewerIndex + 1} of ${shown.length}${label}`;
+    updateViewerChoose();
+  }
+  const stage = stageHost.firstChild;
+  const padding = 32;
+  fit(stage, stage.firstChild, stageHost.clientWidth - padding, stageHost.clientHeight - padding);
+}
+
+function updateViewerChoose() {
+  const chosen = selection.has(shown[viewerIndex]?.id);
+  el('viewer-choose').textContent = chosen ? 'Chosen' : `Choose ${viewerIndex + 1}`;
+  el('viewer-choose').setAttribute('aria-pressed', String(chosen));
+}
+
+function stepViewer(delta) {
+  viewerIndex = (viewerIndex + delta + shown.length) % shown.length;
+  layoutViewer(true);
+}
+
+el('submit').addEventListener('click', () => submit(verdict()));
+el('sketch-idea').addEventListener('click', () => openSketch('overall'));
+el('sketch-undo').addEventListener('click', undoStroke);
+el('sketch-clear').addEventListener('click', () => { sketchStrokes = []; drawSketch(); });
+el('sketch-done').addEventListener('click', () => el('sketch').close());
+el('sketch').addEventListener('close', keepSketch);
+for (const swatch of el('sketch-colors').children) {
+  swatch.style.setProperty('--swatch', swatch.dataset.color);
+  swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
+}
+el('replay-all').addEventListener('click', replayAll);
+el('motion-play').addEventListener('click', togglePlay);
+el('motion-try').addEventListener('click', () => seek(0, true));
+el('motion-scrub').addEventListener('pointerdown', startScrub);
+el('motion-scrub').addEventListener('input', (event) => seek(Number(event.target.value), playingBeforeScrub === null ? motion.paused : true));
+el('motion-scrub').addEventListener('change', endScrub);
+window.addEventListener('pointerup', endScrub);
+for (const button of el('motion-speeds').children) {
+  button.addEventListener('click', () => setSpeed(Number(button.dataset.speed)));
+}
+el('skip').addEventListener('click', () => submit('skipped'));
+el('none').addEventListener('click', toggleRejectAll);
+el('compare').addEventListener('click', () => openViewer(0));
+el('viewer-prev').addEventListener('click', () => stepViewer(-1));
+el('viewer-next').addEventListener('click', () => stepViewer(1));
+el('viewer-close').addEventListener('click', () => el('viewer').close());
+el('viewer-replay').addEventListener('click', replayAll);
+el('viewer-choose').addEventListener('click', () => select(shown[viewerIndex].id));
+window.addEventListener('resize', () => {
+  layout();
+  if (el('sketch').open) layoutSketch();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (!round) return;
+  if (el('sketch').open) {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      undoStroke();
+    }
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && canSubmit()) {
+    event.preventDefault();
+    submit(verdict());
+    return;
+  }
+  if (event.target.closest('textarea, input') || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (el('viewer').open && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    stepViewer(event.key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
+  if (round.timelineMs && !el('viewer').open && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    seek(motion.time + (event.key === 'ArrowLeft' ? -STEP_MS : STEP_MS));
+    return;
+  }
+  if (round.timelineMs && event.key === ' ' && !event.target.closest('button')) {
+    event.preventDefault();
+    togglePlay();
+    return;
+  }
+  if (event.key === 'f' || event.key === 'F') {
+    if (el('viewer').open) el('viewer').close();
+    else openViewer(0);
+    return;
+  }
+  if (event.key === 'r' || event.key === 'R') {
+    replayAll();
+    return;
+  }
+  const number = Number(event.key);
+  if (number >= 1 && number <= shown.length) select(shown[number - 1].id);
+});
+
+fetch('/motion-clock.js')
+  .then((response) => response.text())
+  .then((source) => { clockSource = source; })
+  .finally(poll);

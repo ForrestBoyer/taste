@@ -1,0 +1,6 @@
+{
+  "name": "taste",
+  "version": "1.0.0",
+  "description": "Learns a person's visual and interaction taste from choices between design options, keeps it in a separate taste library, and designs from it.",
+  "author": { "name": "Forrest Boyer" }
+}
