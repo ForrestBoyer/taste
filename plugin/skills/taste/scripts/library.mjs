@@ -8,8 +8,9 @@
 //     Start an empty library as its own Git repository and use it.
 //   node library.mjs use <library>
 //     Use an existing library from now on.
-//   node library.mjs reset --yes [--library <dir>]
-//     Empty the library. Everything stays in Git under a tag.
+//   node library.mjs reset --confirm <name> [--library <dir>]
+//     Empty the library, named in full so the wrong one is never emptied.
+//     Everything stays in Git under a tag.
 //   node library.mjs sync [--library <dir>]
 //     Rewrite the library's SKILL.md from this skill's template.
 //   node library.mjs bundle [--library <dir>]
@@ -32,7 +33,7 @@ const { values: args, positionals } = parseArgs({
   options: {
     library: { type: 'string' },
     name: { type: 'string' },
-    yes: { type: 'boolean', default: false },
+    confirm: { type: 'string' },
   },
 });
 const [command, target] = positionals;
@@ -130,7 +131,12 @@ if (command === 'where') {
   const root = gitRoot(library);
   if (!root) fail(`${library} is not in a Git repository, so a reset could not be undone. Commit it first.`);
   if (git(root, 'status', '--porcelain')) fail('The library has changes that are not committed. Commit them first, so the reset can be undone.');
-  if (!args.yes) fail(`This empties ${PARTS.join(', ')} in ${library}.\nRun it again with --yes to go ahead.`);
+  const name = await nameOf(library);
+  const rounds = (await fs.readdir(path.join(library, 'rounds'))).filter((entry) => !entry.startsWith('.')).length;
+  const notes = (await fs.readdir(path.join(library, 'notes'))).filter((entry) => entry.endsWith('.md')).length;
+  if (args.confirm !== name) {
+    fail(`This would empty the taste library "${name}" at ${library}:\n  ${rounds} rounds, ${notes} notes, every preference and the playground.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
+  }
   const tag = `before-reset-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
   await emptyParts(library);
   git(root, 'add', '-A');
@@ -159,5 +165,5 @@ if (command === 'where') {
   execFileSync('zip', ['-qr', `${name}.zip`, name], { cwd: dist });
   console.log(`Built ${path.join(dist, `${name}.zip`)}`);
 } else {
-  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | reset --yes | sync | bundle');
+  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | reset --confirm <name> | sync | bundle');
 }

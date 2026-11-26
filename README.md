@@ -31,5 +31,5 @@ builds a zip to upload as a skill.
 
 ## Start over
 
-`library.mjs reset --yes` empties the library. The taste as it was stays in
+`library.mjs reset --confirm <name>` empties the library. The taste as it was stays in
 the library's Git history under a tag.
