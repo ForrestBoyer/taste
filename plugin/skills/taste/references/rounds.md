@@ -132,6 +132,6 @@ middle, with "Current" in colour on the one marked `current`. The bar along
 the bottom never goes away. Its All, 1, 2, 3 buttons, and the number keys,
 show every option or one alone at its real size in the space between the
 bars; an option is only ever shrunk there, never enlarged. Its Highlight
-toggle rings every element marked `data-subject`. Back reopens the round answered last and shows it again; its earlier answer is kept on the round under `earlier`, and a reopened round goes to the front of the queue. Shown alone, a `stacked` option has its parts side by side. A `tester` sits to the
+toggle rings every element marked `data-subject`. The previous and next arrows step through every round, answered ones first in the order they were first answered, then the ones waiting. A round seen again shows everything entered on it, with the options where they were; nothing is saved until Submit, and submitting an answered round again keeps the answer it replaces under `earlier`. So read `earlier` as well as `answer`: what changed between them is evidence too. Shown alone, a `stacked` option has its parts side by side. A `tester` sits to the
 left of the options and takes on the option picked above it, or the one
 shown alone.

@@ -78,7 +78,7 @@ test('an answer records the choice, the order shown and trimmed feedback', async
   assert.deepEqual(round.answer.feedback, { overall: 'softer', options: { a: 'too round' } });
 });
 
-test('invalid and repeated answers are refused', async () => {
+test('invalid answers are refused, and a repeated one keeps the one before', async () => {
   const library = await libraryWith(sampleRound());
   const id = '2026-01-01-001-toggle';
   await assert.rejects(saveAnswer(library, id, { verdict: 'chosen', chosen: ['z'], shownOrder: ['a', 'b', 'c'] }), { status: 400 });
@@ -87,7 +87,11 @@ test('invalid and repeated answers are refused', async () => {
   await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], scores: { a: 11 } }), { status: 400 });
   await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], scores: { a: 6.5 } }), { status: 400 });
   await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
-  await assert.rejects(saveAnswer(library, id, { verdict: 'skipped', shownOrder: ['a', 'b', 'c'] }), { status: 409 });
+  await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
+  await saveAnswer(library, id, { verdict: 'chosen', chosen: ['b'], shownOrder: ['a', 'b', 'c'] });
+  const [again] = await listRounds(library);
+  assert.equal(again.answer.verdict, 'chosen');
+  assert.deepEqual(again.earlier.map((answer) => answer.verdict), ['none']);
 });
 
 test('answers naming a single chosen option read as a list', async () => {

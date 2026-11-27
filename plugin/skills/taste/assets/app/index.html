@@ -22,15 +22,17 @@
     </div>
 
     <div id="motion" class="motion" hidden>
-      <button type="button" id="motion-play" class="quiet" title="Play or pause the demonstration">Play <kbd>Space</kbd></button>
+      <button type="button" id="motion-play" aria-label="Play or pause the demonstration" title="Play or pause (Space)"></button>
       <input id="motion-scrub" type="range" min="0" max="0" step="1" value="0" aria-label="Scrub through the motion (← and → step)">
       <span id="motion-time" class="motion-time">0.00s</span>
-      <button type="button" id="motion-try" class="quiet" aria-pressed="true" title="Stop at the start so you can try the options yourself; Play runs the demonstration">Try it yourself</button>
-      <div id="motion-speeds" class="speeds" role="group" aria-label="Speed">
-        <button type="button" class="quiet" data-speed="1" aria-pressed="true">1×</button>
-        <button type="button" class="quiet" data-speed="0.5" aria-pressed="false">½×</button>
-        <button type="button" class="quiet" data-speed="0.25" aria-pressed="false">¼×</button>
-        <button type="button" class="quiet" data-speed="0.1" aria-pressed="false">⅒×</button>
+      <div class="speed">
+        <button type="button" id="motion-speed" aria-haspopup="true" aria-expanded="false" aria-controls="motion-speeds" title="Speed">1×</button>
+        <div id="motion-speeds" class="speeds" role="group" aria-label="Speed" hidden>
+          <button type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button type="button" data-speed="0.5" aria-pressed="false">½×</button>
+          <button type="button" data-speed="0.25" aria-pressed="false">¼×</button>
+          <button type="button" data-speed="0.1" aria-pressed="false">⅒×</button>
+        </div>
       </div>
     </div>
 
@@ -42,7 +44,8 @@
       <div id="focus-pick" class="focus-pick" role="group" aria-label="Show all options or one at full size"></div>
       <button type="button" id="replay-all" class="icon" aria-label="Replay every option"><svg viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400"/><path d="M4 4.500v4.200h4.200"/></svg><span class="tip">Replay <kbd>R</kbd></span></button>
       <span class="sep"></span>
-      <button type="button" id="back" class="filled">Back</button>
+      <button type="button" id="prev-round" class="icon" aria-label="Previous round"><svg viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg><span class="tip">Previous round <kbd>[</kbd></span></button>
+      <button type="button" id="next-round" class="icon" aria-label="Next round"><svg viewBox="0 0 24 24"><path d="M9.500 5.500L16 12l-6.500 6.500"/></svg><span class="tip">Next round <kbd>]</kbd></span></button>
       <button type="button" id="skip" class="filled">Skip</button>
       <button type="button" id="none" class="filled secondary" aria-pressed="false">None of these</button>
       <button type="button" id="submit" class="primary">Submit <kbd>⌘↵</kbd></button>
@@ -53,7 +56,7 @@
   <main id="waiting" class="waiting" hidden>
     <p id="waiting-text">No rounds waiting.</p>
     <p class="waiting-detail">New rounds appear here as soon as Claude adds them.</p>
-    <button type="button" id="back-waiting" class="filled">Back</button>
+    <button type="button" id="prev-waiting" class="icon" aria-label="Previous round"><svg viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg><span class="tip">Previous round <kbd>[</kbd></span></button>
   </main>
 
   <dialog id="viewer" class="viewer" aria-label="Full-size option">

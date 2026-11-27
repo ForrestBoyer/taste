@@ -14,6 +14,45 @@ let sketches = {};
 // For a motion round, the moment each option was drawn on, in milliseconds.
 let sketchAt = {};
 let viewerIndex = 0;
+// What the user has entered on rounds they stepped away from without
+// submitting, by round id, so it is all there when they come back.
+const DRAFTS_KEY = 'taste-drafts';
+const drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]'));
+
+function entered() {
+  const options = {};
+  for (const option of round.options) options[option.id] = el(`feedback-${option.id}`).value;
+  return { chosen: [...selection], rejectAll, scores, sketches, sketchAt, overall: el('overall-feedback').value, options, shownOrder: shown.map((option) => option.id) };
+}
+
+function keepDraft() {
+  if (!round) return;
+  drafts.set(round.id, entered());
+  sessionStorage.setItem(DRAFTS_KEY, JSON.stringify([...drafts]));
+}
+
+function dropDraft(id) {
+  drafts.delete(id);
+  sessionStorage.setItem(DRAFTS_KEY, JSON.stringify([...drafts]));
+}
+
+// A round seen again starts from what was entered: the draft left on it,
+// or else its last answer.
+function enteredBefore(next) {
+  if (drafts.has(next.id)) return drafts.get(next.id);
+  const answer = next.answer ?? next.earlier?.at(-1);
+  if (!answer) return null;
+  return {
+    chosen: [answer.chosen ?? []].flat(),
+    rejectAll: answer.verdict === 'none',
+    scores: answer.scores ?? {},
+    sketches: next.strokes ?? {},
+    sketchAt: answer.feedback?.sketchAt ?? {},
+    overall: answer.feedback?.overall ?? '',
+    options: answer.feedback?.options ?? {},
+    shownOrder: answer.shownOrder,
+  };
+}
 // Motion rounds run every option on one clock the page controls.
 let clockSource = '';
 const motion = { speed: 1, paused: false, time: 0, looping: false };
@@ -70,7 +109,7 @@ const MAX_SCALE = 2;
 const PART_GAP = 20;
 function fit(stage, frame, maxWidth, maxHeight, maxScale = 1) {
   const { width, height } = round.viewport;
-  const frames = [...stage.querySelectorAll('iframe')];
+  const frames = [...stage.querySelectorAll('iframe')].filter((part) => !part.hidden);
   const parts = Math.max(1, frames.length);
   const partHeight = height / parts;
   const scale = Math.min(maxScale, (maxWidth - PART_GAP * (parts - 1)) / (width * parts), maxHeight / partHeight);
@@ -137,12 +176,17 @@ function renderRound(next, counts) {
   shown = next.ordered ? [...next.options] : shuffle(next.options);
   // What the app has now always comes first, so the others read against it.
   shown.sort((a, b) => Boolean(b.current) - Boolean(a.current));
-  selection = new Set();
-  rejectAll = false;
-  scores = {};
-  sketches = {};
-  sketchAt = {};
-  updateSketchButtons();
+  // Seen again, the options sit where they sat before.
+  const before = enteredBefore(next);
+  const order = before?.shownOrder ?? [];
+  if (order.length === next.options.length && next.options.every((option) => order.includes(option.id))) {
+    shown = order.map((id) => next.options.find((option) => option.id === id));
+  }
+  selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
+  rejectAll = before?.rejectAll ?? false;
+  scores = { ...before?.scores };
+  sketches = { ...before?.sketches };
+  sketchAt = { ...before?.sketchAt };
   // Motion waits at the start for the user to try it; Play runs the demonstration.
   // A round about motion that never stops, such as a spinner, plays from the start.
   Object.assign(motion, { speed: 1, paused: !next.autoplay, time: 0, looping: false });
@@ -159,7 +203,7 @@ function renderRound(next, counts) {
     context[0].toUpperCase() + context.slice(1),
   ].join(' · ');
   el('question').textContent = next.question;
-  el('overall-feedback').value = '';
+  el('overall-feedback').value = before?.overall ?? '';
   el('error').textContent = '';
   el('options').className = `options ${next.platform}`;
   // A round of one asks the user to confirm a settled design: Yes or No.
@@ -181,13 +225,27 @@ function renderRound(next, counts) {
           <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
             ${Array.from({ length: 10 }, (_, i) => `<button type="button" class="score-value" data-score="${i + 1}" aria-pressed="false">${i + 1}</button>`).join('')}
           </div>
-          <button type="button" class="filled sketch-toggle" aria-pressed="false" title="Draw on this option">Sketch</button>
-          <button type="button" class="filled note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}">Why</button>
-          <button type="button" class="filled expand" title="View full size" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+          <button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/><path d="M14 6.500l3.500 3.500"/></svg><span class="tip">Sketch on it</span></button>
+          <button type="button" class="icon note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}" aria-label="Say why for option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M5 5.500h14v10H11l-4 3.500v-3.500H5z"/></svg><span class="tip">Say why</span></button>
+          <button type="button" class="icon expand" aria-pressed="false" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="tip">Full size</span></button>
         </div>
         <label class="visually-hidden" for="feedback-${option.id}">Why option ${index + 1} works or doesn't</label>
         <textarea id="feedback-${option.id}" rows="2" placeholder="Why ${index + 1} works, or doesn't" hidden></textarea>`;
       card.querySelector('.stage').append(makeFrame(option));
+      // A stacked option shown alone has its parts side by side, each in a
+      // frame of its own. They are made once, so switching options is instant.
+      for (let part = 1; part < (next.stacked ?? 1); part += 1) {
+        const extra = makeFrame(option);
+        extra.hidden = true;
+        card.querySelector('.stage').append(extra);
+      }
+      const why = before?.options?.[option.id] ?? '';
+      if (why) {
+        card.querySelector('textarea').value = why;
+        card.querySelector('textarea').hidden = false;
+        card.querySelector('.note-toggle').setAttribute('aria-pressed', 'true');
+      }
+      card.querySelector(`.score-value[data-score="${scores[option.id]}"]`)?.setAttribute('aria-pressed', 'true');
       card.querySelector('.choose').addEventListener('click', () => select(option.id));
       card.querySelectorAll('.score-value').forEach((button) =>
         button.addEventListener('click', () => setScore(card, option.id, Number(button.dataset.score))),
@@ -198,6 +256,7 @@ function renderRound(next, counts) {
       return card;
     }),
   );
+  updateSketchButtons();
   renderTester(next);
   focused = null;
   highlighting = false;
@@ -231,9 +290,9 @@ function setFocus(index) {
   [...el('options').children].forEach((card, i) => {
     card.hidden = index !== null && i !== index;
     const stage = card.querySelector('.stage');
-    [...stage.querySelectorAll('iframe')].slice(1).forEach((extra) => extra.remove());
     // Shown alone, a stacked option has room for its parts side by side.
-    if (i === index && round.stacked > 1) for (let part = 1; part < round.stacked; part += 1) stage.append(makeFrame(shown[i]));
+    [...stage.querySelectorAll('iframe')].slice(1).forEach((extra) => { extra.hidden = i !== index; });
+    card.querySelector('.expand').setAttribute('aria-pressed', String(i === index));
   });
   [...el('focus-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
   if (index !== null && round.tester) useInTester(shown[index].id);
@@ -302,10 +361,12 @@ function layoutTester() {
   el('tester-pick').style.maxWidth = `${Math.max(width * scale, 200)}px`;
 }
 
-function updateProgress({ pending, answered }) {
-  el('back').disabled = !answered;
-  const after = pending - 1;
-  el('progress').textContent = `${answered} answered · ${after} more waiting`;
+function updateProgress({ pending, answered, before, after }) {
+  el('prev-round').disabled = !before;
+  el('next-round').disabled = !after;
+  el('progress').textContent = round?.answer
+    ? `Answered · ${pending} waiting`
+    : `${answered} answered · ${pending - 1} more waiting`;
 }
 
 // Reloading the document restarts its animations and timed states, such as a
@@ -378,13 +439,21 @@ function setSpeed(speed) {
 
 function updateMotionControls() {
   if (!round?.timelineMs) return;
-  el('motion-play').innerHTML = `${motion.paused ? 'Play' : 'Pause'} <kbd>Space</kbd>`;
-  el('motion-try').setAttribute('aria-pressed', String(motion.paused && motion.time === 0));
+  el('motion-play').innerHTML = motion.paused
+    ? '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M8 5.500v13M16 5.500v13" stroke-width="3"/></svg>';
   el('motion-scrub').value = String(Math.min(motion.time, round.timelineMs));
   el('motion-time').textContent = `${(Math.min(motion.time, round.timelineMs) / 1000).toFixed(2)}s`;
   for (const button of el('motion-speeds').children) {
-    button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === motion.speed));
+    const current = Number(button.dataset.speed) === motion.speed;
+    button.setAttribute('aria-pressed', String(current));
+    if (current) el('motion-speed').textContent = button.textContent;
   }
+}
+
+function showSpeeds(open) {
+  el('motion-speeds').hidden = !open;
+  el('motion-speed').setAttribute('aria-expanded', String(open));
 }
 
 // The first option's clock drives the scrubber, and the run loops at its end.
@@ -467,6 +536,7 @@ function showWaiting(counts) {
   round = null;
   el('round').hidden = true;
   el('waiting').hidden = false;
+  el('prev-waiting').disabled = !counts.answered;
   el('waiting-text').textContent = counts.answered
     ? `No rounds waiting. ${counts.answered} answered so far.`
     : 'No rounds waiting.';
@@ -489,8 +559,10 @@ function staleVersion(state) {
 
 async function checkVersion() {
   try {
-    const state = await (await fetch('/api/state')).json();
+    const state = await (await fetch(`/api/position?at=${round?.id ?? ''}`)).json();
     if (staleVersion(state) && (!round || untouched())) location.reload();
+    // Rounds added since may have put one after this.
+    else if (round) updateProgress(state);
   } catch {
     // The server may be restarting; try again on the next check.
   }
@@ -506,11 +578,15 @@ function apply(state) {
   else showWaiting(state);
 }
 
+let polling = false;
 async function poll() {
+  if (polling) return;
+  polling = true;
   try {
     const state = await (await fetch('/api/state')).json();
     if (!round) apply(state);
   } finally {
+    polling = false;
     if (!round) setTimeout(poll, POLL_MS);
   }
 }
@@ -540,9 +616,32 @@ async function submit(verdict) {
   }
   if (el('viewer').open) el('viewer').close();
   if (el('sketch').open) el('sketch').close();
+  dropDraft(round.id);
+  round = null;
   apply(result);
   if (!round) poll();
 }
+
+// The previous and next buttons step through the rounds without sending
+// anything; what was entered waits on the round.
+let visiting = false;
+async function visit(step) {
+  if (visiting || el('sketch').open) return;
+  visiting = true;
+  try {
+    keepDraft();
+    const response = await fetch(`/api/visit?from=${round?.id ?? ''}&step=${step}`);
+    const result = await response.json();
+    if (!response.ok) return;
+    const waiting = !round;
+    round = null;
+    apply(result);
+    if (!round && !waiting) poll();
+  } finally {
+    visiting = false;
+  }
+}
+addEventListener('pagehide', keepDraft);
 
 // ---------- Sketches ----------
 
@@ -687,7 +786,6 @@ function updateSketchButtons() {
     const has = Boolean(sketches[card.dataset.option]);
     const button = card.querySelector('.sketch-toggle');
     button.setAttribute('aria-pressed', String(has));
-    button.textContent = has ? 'Sketch ✓' : 'Sketch';
   }
   const idea = Boolean(sketches.overall);
   el('sketch-idea').setAttribute('aria-pressed', String(idea));
@@ -744,24 +842,21 @@ for (const swatch of el('sketch-colors').children) {
 el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
-el('motion-try').addEventListener('click', () => seek(0, true));
+el('motion-speed').addEventListener('click', () => showSpeeds(el('motion-speeds').hidden));
+document.addEventListener('pointerdown', (event) => {
+  if (!event.target.closest('.speed')) showSpeeds(false);
+});
 el('motion-scrub').addEventListener('pointerdown', startScrub);
 el('motion-scrub').addEventListener('input', (event) => seek(Number(event.target.value), playingBeforeScrub === null ? motion.paused : true));
 el('motion-scrub').addEventListener('change', endScrub);
 window.addEventListener('pointerup', endScrub);
 for (const button of el('motion-speeds').children) {
-  button.addEventListener('click', () => setSpeed(Number(button.dataset.speed)));
+  button.addEventListener('click', () => { setSpeed(Number(button.dataset.speed)); showSpeeds(false); });
 }
 el('skip').addEventListener('click', () => submit('skipped'));
-async function goBack() {
-  const response = await fetch('/api/back', { method: 'POST' });
-  const result = await response.json();
-  if (!response.ok) return;
-  round = null;
-  apply(result);
-}
-el('back').addEventListener('click', goBack);
-el('back-waiting').addEventListener('click', goBack);
+el('prev-round').addEventListener('click', () => visit(-1));
+el('next-round').addEventListener('click', () => visit(1));
+el('prev-waiting').addEventListener('click', () => visit(-1));
 el('none').addEventListener('click', toggleRejectAll);
 el('viewer-prev').addEventListener('click', () => stepViewer(-1));
 el('viewer-next').addEventListener('click', () => stepViewer(1));
@@ -774,6 +869,12 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (event) => {
+  const typing = event.target.closest('textarea, input') || event.metaKey || event.ctrlKey || event.altKey;
+  if (!typing && !el('sketch').open && (event.key === '[' || event.key === ']')) {
+    const button = el(event.key === ']' ? 'next-round' : round ? 'prev-round' : 'prev-waiting');
+    if (!button.disabled) visit(event.key === ']' ? 1 : -1);
+    return;
+  }
   if (!round) return;
   if (el('sketch').open) {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {

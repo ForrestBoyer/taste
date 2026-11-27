@@ -279,18 +279,28 @@ export function pendingQueue(rounds) {
   );
 }
 
-// Going back: the round answered last becomes pending again and is shown
-// next. Its answer is kept under `earlier`, so nothing the user said is lost.
-export async function reopenLast(library) {
-  const rounds = await listRounds(library);
-  const last = rounds.filter((round) => !isPending(round)).sort((a, b) => (b.answer.answeredAt ?? '').localeCompare(a.answer.answeredAt ?? ''))[0];
-  if (!last) throw Object.assign(new Error('No answered round to go back to'), { status: 409 });
-  const file = path.join(roundsDir(library), last.id, 'round.json');
-  const next = { ...last, earlier: [...(last.earlier ?? []), last.answer], reopenedAt: new Date().toISOString(), answer: null };
-  const temporary = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`);
-  await fs.rename(temporary, file);
-  return last.id;
+// The order the user walks through with the previous and next buttons: the
+// rounds they have answered, in the order they first answered them, then
+// the ones still waiting.
+function firstAnsweredAt(round) {
+  return round.earlier?.[0]?.answeredAt ?? round.answer?.answeredAt ?? '';
+}
+
+export function visitOrder(rounds) {
+  const answered = rounds.filter((round) => !isPending(round)).sort((a, b) => firstAnsweredAt(a).localeCompare(firstAnsweredAt(b)) || a.id.localeCompare(b.id));
+  return [...answered, ...pendingQueue(rounds)];
+}
+
+// The strokes of the sketches in a round's last answer, so a revisit can
+// show them again.
+export async function loadSketchStrokes(library, round) {
+  const answer = round.answer ?? round.earlier?.at(-1);
+  const strokes = {};
+  for (const key of Object.keys(answer?.feedback?.sketches ?? {})) {
+    const text = await fs.readFile(path.join(roundsDir(library), round.id, `sketch-${key}.json`), 'utf8').catch(() => null);
+    if (text) strokes[key] = JSON.parse(text);
+  }
+  return strokes;
 }
 
 export function viewportOf(round) {
@@ -313,7 +323,6 @@ export async function saveAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
   if (!round) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
-  if (!isPending(round)) throw Object.assign(new Error(`Round "${id}" is already answered`), { status: 409 });
   const clean = {
     answeredAt: new Date().toISOString(),
     verdict: answer?.verdict,
@@ -341,6 +350,7 @@ export async function saveAnswer(library, id, answer) {
   for (const [key, strokes] of Object.entries(sketches)) {
     const svg = sketchSvg(strokes, viewport);
     await fs.writeFile(path.join(folder, `sketch-${key}.svg`), svg);
+    await fs.writeFile(path.join(folder, `sketch-${key}.json`), JSON.stringify(strokes));
     clean.feedback.sketches[key] = `sketch-${key}.svg`;
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
@@ -349,7 +359,12 @@ export async function saveAnswer(library, id, answer) {
   }
   const file = path.join(folder, 'round.json');
   const temporary = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temporary, `${JSON.stringify({ ...round, answer: clean }, null, 2)}\n`);
+  // Answering a round again keeps the answer it replaces, unless nothing
+  // but the time differs.
+  const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
+  if (round.answer && same(round.answer, clean)) return round.answer;
+  const earlier = round.answer ? { earlier: [...(round.earlier ?? []), round.answer] } : {};
+  await fs.writeFile(temporary, `${JSON.stringify({ ...round, ...earlier, answer: clean }, null, 2)}\n`);
   await fs.rename(temporary, file);
   return clean;
 }

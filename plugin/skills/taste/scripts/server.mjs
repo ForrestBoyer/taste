@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
-  reopenLast,
+  visitOrder, loadSketchStrokes,
   savePlaygroundFeedback, requireLibrary } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
@@ -37,14 +37,26 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 // Changes each time the server starts, so an open page knows to reload.
 const VERSION = String(Date.now());
 
-async function state() {
+// What the page shows: one round, and whether there is one before and after
+// it in the order the user walks through. Without an id it is the first
+// round still waiting.
+async function state(id, step = 0, withRound = true) {
   const rounds = await listRounds(library);
   const pending = pendingQueue(rounds);
+  const order = visitOrder(rounds);
+  const answered = rounds.length - pending.length;
+  const from = id ? order.findIndex((round) => round.id === id) : answered;
+  if (from < 0) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
+  const at = Math.min(Math.max(from + step, 0), order.length);
+  const round = order[at];
   return {
     version: VERSION,
     pending: pending.length,
-    answered: rounds.length - pending.length,
-    next: pending.length ? await loadRoundWithHtml(library, pending[0]) : null,
+    answered,
+    before: at > 0,
+    // After the last answered round comes the wait for new ones.
+    after: at < order.length - 1 || at < answered,
+    next: round && withRound ? { ...(await loadRoundWithHtml(library, round)), strokes: await loadSketchStrokes(library, round) } : null,
   };
 }
 
@@ -88,20 +100,28 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && pathname === '/api/state') {
       return send(response, 200, await state());
     }
+    // Where a round stands, without the round itself: the page asks often.
+    if (request.method === 'GET' && pathname === '/api/position') {
+      const at = new URL(request.url, 'http://localhost').searchParams.get('at');
+      return send(response, 200, await state(at || null, 0, false));
+    }
+    // The round before or after the one on screen. Nothing is changed.
+    if (request.method === 'GET' && pathname === '/api/visit') {
+      const query = new URL(request.url, 'http://localhost').searchParams;
+      return send(response, 200, await state(query.get('from') || null, query.get('step') === '-1' ? -1 : 1));
+    }
     const answerMatch = pathname.match(/^\/api\/rounds\/([a-z0-9-]+)\/answer$/);
     if (request.method === 'POST' && answerMatch) {
       const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
       console.log(`answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
-      return send(response, 200, await state());
+      // On to the round after this one, which for a new answer is the next
+      // one waiting.
+      return send(response, 200, await state(answerMatch[1], 1));
     }
     if (request.method === 'POST' && pathname === '/api/playground/feedback') {
       const entry = await savePlaygroundFeedback(library, await readBody(request));
       console.log(`playground feedback (${entry.kind}) on ${entry.target.name}`);
       return send(response, 200, { ok: true });
-    }
-    if (request.method === 'POST' && pathname === '/api/back') {
-      console.log(`went back to ${await reopenLast(library)}`);
-      return send(response, 200, await state());
     }
     send(response, 404, { error: 'Not found' });
   } catch (error) {
