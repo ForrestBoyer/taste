@@ -245,7 +245,7 @@ session; a cloud session only designs from an installed library.
   reacts, it works in the page: clicks switch, menus open, hovers respond.
   A static picture is for things that are static.
 - **Keep instructions out of the design.** What to press or hover goes in
-  the round's `question` or `varies`, never inside the thing being judged.
+  the round's `question`, never inside the thing being judged.
 - **Name every option.** Give each option a short `label` saying what it
   is, such as `Crossfade`, `Filled` or `120ms`. The page shows each option's
   number at its top left and its label at the top middle, so the user knows
@@ -315,10 +315,17 @@ session; a cloud session only designs from an installed library.
   show the part close up; the tester shows how it feels in use.
 - **Say what the round is about in a few words.** Give the round a
   `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
-  first in the top bar. Keep `varies` to one short sentence saying what to
-  try, such as "Tap the tabs." Do not add a sentence saying that only one
-  thing changes; the subject and the option names already say what is
-  being compared.
+  first in the top bar. The page shows no line under the question, so
+  anything the user must know goes in the question itself, plainly. Never
+  write a hint, tip or aside to the user; `varies` is kept only as a record
+  of what differed.
+- **Mark the part being judged.** Put `data-subject` on the element the
+  round is about, in every option and in the tester. The page's Highlight
+  toggle rings it, so the user can always find what is being compared.
+- **Split behaviours that happen at different times.** When a part does one
+  thing while the user is acting on it and another once they let go, such
+  as a spinner during a pull and after release, ask about each in its own
+  round and hold the other still.
 - **Confirm what is settled.** When feedback has settled a component, show
   it once more as a round of one option, so the user can confirm they like
   the whole of it or reject it with feedback, even with no decision left.

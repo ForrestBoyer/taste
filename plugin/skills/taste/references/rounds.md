@@ -19,7 +19,6 @@ server refuses to run on an invalid one.
   "topics": ["components/toggle", "concepts/corner-radius"],
   "question": "Which toggle fits this settings list?",
   "subject": "Switch track",
-  "varies": "Flip each switch.",
   "viewport": { "width": 390, "height": 844 },
   "options": [
     {
@@ -41,7 +40,7 @@ server refuses to run on an invalid one.
 | `context` | The setting the options appear in, such as `settings-list`, `checkout-form`, `dense-data-table` or `marketing-hero`. Reuse an existing context name when it means the same setting. |
 | `topics` | What the round teaches about, each `<kind>/<name>` with a kind from the [topic table](../SKILL.md#library). A round may teach about several, such as a whole screen teaching its layout and the concept it varies. |
 | `question` | What the user is choosing, as shown to them. |
-| `varies` | Optional. One short sentence saying what to try, such as "Tap the tabs.", shown under the question. |
+| `varies` | Optional. A record of what differed between the options, for history. The page does not show it. |
 | `viewport` | Optional. The size each option renders at. Defaults by platform: 1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
 | `subject` | A few words naming what the round is about, such as `Motion bar`, shown first in the page's top bar. Without it the page uses the last part of the first topic. |
@@ -86,7 +85,7 @@ motion, such as the button that opens a dialog, and the way to undo it,
 such as Cancel, so they can trigger it and feel it themselves. Start the
 demonstration after a short pause; the user stops the clock at the start
 to try it, and anything they trigger while it is stopped runs in real time.
-Say in `varies` what to click or hover.
+Say in the `question` what to click or hover, if it is not plain.
 
 ## answer
 
@@ -124,3 +123,14 @@ folder, in the option's own pixels, and a drawing over an option is also
 saved as `sketch-<id>.html`: the option with the drawing laid over it. In a
 motion round, `sketchAt` gives the moment of the sequence the drawing was
 made over.
+
+## What the page does with a round
+
+Each option shows its number at the top left and its `label` at the top
+middle, with "Current" in colour on the one marked `current`. The bar along
+the bottom never goes away. Its All, 1, 2, 3 buttons, and the number keys,
+show every option or one alone at its real size in the space between the
+bars; an option is only ever shrunk there, never enlarged. Its Highlight
+toggle rings every element marked `data-subject`. A `tester` sits to the
+left of the options and takes on the option picked above it, or the one
+shown alone.

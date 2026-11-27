@@ -33,10 +33,16 @@ function shuffle(items) {
 }
 
 // In a motion round the clock runs ahead of the option's own code.
+// Every option can ring the part the round is about: whatever it marks with
+// data-subject, while the Highlight toggle is on.
+const HIGHLIGHT_STYLE = '<style>html.taste-highlight [data-subject]{outline:2px solid #0a84ff!important;outline-offset:3px;box-shadow:0 0 0 6px rgba(10,132,255,.22)!important}</style>';
+const highlightScript = () =>
+  `${HIGHLIGHT_STYLE}<script>document.documentElement.classList.toggle('taste-highlight',${highlighting});addEventListener('message',(e)=>{if(e.data&&'highlight' in e.data)document.documentElement.classList.toggle('taste-highlight',e.data.highlight)});</script>`;
+let highlighting = false;
+
 function frameHtml(option, startAt) {
-  if (!round.timelineMs) return option.html;
   const config = JSON.stringify({ startAt, paused: motion.paused, speed: motion.speed });
-  const script = `<script>window.__motionClock=${config};\n${clockSource}</script>`;
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + highlightScript();
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
@@ -93,15 +99,16 @@ function layout() {
   // twice, the second time with the line's height as it then is.
   let lineHeight = 86;
   for (let pass = 0; pass < 2; pass += 1) {
-    const grid = bestGrid(area.children.length, areaWidth, areaHeight, lineHeight, parseFloat(style.columnGap), parseFloat(style.rowGap));
+    const cards = [...area.children].filter((card) => !card.hidden);
+    const grid = bestGrid(cards.length, areaWidth, areaHeight, lineHeight, parseFloat(style.columnGap), parseFloat(style.rowGap));
     area.style.gridTemplateColumns = `repeat(${grid.cols}, auto)`;
-    for (const card of area.children) {
+    for (const card of cards) {
       const stage = card.querySelector('.stage');
-      fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, MAX_SCALE);
+      fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, focused === null ? MAX_SCALE : 1);
       card.style.width = stage.style.width;
     }
     // Above each option sits its number and title; below it, its controls.
-    const tallest = Math.max(...[...area.children].map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + 8));
+    const tallest = Math.max(...cards.map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + 8));
     if (tallest + 8 <= lineHeight) break;
     lineHeight = tallest + 8;
   }
@@ -134,8 +141,6 @@ function renderRound(next, counts) {
     context[0].toUpperCase() + context.slice(1),
   ].join(' · ');
   el('question').textContent = next.question;
-  el('varies').textContent = next.varies ?? '';
-  el('varies').hidden = !next.varies;
   el('overall-feedback').value = '';
   el('error').textContent = '';
   el('options').className = `options ${next.platform}`;
@@ -176,12 +181,45 @@ function renderRound(next, counts) {
     }),
   );
   renderTester(next);
+  focused = null;
+  highlighting = false;
+  el('highlight').hidden = !next.options.some((option) => option.html.includes('data-subject'));
+  el('highlight').setAttribute('aria-pressed', 'false');
+  el('focus-pick').replaceChildren(
+    ...[null, ...shown.keys()].map((index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = index === null ? 'All' : String(index + 1);
+      button.title = index === null ? 'Show every option' : `Show only ${shown[index].label ?? `option ${index + 1}`}, at its real size (${index + 1})`;
+      button.addEventListener('click', () => setFocus(index));
+      return button;
+    }),
+  );
+  el('focus-pick').hidden = shown.length < 2;
+  setFocus(null);
   updateProgress(counts);
   updateSelection();
   el('waiting').hidden = true;
   el('round').hidden = false;
   window.scrollTo(0, 0);
   requestAnimationFrame(layout);
+}
+
+// One option alone, at its real size, in the space the options share; the
+// bars above and below stay where they are.
+let focused = null;
+function setFocus(index) {
+  focused = index;
+  [...el('options').children].forEach((card, i) => { card.hidden = index !== null && i !== index; });
+  [...el('focus-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
+  if (index !== null && round.tester) useInTester(shown[index].id);
+  layout();
+}
+
+function setHighlight(on) {
+  highlighting = on;
+  el('highlight').setAttribute('aria-pressed', String(on));
+  [...allFrames(), ...el('tester-stage').querySelectorAll('iframe')].forEach((frame) => frame.contentWindow?.postMessage({ highlight: on }, '*'));
 }
 
 // A round about one part of a component may bring the whole component as a
@@ -208,7 +246,7 @@ function renderTester(next) {
   const at = head ? head.index + head[0].length : 0;
   const frame = document.createElement('iframe');
   frame.sandbox = 'allow-scripts';
-  frame.srcdoc = html.slice(0, at) + start + html.slice(at);
+  frame.srcdoc = html.slice(0, at) + start + highlightScript() + html.slice(at);
   frame.title = 'The whole component, to try';
   frame.width = next.tester.viewport.width;
   frame.height = next.tester.viewport.height;
@@ -638,9 +676,7 @@ function setSketchColor(color) {
 }
 
 function openViewer(index) {
-  viewerIndex = index;
-  el('viewer').showModal();
-  layoutViewer(true);
+  setFocus(focused === index ? null : index);
 }
 
 function layoutViewer(rebuild = false) {
@@ -681,6 +717,7 @@ for (const swatch of el('sketch-colors').children) {
   swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
 }
 el('replay-all').addEventListener('click', replayAll);
+el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
 el('motion-try').addEventListener('click', () => seek(0, true));
 el('motion-scrub').addEventListener('pointerdown', startScrub);
@@ -692,7 +729,6 @@ for (const button of el('motion-speeds').children) {
 }
 el('skip').addEventListener('click', () => submit('skipped'));
 el('none').addEventListener('click', toggleRejectAll);
-el('compare').addEventListener('click', () => openViewer(0));
 el('viewer-prev').addEventListener('click', () => stepViewer(-1));
 el('viewer-next').addEventListener('click', () => stepViewer(1));
 el('viewer-close').addEventListener('click', () => el('viewer').close());
@@ -732,9 +768,20 @@ document.addEventListener('keydown', (event) => {
     togglePlay();
     return;
   }
-  if (event.key === 'f' || event.key === 'F') {
-    if (el('viewer').open) el('viewer').close();
-    else openViewer(0);
+  if (event.key === 'f' || event.key === 'F' || event.key === 'Escape') {
+    setFocus(focused === null && event.key !== 'Escape' ? 0 : null);
+    return;
+  }
+  if ((event.key === 'h' || event.key === 'H') && !el('highlight').hidden) {
+    setHighlight(!highlighting);
+    return;
+  }
+  if (focused !== null && !round.timelineMs && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    setFocus((focused + (event.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length);
+    return;
+  }
+  if (focused !== null && event.key === 'Enter') {
+    select(shown[focused].id);
     return;
   }
   if (event.key === 'r' || event.key === 'R') {
@@ -742,7 +789,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   const number = Number(event.key);
-  if (number >= 1 && number <= shown.length) select(shown[number - 1].id);
+  if (number >= 1 && number <= shown.length) setFocus(focused === number - 1 ? null : number - 1);
+  if (event.key === '0') setFocus(null);
 });
 
 fetch('/motion-clock.js')
