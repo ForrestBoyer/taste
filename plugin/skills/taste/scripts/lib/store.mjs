@@ -311,7 +311,7 @@ export function visitOrder(rounds) {
 // The strokes of the sketches in a round's last answer, so a revisit can
 // show them again.
 export async function loadSketchStrokes(library, round) {
-  const answer = round.answer ?? round.earlier?.at(-1);
+  const answer = round.answer;
   const strokes = {};
   for (const key of Object.keys(answer?.feedback?.sketches ?? {})) {
     const text = await fs.readFile(path.join(roundsDir(library), round.id, `sketch-${key}.json`), 'utf8').catch(() => null);

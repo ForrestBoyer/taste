@@ -40,7 +40,9 @@ function dropDraft(id) {
 // or else its last answer.
 function enteredBefore(next) {
   if (drafts.has(next.id)) return drafts.get(next.id);
-  const answer = next.answer ?? next.earlier?.at(-1);
+  // A round the agent asks again starts clean; only an answer still in
+  // place, or a draft, comes back.
+  const answer = next.answer;
   if (!answer) return null;
   return {
     chosen: [answer.chosen ?? []].flat(),
@@ -225,7 +227,7 @@ function renderRound(next, counts) {
           <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
             ${Array.from({ length: 10 }, (_, i) => `<button type="button" class="score-value" data-score="${i + 1}" aria-pressed="false">${i + 1}</button>`).join('')}
           </div>
-          <button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/><path d="M14 6.500l3.500 3.500"/></svg><span class="tip">Sketch on it</span></button>
+          <button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M16.500 2.500l3.500 3.500-9.500 9.500-4.500 1 1-4.500z"/><path d="M6 16.500c-2.500 1-2.500 4 .500 4 3 0 3.500-2 6-2s3 2 5.500 2c1.500 0 2.500-.500 3-1"/></svg><span class="tip">Sketch on it</span></button>
           <button type="button" class="icon note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}" aria-label="Say why for option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M5 5.500h14v10H11l-4 3.500v-3.500H5z"/></svg><span class="tip">Say why</span></button>
           <button type="button" class="icon expand" aria-pressed="false" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="tip">Full size</span></button>
         </div>
