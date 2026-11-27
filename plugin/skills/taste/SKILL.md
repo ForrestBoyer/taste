@@ -318,6 +318,10 @@ session; a cloud session only designs from an installed library.
   working copy of the whole component, which the page puts to the left of
   the options with buttons that choose which option it uses. The options
   show the part close up; the tester shows how it feels in use.
+- **A picture being judged is shown large.** When the round is about an
+  icon, mark or drawing, the options show it large and on its own, with
+  its name, not at its real size inside the screen it lives on. A set of
+  them is shown together, so the user can judge them as a family.
 - **Say what the round is about in a few words.** Give the round a
   `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
   first in the top bar. The page shows no line under the question, so
