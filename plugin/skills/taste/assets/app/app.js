@@ -563,7 +563,14 @@ async function showRevisit() {
     const picked = document.createElement('span');
     picked.className = 'picked';
     picked.textContent = seen.answered;
-    button.append(thumb, name, picked);
+    // Every box is the same: a picture area of one height with the picture
+    // in the middle of it, then the name and the answer on a line each.
+    const shot = document.createElement('span');
+    shot.className = 'shot';
+    shot.style.height = `${THUMB_MAX_HEIGHT}px`;
+    shot.append(thumb);
+    name.className = 'name';
+    button.append(shot, name, picked);
     button.addEventListener('click', () => visit(0, seen.id));
     return button;
   }));

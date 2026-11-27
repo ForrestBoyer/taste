@@ -197,6 +197,8 @@ button.icon[aria-pressed="true"] { color: var(--mark); background: var(--mark-ti
 .revisit button:hover { background: var(--well-strong); }
 .revisit .thumb { position: relative; width: 120px; overflow: hidden; border-radius: 6px; background: var(--surface); }
 .revisit .thumb iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; pointer-events: none; }
+.revisit .shot { display: grid; align-items: center; }
+.revisit .name, .revisit .picked { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .revisit .picked { color: var(--muted); }
 button.icon:disabled { opacity: .3; pointer-events: none; }
 
