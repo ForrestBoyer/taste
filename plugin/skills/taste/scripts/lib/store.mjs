@@ -280,14 +280,28 @@ export function pendingQueue(rounds) {
 }
 
 // The order the user walks through with the previous and next buttons: the
-// rounds they have answered, in the order they first answered them, then
-// the ones still waiting.
+// rounds they have answered that the agent has not yet processed, in the
+// order they first answered them, then the ones still waiting. Once an
+// answer is processed its round is gone from the page.
 function firstAnsweredAt(round) {
   return round.earlier?.[0]?.answeredAt ?? round.answer?.answeredAt ?? '';
 }
 
+// Marks answered rounds as processed: recorded and acted on. With no ids,
+// every answered round. Returns the ids it marked.
+export async function markProcessed(library, ids = []) {
+  const marked = [];
+  for (const round of await listRounds(library)) {
+    if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id))) continue;
+    const file = path.join(roundsDir(library), round.id, 'round.json');
+    await fs.writeFile(file, `${JSON.stringify({ ...round, processed: true }, null, 2)}\n`);
+    marked.push(round.id);
+  }
+  return marked;
+}
+
 export function visitOrder(rounds) {
-  const answered = rounds.filter((round) => !isPending(round)).sort((a, b) => firstAnsweredAt(a).localeCompare(firstAnsweredAt(b)) || a.id.localeCompare(b.id));
+  const answered = rounds.filter((round) => !isPending(round) && !round.processed).sort((a, b) => firstAnsweredAt(a).localeCompare(firstAnsweredAt(b)) || a.id.localeCompare(b.id));
   return [...answered, ...pendingQueue(rounds)];
 }
 
@@ -364,7 +378,9 @@ export async function saveAnswer(library, id, answer) {
   const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
   if (round.answer && same(round.answer, clean)) return round.answer;
   const earlier = round.answer ? { earlier: [...(round.earlier ?? []), round.answer] } : {};
-  await fs.writeFile(temporary, `${JSON.stringify({ ...round, ...earlier, answer: clean }, null, 2)}\n`);
+  // A new answer has not been processed yet.
+  const { processed, ...rest } = round;
+  await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...earlier, answer: clean }, null, 2)}\n`);
   await fs.rename(temporary, file);
   return clean;
 }

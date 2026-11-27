@@ -45,7 +45,9 @@ async function state(id, step = 0, withRound = true) {
   const pending = pendingQueue(rounds);
   const order = visitOrder(rounds);
   const answered = rounds.length - pending.length;
-  const from = id ? order.findIndex((round) => round.id === id) : answered;
+  // Where the first waiting round sits among the rounds the page can show.
+  const first = order.length - pending.length;
+  const from = id ? order.findIndex((round) => round.id === id) : first;
   if (from < 0) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
   const at = Math.min(Math.max(from + step, 0), order.length);
   const round = order[at];
@@ -55,7 +57,7 @@ async function state(id, step = 0, withRound = true) {
     answered,
     before: at > 0,
     // After the last answered round comes the wait for new ones.
-    after: at < order.length - 1 || at < answered,
+    after: at < order.length - 1 || at < first,
     next: round && withRound ? { ...(await loadRoundWithHtml(library, round)), strokes: await loadSketchStrokes(library, round) } : null,
   };
 }

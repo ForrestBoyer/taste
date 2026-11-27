@@ -204,6 +204,11 @@ session; a cloud session only designs from an installed library.
    to see the drawing over its option, or `sketch-overall.svg` for an idea of
    their own, and design the next round from it.
 
+   Once an answer is recorded and acted on, mark it with
+   `node scripts/processed.mjs <round-id>`. Until then the user can step
+   back to the round and change it; after, it is gone from the page, so
+   never mark an answer you have not yet dealt with.
+
 6. Write the next batch from what the answers show, then repeat from step 4
    until the user stops.
 

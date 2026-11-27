@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound } from '../lib/store.mjs';
+import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder } from '../lib/store.mjs';
 
 function sampleRound(overrides = {}) {
   return {
@@ -143,4 +143,13 @@ test('pending rounds queue by priority, then id', () => {
     sampleRound({ id: 'a-3', answer: {} }), sampleRound({ id: 'a-4', priority: 1 }),
   ];
   assert.deepEqual(pendingQueue(rounds).map((round) => round.id), ['a-2', 'a-4', 'a-1']);
+});
+
+test('a processed round leaves the rounds the user can step through', async () => {
+  const library = await libraryWith(sampleRound());
+  const id = '2026-01-01-001-toggle';
+  await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
+  assert.equal(visitOrder(await listRounds(library)).length, 1);
+  assert.deepEqual(await markProcessed(library), [id]);
+  assert.equal(visitOrder(await listRounds(library)).length, 0);
 });
