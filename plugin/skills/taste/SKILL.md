@@ -246,12 +246,14 @@ session; a cloud session only designs from an installed library.
   A static picture is for things that are static.
 - **Keep instructions out of the design.** What to press or hover goes in
   the round's `question` or `varies`, never inside the thing being judged.
-- **Blind only when it helps.** By default, options show shuffled and
-  unlabelled, so a name or position does not sway the pick. When they are
-  steps along one scale, such as speeds, sizes or spacing, set `ordered` and
-  give each a `label`, so the user can compare neighbours in order. Label
-  options, too, whenever the difference is hard to see or name at a glance,
-  such as motion, so the user can tell what they are comparing.
+- **Name every option.** Give each option a short `label` saying what it
+  is, such as `Crossfade`, `Filled` or `120ms`. The page shows each option's
+  number at its top left and its label at the top middle, so the user knows
+  what they are comparing and can refer to it. Name what the option is, not
+  what you think of it. Options still show in shuffled order, so position
+  does not sway the pick; when they are steps along one scale, such as
+  speeds, sizes or spacing, set `ordered` so the user can compare neighbours
+  in order.
 - **Show it at its own size.** For a small detail, such as a divider, a
   header shade or a control, show mostly the thing itself: a small
   `viewport` cropped to the element and a little of its surroundings, so the
@@ -295,8 +297,16 @@ session; a cloud session only designs from an installed library.
   quickly. Set `timelineMs` so the user can play, slow down and scrub
   through it, and include the real control that triggers the motion: the
   page waits at the start for the user to try it themselves, and runs the
-  demonstration only when they press Play. Hold everything but the
-  motion constant, and record durations and easing curves as traits.
+  demonstration only when they press Play. When the motion being judged
+  never stops, such as a spinner or a pulse, set `autoplay` as well, so it
+  is running when the round opens and the user never has to start it to
+  see it. Hold everything but the motion constant, and record durations and
+  easing curves as traits.
+- **Show the thing being judged at its best.** Whatever the round is
+  about is what the user sees first, already doing what it does, with the
+  tools that suit it: a motion round has the motion tools, a control works.
+  The user should never have to hunt for, trigger or imagine the part the
+  question is about.
 - **Confirm what is settled.** When feedback has settled a component, show
   it once more as a round of one option, so the user can confirm they like
   the whole of it or reject it with feedback, even with no decision left.
@@ -333,8 +343,8 @@ worked on or a well-known one they want to measure their taste against.
    behaviour, so the comparison is fair.
 3. Follow [Designing rounds](#designing-rounds): one part per round, the
    rest of the screen held as it is, working controls, light above dark.
-   Leave the options blind and unlabelled where the difference is plain, so
-   "the one we have" does not sway the pick.
+   The page marks the current option "Current", so the user always knows
+   which one they already have.
 4. When an answer comes in:
    - **A new option won.** If the app is yours to change, change it now to
      match, check it, and tell the user in a line what changed. If it is

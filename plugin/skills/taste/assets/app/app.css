@@ -9,6 +9,8 @@
   --line: #dcdce0;
   --accent: #18181b;
   --accent-text: #ffffff;
+  --well: rgba(24, 24, 27, .07);
+  --well-strong: rgba(24, 24, 27, .12);
   --radius: 8px;
   --tabs-h: 38px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -27,6 +29,8 @@
     --line: #34343a;
     --accent: #ececef;
     --accent-text: #141416;
+    --well: rgba(236, 236, 239, .09);
+    --well-strong: rgba(236, 236, 239, .16);
   }
 }
 
@@ -42,20 +46,8 @@ textarea, input { user-select: text; -webkit-user-select: text; }
 .round { height: calc(100vh - var(--tabs-h)); display: flex; flex-direction: column; }
 .round[hidden] { display: none; }
 
-.top { padding: 12px 20px 10px; text-align: center; }
-.top-line { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 8px; }
-.tag {
-  flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--muted);
-  text-transform: capitalize;
-}
-.tag-label { text-transform: uppercase; font-size: 10px; letter-spacing: .05em; opacity: .7; margin-right: 2px; }
+.top { padding: 14px 20px 10px; text-align: center; }
 h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
-.progress { margin-left: auto; flex: none; font-size: 13px; color: var(--muted); }
 .varies { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 kbd { margin-left: 4px; padding: 0 4px; font: 11px/16px system-ui, sans-serif; border: 1px solid var(--line); border-radius: 4px; opacity: .75; }
 button.primary kbd { border-color: currentColor; }
@@ -83,26 +75,31 @@ button.primary kbd { border-color: currentColor; }
 .card.selected .stage { box-shadow: 0 0 0 3px var(--accent); }
 .stage iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; }
 
-/* One quiet line under each option: choose, score, note, full size. */
-.card-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; width: 100%; max-width: 100%; }
-.card-line .choose { min-height: 30px; min-width: 44px; padding: 0 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.score { display: flex; align-items: center; gap: 0; margin-left: auto; }
+/* Above each option, its number and title; below it, score and tools, all
+   filled so nothing is left as loose text. */
+.card-head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; }
+.card-head .choose { grid-column: 1; justify-self: start; min-height: 30px; min-width: 44px; padding: 0 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.card-head .option-label { grid-column: 2; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.card-head .option-current { grid-column: 3; justify-self: end; padding: 3px 9px; border-radius: 999px; background: var(--well); font-size: 12px; color: var(--muted); }
+.card-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; max-width: 100%; }
+.score { flex: 1 1 170px; max-width: 250px; display: flex; padding: 2px; border-radius: 7px; background: var(--well); margin-right: auto; }
 .score-value {
-  min-height: 26px;
-  min-width: 19px;
-  padding: 0 2px;
+  flex: 1;
+  min-height: 24px;
+  min-width: 0;
+  padding: 0;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
-  opacity: 0.55;
   border-color: transparent;
-  border-radius: 4px;
+  border-radius: 5px;
 }
-.card:hover .score-value, .score:focus-within .score-value { opacity: 1; }
-.score-value:hover { color: var(--text); }
-.score-value[aria-pressed="true"] { opacity: 1; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.card-line .quiet { min-height: 26px; padding: 0 6px; font-size: 13px; }
-.card-line .note-toggle[aria-pressed="true"] { color: var(--text); }
+.score-value:hover { color: var(--text); background: var(--well-strong); }
+.score-value[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.card-line .filled { min-height: 28px; padding: 0 9px; font-size: 13px; }
+.card-line .expand { padding: 0 6px; }
+.card-line .expand svg { width: 15px; height: 15px; }
+.card-line .filled[aria-pressed="true"] { background: var(--well-strong); }
 .card textarea { width: 100%; }
 
 textarea {
@@ -111,8 +108,8 @@ textarea {
   padding: 8px 10px;
   font: inherit;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: var(--well);
+  border: 1px solid transparent;
   border-radius: 6px;
 }
 textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -152,6 +149,16 @@ button.primary:disabled { opacity: 0.4; cursor: default; }
 button.secondary[aria-pressed="true"], button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button.quiet { border-color: transparent; color: var(--muted); }
 button.quiet:hover { color: var(--text); }
+button.filled { background: var(--well); border-color: transparent; }
+button.filled:hover { background: var(--well-strong); }
+button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* Tools everyone knows are icons, named by a tooltip after a short wait. */
+button.icon { position: relative; width: 36px; padding: 0; display: grid; place-items: center; border-color: transparent; color: var(--muted); }
+button.icon:hover, button.icon[aria-pressed="true"] { color: var(--text); background: var(--well); }
+.tip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 6px; background: var(--surface); color: var(--text); font-size: 12px; white-space: nowrap; box-shadow: 0 0 0 1px var(--line), 0 4px 12px rgba(0, 0, 0, .15); visibility: hidden; pointer-events: none; z-index: 5; }
+button.icon:hover .tip { visibility: visible; transition: visibility 0s .35s; }
+.sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 
 .waiting { min-height: 60vh; display: grid; place-content: center; text-align: center; }
 .waiting p { margin: 0; }
@@ -200,7 +207,21 @@ button.quiet:hover { color: var(--text); }
 
 /* Training and Playground: fitted cells between hairlines, the current one
    filled edge to edge, in the page's neutral colours. */
-.site-tabs { height: var(--tabs-h); display: flex; justify-content: center; border-bottom: 1px solid var(--line); background: var(--surface); }
+.site-tabs { position: relative; height: var(--tabs-h); display: flex; justify-content: center; border-bottom: 1px solid var(--line); background: var(--surface); }
 .site-tabs a { display: flex; align-items: center; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .site-tabs a:hover { color: var(--text); }
 .site-tabs a[aria-current="page"] { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* What the round is about and how many are left sit at the ends of the tab
+   row, so the question has the header to itself. */
+.site-edge { position: absolute; top: 0; bottom: 0; max-width: calc(50% - 130px); display: flex; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.site-edge { display: block; line-height: var(--tabs-h); text-overflow: ellipsis; }
+.site-meta { left: 20px; }
+.site-progress { right: 20px; }
+
+/* On a narrow page the why box takes its own row above the buttons. */
+@media (max-width: 640px) {
+  .bottom { flex-wrap: wrap; }
+  .bottom textarea { flex: 1 0 100%; }
+  .bottom .sep { margin-left: auto; }
+  .bottom button { white-space: nowrap; }
+}

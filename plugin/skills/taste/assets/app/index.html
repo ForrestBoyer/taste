@@ -7,15 +7,9 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <nav class="site-tabs" aria-label="Sections"><a href="/" aria-current="page">Training</a><a href="/playground">Playground</a></nav>
+  <nav class="site-tabs" aria-label="Sections"><span id="meta" class="site-edge site-meta"></span><a href="/" aria-current="page">Training</a><a href="/playground">Playground</a><span id="progress" class="site-edge site-progress"></span></nav>
   <main id="round" class="round" hidden>
     <header class="top">
-      <div class="top-line">
-        <span class="tag"><span class="tag-label">Medium</span> <span id="medium"></span></span>
-        <span class="tag"><span class="tag-label">Platform</span> <span id="platform"></span></span>
-        <span class="tag"><span class="tag-label">Context</span> <span id="context"></span></span>
-        <span id="progress" class="progress"></span>
-      </div>
       <h1 id="question"></h1>
       <p id="varies" class="varies"></p>
     </header>
@@ -38,11 +32,12 @@
     <footer class="bottom">
       <label class="visually-hidden" for="overall-feedback">Why you chose as you did</label>
       <textarea id="overall-feedback" rows="1" placeholder="Why? What makes it good, or the others bad (optional)"></textarea>
-      <button type="button" id="sketch-idea" class="quiet" aria-pressed="false" title="Draw an idea on a blank canvas">Sketch</button>
-      <button type="button" id="compare" class="quiet" title="Compare the options one at a time at full size; ← and → switch">Full size <kbd>F</kbd></button>
-      <button type="button" id="replay-all" class="quiet" title="Replay every option">Replay <kbd>R</kbd></button>
-      <button type="button" id="skip" class="quiet">Skip</button>
-      <button type="button" id="none" class="secondary" aria-pressed="false">None of these</button>
+      <button type="button" id="sketch-idea" class="icon" aria-pressed="false" aria-label="Sketch an idea"><svg viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19z"/><path d="M14 6.500l3.500 3.500"/></svg><span class="tip">Sketch an idea</span></button>
+      <button type="button" id="compare" class="icon" aria-label="Compare at full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="tip">Full size <kbd>F</kbd></span></button>
+      <button type="button" id="replay-all" class="icon" aria-label="Replay every option"><svg viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400"/><path d="M4 4.500v4.200h4.200"/></svg><span class="tip">Replay <kbd>R</kbd></span></button>
+      <span class="sep"></span>
+      <button type="button" id="skip" class="filled">Skip</button>
+      <button type="button" id="none" class="filled secondary" aria-pressed="false">None of these</button>
       <button type="button" id="submit" class="primary">Submit <kbd>⌘↵</kbd></button>
       <span id="error" class="error" role="alert"></span>
     </footer>

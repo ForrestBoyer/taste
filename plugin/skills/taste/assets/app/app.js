@@ -90,7 +90,7 @@ function layout() {
   const areaHeight = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   // The line under each option may wrap once the option is sized, so size
   // twice, the second time with the line's height as it then is.
-  let lineHeight = 40;
+  let lineHeight = 86;
   for (let pass = 0; pass < 2; pass += 1) {
     const grid = bestGrid(area.children.length, areaWidth, areaHeight, lineHeight, parseFloat(style.columnGap), parseFloat(style.rowGap));
     area.style.gridTemplateColumns = `repeat(${grid.cols}, auto)`;
@@ -99,7 +99,8 @@ function layout() {
       fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, MAX_SCALE);
       card.style.width = stage.style.width;
     }
-    const tallest = Math.max(...[...area.querySelectorAll('.card-line')].map((line) => line.offsetHeight));
+    // Above each option sits its number and title; below it, its controls.
+    const tallest = Math.max(...[...area.children].map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + 8));
     if (tallest + 8 <= lineHeight) break;
     lineHeight = tallest + 8;
   }
@@ -117,13 +118,17 @@ function renderRound(next, counts) {
   sketchAt = {};
   updateSketchButtons();
   // Motion waits at the start for the user to try it; Play runs the demonstration.
-  Object.assign(motion, { speed: 1, paused: true, time: 0, looping: false });
+  // A round about motion that never stops, such as a spinner, plays from the start.
+  Object.assign(motion, { speed: 1, paused: !next.autoplay, time: 0, looping: false });
   el('motion').hidden = !next.timelineMs;
   el('motion-scrub').max = String(next.timelineMs ?? 0);
   updateMotionControls();
-  el('medium').textContent = MEDIUM_NAMES[next.medium] ?? next.medium;
-  el('platform').textContent = next.platform[0].toUpperCase() + next.platform.slice(1);
-  el('context').textContent = next.context.replaceAll('-', ' ');
+  const context = next.context.replaceAll('-', ' ');
+  el('meta').textContent = [
+    MEDIUM_NAMES[next.medium] ?? next.medium,
+    next.platform[0].toUpperCase() + next.platform.slice(1),
+    context[0].toUpperCase() + context.slice(1),
+  ].join(' · ');
   el('question').textContent = next.question;
   el('varies').textContent = next.varies ?? '';
   el('varies').hidden = !next.varies;
@@ -139,16 +144,19 @@ function renderRound(next, counts) {
       card.className = 'card';
       card.dataset.option = option.id;
       card.innerHTML = `
+        <div class="card-head">
+          <button type="button" class="choose filled secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}">${single ? 'Yes' : index + 1}</button>
+          ${option.label ? `<span class="option-label">${escapeHtml(option.label)}</span>` : ''}
+          ${option.current ? '<span class="option-current">Current</span>' : ''}
+        </div>
         <div class="stage"></div>
         <div class="card-line">
-          <button type="button" class="choose secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}">${single ? 'Yes' : index + 1}</button>
-          ${option.label ? `<span class="option-label">${escapeHtml(option.label)}</span>` : ''}
           <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
             ${Array.from({ length: 10 }, (_, i) => `<button type="button" class="score-value" data-score="${i + 1}" aria-pressed="false">${i + 1}</button>`).join('')}
           </div>
-          <button type="button" class="quiet sketch-toggle" aria-pressed="false" title="Draw on this option">Sketch</button>
-          <button type="button" class="quiet note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}">Why</button>
-          <button type="button" class="quiet expand" title="View full size" aria-label="View option ${index + 1} full size">⤢</button>
+          <button type="button" class="filled sketch-toggle" aria-pressed="false" title="Draw on this option">Sketch</button>
+          <button type="button" class="filled note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}">Why</button>
+          <button type="button" class="filled expand" title="View full size" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
         </div>
         <label class="visually-hidden" for="feedback-${option.id}">Why option ${index + 1} works or doesn't</label>
         <textarea id="feedback-${option.id}" rows="2" placeholder="Why ${index + 1} works, or doesn't" hidden></textarea>`;
@@ -559,7 +567,6 @@ function updateSketchButtons() {
   }
   const idea = Boolean(sketches.overall);
   el('sketch-idea').setAttribute('aria-pressed', String(idea));
-  el('sketch-idea').textContent = idea ? 'Sketch ✓' : 'Sketch';
 }
 
 function setSketchColor(color) {

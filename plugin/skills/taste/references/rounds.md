@@ -43,13 +43,14 @@ server refuses to run on an invalid one.
 | `varies` | Optional. What differs between the options, shown under the question. |
 | `viewport` | Optional. The size each option renders at. Defaults by platform: 1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
-| `ordered` | Optional. `true` shows the options in the order listed, each with its `label`, instead of shuffled and unlabelled. Use it when the options are steps along one scale, such as durations or sizes, and comparing neighbours matters more than a blind pick. |
-| `options[].label` | Optional. A short name shown beside the option, such as `120ms` or `Crossfade`. Give one whenever the difference is hard to see or name at a glance, such as motion, and with `ordered`. Leave it out when the round should be blind. |
+| `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |
+| `ordered` | Optional. `true` shows the options in the order listed instead of shuffled. Use it when the options are steps along one scale, such as durations or sizes, and comparing neighbours matters more than a blind pick. |
+| `options[].label` | A short name for what the option is, such as `120ms` or `Crossfade`, shown at the top middle of the option, beside its number. Give every option one. |
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
 | `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
 | `improves` | Optional. For a round that puts part of an existing app up against alternatives: `{ "app": "<name>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. |
-| `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The user does not see it. |
+| `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page marks it "Current". |
 | `answer` | `null` until the user answers. |
 
 Topics name the thing, not the medium, platform or context:
