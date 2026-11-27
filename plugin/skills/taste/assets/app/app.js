@@ -534,11 +534,46 @@ function updateSelection() {
   if (el('viewer').open) updateViewerChoose();
 }
 
+// On the waiting screen every round that can still be changed shows as a
+// small picture of the option chosen; pressing one goes back to it.
+const THUMB_WIDTH = 120;
+const THUMB_MAX_HEIGHT = 150;
+async function showRevisit() {
+  const rounds = await (await fetch('/api/answered')).json().catch(() => []);
+  el('revisit').replaceChildren(...rounds.map((seen) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = `Go back to ${seen.subject}`;
+    const thumb = document.createElement('span');
+    thumb.className = 'thumb';
+    const scale = THUMB_WIDTH / seen.viewport.width;
+    thumb.style.height = `${Math.min(THUMB_MAX_HEIGHT, (seen.viewport.height / seen.stacked) * scale)}px`;
+    const frame = document.createElement('iframe');
+    // A still picture: nothing in it runs.
+    frame.sandbox = '';
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.width = seen.viewport.width;
+    frame.height = seen.viewport.height;
+    frame.style.transform = `scale(${scale})`;
+    frame.srcdoc = seen.html;
+    thumb.append(frame);
+    const name = document.createElement('span');
+    name.textContent = seen.subject;
+    const picked = document.createElement('span');
+    picked.className = 'picked';
+    picked.textContent = seen.answered;
+    button.append(thumb, name, picked);
+    button.addEventListener('click', () => visit(0, seen.id));
+    return button;
+  }));
+}
+
 function showWaiting(counts) {
   round = null;
+  if (el('waiting').hidden) showRevisit();
   el('round').hidden = true;
   el('waiting').hidden = false;
-  el('prev-waiting').disabled = !counts.answered;
   el('waiting-text').textContent = counts.answered
     ? `No rounds waiting. ${counts.answered} answered so far.`
     : 'No rounds waiting.';
@@ -627,12 +662,12 @@ async function submit(verdict) {
 // The previous and next buttons step through the rounds without sending
 // anything; what was entered waits on the round.
 let visiting = false;
-async function visit(step) {
+async function visit(step, from = round?.id ?? '') {
   if (visiting || el('sketch').open) return;
   visiting = true;
   try {
     keepDraft();
-    const response = await fetch(`/api/visit?from=${round?.id ?? ''}&step=${step}`);
+    const response = await fetch(`/api/visit?from=${from}&step=${step}`);
     const result = await response.json();
     if (!response.ok) return;
     const waiting = !round;
@@ -858,7 +893,6 @@ for (const button of el('motion-speeds').children) {
 el('skip').addEventListener('click', () => submit('skipped'));
 el('prev-round').addEventListener('click', () => visit(-1));
 el('next-round').addEventListener('click', () => visit(1));
-el('prev-waiting').addEventListener('click', () => visit(-1));
 el('none').addEventListener('click', toggleRejectAll);
 el('viewer-prev').addEventListener('click', () => stepViewer(-1));
 el('viewer-next').addEventListener('click', () => stepViewer(1));
@@ -873,8 +907,11 @@ window.addEventListener('resize', () => {
 document.addEventListener('keydown', (event) => {
   const typing = event.target.closest('textarea, input') || event.metaKey || event.ctrlKey || event.altKey;
   if (!typing && !el('sketch').open && (event.key === '[' || event.key === ']')) {
-    const button = el(event.key === ']' ? 'next-round' : round ? 'prev-round' : 'prev-waiting');
-    if (!button.disabled) visit(event.key === ']' ? 1 : -1);
+    if (!round) {
+      if (event.key === '[' && el('revisit').children.length) visit(-1);
+      return;
+    }
+    if (!el(event.key === ']' ? 'next-round' : 'prev-round').disabled) visit(event.key === ']' ? 1 : -1);
     return;
   }
   if (!round) return;

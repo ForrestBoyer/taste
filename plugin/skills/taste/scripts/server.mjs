@@ -102,6 +102,24 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && pathname === '/api/state') {
       return send(response, 200, await state());
     }
+    // The rounds the user can still go back to, each with one option to
+    // picture it by: the one they chose, or else the first they were shown.
+    if (request.method === 'GET' && pathname === '/api/answered') {
+      const rounds = visitOrder(await listRounds(library)).filter((round) => round.answer);
+      return send(response, 200, await Promise.all(rounds.map(async (round) => {
+        const full = await loadRoundWithHtml(library, round);
+        const picked = round.answer.chosen?.[0] ?? round.answer.shownOrder?.[0];
+        const option = full.options.find((candidate) => candidate.id === picked) ?? full.options[0];
+        return {
+          id: round.id,
+          subject: round.subject ?? round.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '',
+          answered: round.answer.verdict === 'chosen' ? round.answer.chosen.map((id) => full.options.find((o) => o.id === id)?.label ?? id).join(', ') : round.answer.verdict === 'none' ? 'None' : 'Skipped',
+          viewport: full.viewport,
+          stacked: round.stacked ?? 1,
+          html: option.html,
+        };
+      })));
+    }
     // Where a round stands, without the round itself: the page asks often.
     if (request.method === 'GET' && pathname === '/api/position') {
       const at = new URL(request.url, 'http://localhost').searchParams.get('at');
@@ -110,7 +128,8 @@ const server = http.createServer(async (request, response) => {
     // The round before or after the one on screen. Nothing is changed.
     if (request.method === 'GET' && pathname === '/api/visit') {
       const query = new URL(request.url, 'http://localhost').searchParams;
-      return send(response, 200, await state(query.get('from') || null, query.get('step') === '-1' ? -1 : 1));
+      const step = { '-1': -1, 0: 0 }[query.get('step')] ?? 1;
+      return send(response, 200, await state(query.get('from') || null, step));
     }
     const answerMatch = pathname.match(/^\/api\/rounds\/([a-z0-9-]+)\/answer$/);
     if (request.method === 'POST' && answerMatch) {
