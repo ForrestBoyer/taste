@@ -318,6 +318,10 @@ session; a cloud session only designs from an installed library.
   working copy of the whole component, which the page puts to the left of
   the options with buttons that choose which option it uses. The options
   show the part close up; the tester shows how it feels in use.
+- **A follow-up says what is new.** When a round follows up an earlier
+  one on the same thing, its question says so and says what changed, such
+  as "You asked for more options: which of these three new ones?". The
+  same question twice reads as a round already answered.
 - **A picture being judged is shown large.** When the round is about an
   icon, mark or drawing, the options show it large and on its own, with
   its name, not at its real size inside the screen it lives on. A set of
