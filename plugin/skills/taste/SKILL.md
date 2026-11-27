@@ -322,6 +322,10 @@ session; a cloud session only designs from an installed library.
 - **Mark the part being judged.** Put `data-subject` on the element the
   round is about, in every option and in the tester. The page's Highlight
   toggle rings it, so the user can always find what is being compared.
+- **Act on feedback before asking more.** When answers carry feedback
+  about the page or the rounds, finish every change it asks for, and check
+  it, before putting any new round in front of the user. Take a request to
+  remove something literally: remove it, do not shorten it.
 - **Split behaviours that happen at different times.** When a part does one
   thing while the user is acting on it and another once they let go, such
   as a spinner during a pull and after release, ask about each in its own
