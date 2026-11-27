@@ -366,8 +366,9 @@ worked on or a well-known one they want to measure their taste against.
    behaviour, so the comparison is fair.
 3. Follow [Designing rounds](#designing-rounds): one part per round, the
    rest of the screen held as it is, working controls, light above dark.
-   The page marks the current option "Current", so the user always knows
-   which one they already have.
+   The page puts the current option first and marks it "Current", so the
+   user always knows which one they already have and reads the others
+   against it.
 4. When an answer comes in:
    - **A new option won.** If the app is yours to change, change it now to
      match, check it, and tell the user in a line what changed. If it is

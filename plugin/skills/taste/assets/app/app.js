@@ -119,6 +119,8 @@ function renderRound(next, counts) {
   round = next;
   // Steps along a scale read best in order and labelled; other rounds are blind.
   shown = next.ordered ? [...next.options] : shuffle(next.options);
+  // What the app has now always comes first, so the others read against it.
+  shown.sort((a, b) => Boolean(b.current) - Boolean(a.current));
   selection = new Set();
   rejectAll = false;
   scores = {};

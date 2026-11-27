@@ -52,7 +52,7 @@ server refuses to run on an invalid one.
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
 | `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
 | `improves` | Optional. For a round that puts part of an existing app up against alternatives: `{ "app": "<name>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. |
-| `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page marks it "Current". |
+| `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page shows it first and marks it "Current". |
 | `answer` | `null` until the user answers. |
 
 Topics name the thing, not the medium, platform or context:
