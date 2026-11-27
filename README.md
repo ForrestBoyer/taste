@@ -24,10 +24,11 @@ local site, so it runs on a machine you sit at.
 
 ## Use your taste elsewhere
 
-A library is itself an installable plugin and skill, so it can be published
-from its own repository and installed wherever your taste should apply,
-including cloud sessions. For a claude.ai account, `library.mjs bundle`
-builds a zip to upload as a skill.
+A library is itself an installable plugin and skill. Push it to its own
+repository and install it wherever your taste should apply. A cloud session
+needs access to both repositories, this one and the library's. For
+claude.ai chat, where skills are uploaded by hand, `library.mjs bundle`
+builds a zip.
 
 ## Start over
 

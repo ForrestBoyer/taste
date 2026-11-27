@@ -213,11 +213,11 @@ session; a cloud session only designs from an installed library.
    every settled decision working together.
 
 7. When the session ends, [condense](#condense) every topic the session
-   touched, stop the server, and commit and push the library. Then run
-   `node scripts/library.mjs bundle` and send the user the zip it builds in
-   the library repository's `dist/`, so they can upload it again: the copy
-   on their claude.ai account is a snapshot and does not follow the
-   repository.
+   touched, stop the server, and commit and push the library. Pushing is
+   what publishes it: Claude Code, including cloud sessions given access to
+   the library's repository, installs the library from there. Build a zip
+   with `node scripts/library.mjs bundle` only when the user asks for one
+   to upload to a claude.ai account.
 
 ### Designing rounds
 
