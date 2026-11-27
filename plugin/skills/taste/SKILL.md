@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Learns a person's visual and interaction taste from repeated choices between design options and designs from it — for websites, native iOS, Android, macOS and Windows apps, and games. The taste itself is kept in a separate taste library. Use to run a taste training session, to condense what the sessions show, to start, reset or publish a taste library, and before designing, building or reviewing any interface, interaction or game look and feel for the user, so it follows the reasons behind their choices and the preferences they have shown for each topic in that medium, on that platform and in that context.
+description: Learns a person's visual and interaction taste from repeated choices between design options and designs from it — for websites, native iOS, Android, macOS and Windows apps, and games. The taste itself is kept in a separate taste library. Use to run a taste training session, to improve an existing app by putting each of its parts up against alternatives, to condense what the sessions show, to start, reset or publish a taste library, and before designing, building or reviewing any interface, interaction or game look and feel for the user, so it follows the reasons behind their choices and the preferences they have shown for each topic in that medium, on that platform and in that context.
 ---
 
 # Taste
@@ -311,6 +311,46 @@ session; a cloud session only designs from an installed library.
   consistently across rounds, so condensing can compare them.
 - **Keep the pace.** A round should take seconds to judge. Ask one question
   per round.
+
+## Improve an existing app
+
+A quicker activity than open training: take an app that already exists and
+put each of its parts up against other options. The user picks, the app
+changes to match, and the answers are ordinary training data. Use it when
+the user asks to improve, tune or go through an app, whether the one being
+worked on or a well-known one they want to measure their taste against.
+
+1. List the app's parts by looking at it running: every bar, control, row,
+   state and motion a person meets, in the order they meet them. Tell the
+   user the list, most used first, so they can reorder or drop parts.
+2. Write one round per part, as in [Train](#train), with the same site and
+   wait script. One option is the part exactly as it is now; mark it
+   `"current": true` and name the app and part in the round's `improves`
+   (see [Rounds](references/rounds.md)). The others are one or two
+   alternatives designed from the reasons in `why.md`, each a real
+   improvement a designer would argue for, not a variation for its own
+   sake. Rebuild the current part faithfully, with its real content and
+   behaviour, so the comparison is fair.
+3. Follow [Designing rounds](#designing-rounds): one part per round, the
+   rest of the screen held as it is, working controls, light above dark.
+   Leave the options blind and unlabelled where the difference is plain, so
+   "the one we have" does not sway the pick.
+4. When an answer comes in:
+   - **A new option won.** If the app is yours to change, change it now to
+     match, check it, and tell the user in a line what changed. If it is
+     someone else's app, there is nothing to change; the answer is taste.
+   - **The current one won.** Leave it. That is evidence it is right, and
+     as strong as any other choice.
+   - **None, or a low score.** Read the feedback and try that part again
+     with different alternatives before moving on.
+5. Record every answer as in training: work out the why, write notes for
+   what the user says, update the playground when a decision settles or
+   changes, and condense at the end. The round's `context` names the kind
+   of app, so what is learned carries to other apps of that kind.
+
+When the app is the training site itself, the change lands in this skill,
+since the site is part of the method; the answers still go to the user's
+library as taste for a `comparison-tool`.
 
 ## Notes
 

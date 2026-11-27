@@ -122,6 +122,16 @@ export function validateRound(round, folderName) {
       }
     }
   }
+  const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);
+  if (round.improves !== undefined) {
+    const { app, part } = round.improves ?? {};
+    if (typeof app !== 'string' || !app.trim() || typeof part !== 'string' || !part.trim()) {
+      errors.push('improves names the app and the part');
+    }
+    if (current.length > 1) errors.push('only one option can be the current one');
+  } else if (current.length) {
+    errors.push('an option is marked current, so the round needs improves');
+  }
   if (round.answer != null) errors.push(...validateAnswer(round, round.answer));
   return errors;
 }

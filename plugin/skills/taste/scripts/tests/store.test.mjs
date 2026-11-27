@@ -122,3 +122,13 @@ test('malformed sketches are refused', async () => {
   await assert.rejects(bad({ a: [{ color: 'red', width: 2, points: [[1, 1]] }] }), { status: 400 });
   await assert.rejects(bad({ a: [{ color: '#000000', width: 2, points: [['1', 1]] }] }), { status: 400 });
 });
+
+test('a round that improves an app names it and has at most one current option', () => {
+  const improves = { app: 'notes-app', part: 'toolbar' };
+  const options = sampleRound().options.map((option, index) => ({ ...option, current: index === 0 }));
+  assert.deepEqual(validateRound(sampleRound({ improves, options }), '2026-01-01-001-toggle'), []);
+  assert.match(validateRound(sampleRound({ options }), '2026-01-01-001-toggle').join(), /needs improves/);
+  const both = options.map((option) => ({ ...option, current: true }));
+  assert.match(validateRound(sampleRound({ improves, options: both }), '2026-01-01-001-toggle').join(), /only one option/);
+  assert.match(validateRound(sampleRound({ improves: { app: 'x' } }), '2026-01-01-001-toggle').join(), /names the app and the part/);
+});

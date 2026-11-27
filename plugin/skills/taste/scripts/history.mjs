@@ -140,11 +140,12 @@ function describeRound(round) {
     `Question: ${round.question}`,
   ];
   if (round.varies) lines.push(`Varies: ${round.varies}`);
+  if (round.improves) lines.push(`Improves: ${round.improves.part} of ${round.improves.app}`);
   if (round.topics.length > 1) lines.push(`Topics: ${round.topics.join(', ')}`);
   const { verdict, chosen, feedback, scores = {} } = round.answer;
   lines.push(`Verdict: ${verdict === 'chosen' ? `chose ${chosen.join(' and ')}` : verdict}`);
   for (const option of round.options) {
-    const mark = chosen.includes(option.id) ? 'CHOSEN' : 'left';
+    const mark = `${chosen.includes(option.id) ? 'CHOSEN' : 'left'}${option.current ? ', as it is now' : ''}`;
     const traits = Object.entries(option.traits ?? {}).map(([key, value]) => `${key}=${value}`).join(', ');
     const score = scores[option.id] ? ` ${scores[option.id]}/10` : '';
     const position = round.answer.shownOrder.indexOf(option.id) + 1;
