@@ -18,7 +18,8 @@ server refuses to run on an invalid one.
   "context": "settings-list",
   "topics": ["components/toggle", "concepts/corner-radius"],
   "question": "Which toggle fits this settings list?",
-  "varies": "Track shape; colour and size held constant",
+  "subject": "Switch track",
+  "varies": "Flip each switch.",
   "viewport": { "width": 390, "height": 844 },
   "options": [
     {
@@ -40,7 +41,7 @@ server refuses to run on an invalid one.
 | `context` | The setting the options appear in, such as `settings-list`, `checkout-form`, `dense-data-table` or `marketing-hero`. Reuse an existing context name when it means the same setting. |
 | `topics` | What the round teaches about, each `<kind>/<name>` with a kind from the [topic table](../SKILL.md#library). A round may teach about several, such as a whole screen teaching its layout and the concept it varies. |
 | `question` | What the user is choosing, as shown to them. |
-| `varies` | Optional. What differs between the options, shown under the question. |
+| `varies` | Optional. One short sentence saying what to try, such as "Tap the tabs.", shown under the question. |
 | `viewport` | Optional. The size each option renders at. Defaults by platform: 1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
 | `subject` | A few words naming what the round is about, such as `Motion bar`, shown first in the page's top bar. Without it the page uses the last part of the first topic. |
