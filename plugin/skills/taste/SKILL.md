@@ -322,6 +322,10 @@ session; a cloud session only designs from an installed library.
   one on the same thing, its question says so and says what changed, such
   as "You asked for more options: which of these three new ones?". The
   same question twice reads as a round already answered.
+- **More options add to what was shown.** When the user asks for more
+  options, the next round shows the new ones together with the earlier
+  ones they have not turned down, up to the eight a round can hold, so
+  they choose from everything they have seen.
 - **A picture being judged is shown large.** When the round is about an
   icon, mark or drawing, the options show it large and on its own, with
   its name, not at its real size inside the screen it lives on. A set of
