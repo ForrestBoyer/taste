@@ -34,7 +34,7 @@ for (;;) {
     await sleep(8000);
     const all = (await listPlaygroundFeedback(library)).slice(feedbackBefore);
     console.log(`Playground feedback (${all.length}):`);
-    for (const entry of all) console.log(`- ${entry.kind} | ${entry.page} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`);
+    for (const entry of all) console.log(`- ${entry.kind}${entry.score ? ` ${entry.score}/10` : ''} | ${entry.page} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`);
   }
   if (said.length || pending.length <= threshold || timedOut) {
     const fresh = rounds.filter((round) => !isPending(round) && !answeredBefore.has(round.id));

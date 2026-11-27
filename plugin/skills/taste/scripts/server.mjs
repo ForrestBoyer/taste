@@ -122,7 +122,7 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === 'POST' && pathname === '/api/playground/feedback') {
       const entry = await savePlaygroundFeedback(library, await readBody(request));
-      console.log(`playground feedback (${entry.kind}) on ${entry.target.name}`);
+      console.log(`playground feedback (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
       return send(response, 200, { ok: true });
     }
     send(response, 404, { error: 'Not found' });

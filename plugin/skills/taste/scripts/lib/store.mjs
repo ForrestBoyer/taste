@@ -76,17 +76,20 @@ export function playgroundFeedbackPath(library) {
   return path.join(playgroundDir(library), 'feedback.jsonl');
 }
 
-const FEEDBACK_KINDS = ['like', 'dislike', 'change', 'ask'];
+const FEEDBACK_KINDS = ['score', 'feedback'];
 
 export async function savePlaygroundFeedback(library, feedback) {
   if (!FEEDBACK_KINDS.includes(feedback?.kind)) throw Object.assign(new Error(`kind must be one of ${FEEDBACK_KINDS.join(', ')}`), { status: 400 });
   const text = typeof feedback.text === 'string' ? feedback.text.trim().slice(0, 4000) : '';
-  if (feedback.kind === 'change' && !text) throw Object.assign(new Error('Say what should change'), { status: 400 });
+  if (feedback.kind === 'feedback' && !text) throw Object.assign(new Error('Say what you think'), { status: 400 });
+  const score = Number(feedback.score);
+  if (feedback.kind === 'score' && !(Number.isInteger(score) && score >= 1 && score <= 10)) throw Object.assign(new Error('score must be a whole number from 1 to 10'), { status: 400 });
   const target = feedback.target ?? {};
   const entry = {
     at: new Date().toISOString(),
     page: String(feedback.page ?? '').slice(0, 80),
     kind: feedback.kind,
+    ...(feedback.kind === 'score' ? { score } : {}),
     text,
     target: {
       name: String(target.name ?? '').slice(0, 200),

@@ -2,12 +2,6 @@
 // think of it. The server adds this script to every playground page; what is
 // sent is appended to the library's playground/feedback.jsonl.
 (() => {
-  const CHOICES = [
-    { kind: 'like', label: 'Like this' },
-    { kind: 'dislike', label: 'Don’t like this' },
-    { kind: 'change', label: 'Change this…', text: true },
-    { kind: 'ask', label: 'Ask me about this' },
-  ];
 
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none';
@@ -16,12 +10,14 @@
     :host { all: initial; }
     * { box-sizing: border-box; font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     .ring { position: fixed; border-radius: 6px; box-shadow: 0 0 0 2px #0a84ff; pointer-events: none; display: none; }
-    .menu { position: fixed; width: 230px; padding: 5px; border-radius: 10px; pointer-events: auto; display: none;
+    .menu { position: fixed; width: 280px; padding: 5px; border-radius: 10px; pointer-events: auto; display: none;
       background: #ffffff; color: #1d1d1f; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 10px 30px rgba(0,0,0,.22); }
     .what { padding: 6px 9px 7px; color: #6e6e73; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     button { display: block; width: 100%; height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: inherit; text-align: left; cursor: default; }
     button:hover, button:focus-visible { background: #0a84ff; color: #fff; outline: 0; }
     textarea { display: block; width: 100%; height: 70px; margin: 2px 0 5px; padding: 7px 9px; border: 0; border-radius: 6px; resize: none; outline: 0; background: rgba(118,118,128,.14); color: inherit; }
+    .scale { display: flex; margin: 0 4px 5px; padding: 2px; border-radius: 7px; background: rgba(118,118,128,.14); }
+    .scale button { flex: 1; height: 26px; padding: 0; border-radius: 5px; text-align: center; font-variant-numeric: tabular-nums; }
     .send { height: 30px; border-radius: 6px; background: #0a84ff; color: #fff; text-align: center; font-weight: 600; }
     .done { padding: 8px 9px; font-weight: 600; }
     @media (prefers-color-scheme: dark) {
@@ -55,12 +51,13 @@
     target = null;
   }
 
-  async function send(kind, text) {
+  async function send(kind, text, score) {
     const rect = target.getBoundingClientRect();
     const body = {
       page: location.pathname.split('/').pop(),
       kind,
       text: text || '',
+      ...(score ? { score } : {}),
       target: { name: nameOf(target), path: pathOf(target), html: target.outerHTML.slice(0, 400), rect: [rect.left, rect.top, rect.width, rect.height].map(Math.round) },
       viewport: [innerWidth, innerHeight],
       scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
@@ -79,32 +76,41 @@
     what.className = 'what';
     what.textContent = nameOf(target);
     menu.append(what);
-    for (const choice of CHOICES) {
+    // A score from 1 to 10 sends at once; Provide feedback opens a box to type in.
+    const scale = document.createElement('div');
+    scale.className = 'scale';
+    scale.setAttribute('role', 'group');
+    scale.setAttribute('aria-label', 'Score, 1 to 10');
+    for (let score = 1; score <= 10; score += 1) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.setAttribute('role', 'menuitem');
-      button.textContent = choice.label;
-      button.addEventListener('click', () => {
-        if (!choice.text) return send(choice.kind);
-        menu.innerHTML = '';
-        menu.append(what);
-        const field = document.createElement('textarea');
-        field.setAttribute('aria-label', 'What should change');
-        const go = document.createElement('button');
-        go.type = 'button';
-        go.className = 'send';
-        go.textContent = 'Send';
-        go.addEventListener('click', () => send(choice.kind, field.value.trim()));
-        field.addEventListener('keydown', (key) => {
-          if (key.key === 'Enter' && !key.shiftKey) { key.preventDefault(); go.click(); }
-        });
-        menu.append(field, go);
-        field.focus();
-      });
-      menu.append(button);
+      button.textContent = String(score);
+      button.addEventListener('click', () => send('score', '', score));
+      scale.append(button);
     }
+    const say = document.createElement('button');
+    say.type = 'button';
+    say.setAttribute('role', 'menuitem');
+    say.textContent = 'Provide feedback…';
+    say.addEventListener('click', () => {
+      menu.innerHTML = '';
+      menu.append(what);
+      const field = document.createElement('textarea');
+      field.setAttribute('aria-label', 'Your feedback');
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'send';
+      go.textContent = 'Send';
+      go.addEventListener('click', () => { if (field.value.trim()) send('feedback', field.value.trim()); });
+      field.addEventListener('keydown', (key) => {
+        if (key.key === 'Enter' && !key.shiftKey) { key.preventDefault(); go.click(); }
+      });
+      menu.append(field, go);
+      field.focus();
+    });
+    menu.append(scale, say);
     menu.style.display = 'block';
-    const width = 230;
+    const width = 280;
     const height = menu.offsetHeight + 80;
     menu.style.left = `${Math.max(6, Math.min(event.clientX, innerWidth - width - 6))}px`;
     menu.style.top = `${Math.max(6, Math.min(event.clientY, innerHeight - height - 6))}px`;
