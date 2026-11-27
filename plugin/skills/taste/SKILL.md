@@ -326,6 +326,16 @@ session; a cloud session only designs from an installed library.
   about the page or the rounds, finish every change it asks for, and check
   it, before putting any new round in front of the user. Take a request to
   remove something literally: remove it, do not shorten it.
+- **Every response counts, skips included.** A skip, a "none of these" and
+  an answer the user later went back on (kept under `earlier`) each say
+  something. Read the feedback on all of them and account for each one.
+- **Things stay in the same place from option to option.** The user flips
+  between options, so everything that is not being varied sits at the same
+  spot, at the same size, in every option.
+- **Stack light above dark in equal parts and say so** with `stacked: 2`,
+  so the page can put them side by side when one option is shown alone.
+  An option that nests frames cannot be reached by the page's messages:
+  pass the highlight message on to the inner frames yourself.
 - **Split behaviours that happen at different times.** When a part does one
   thing while the user is acting on it and another once they let go, such
   as a spinner during a pull and after release, ask about each in its own

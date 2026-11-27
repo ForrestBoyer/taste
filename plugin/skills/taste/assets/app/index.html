@@ -42,6 +42,7 @@
       <div id="focus-pick" class="focus-pick" role="group" aria-label="Show all options or one at full size"></div>
       <button type="button" id="replay-all" class="icon" aria-label="Replay every option"><svg viewBox="0 0 24 24"><path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400"/><path d="M4 4.500v4.200h4.200"/></svg><span class="tip">Replay <kbd>R</kbd></span></button>
       <span class="sep"></span>
+      <button type="button" id="back" class="filled">Back</button>
       <button type="button" id="skip" class="filled">Skip</button>
       <button type="button" id="none" class="filled secondary" aria-pressed="false">None of these</button>
       <button type="button" id="submit" class="primary">Submit <kbd>⌘↵</kbd></button>
@@ -52,6 +53,7 @@
   <main id="waiting" class="waiting" hidden>
     <p id="waiting-text">No rounds waiting.</p>
     <p class="waiting-detail">New rounds appear here as soon as Claude adds them.</p>
+    <button type="button" id="back-waiting" class="filled">Back</button>
   </main>
 
   <dialog id="viewer" class="viewer" aria-label="Full-size option">

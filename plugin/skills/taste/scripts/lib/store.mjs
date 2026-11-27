@@ -122,6 +122,7 @@ export function validateRound(round, folderName) {
       }
     }
   }
+  if (round.stacked !== undefined && !(Number.isInteger(round.stacked) && round.stacked >= 2 && round.stacked <= 4)) errors.push('stacked must be a whole number from 2 to 4');
   if (round.tester !== undefined) {
     const { file, viewport } = round.tester ?? {};
     if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');
@@ -231,10 +232,28 @@ export function isPending(round) {
   return round.answer == null;
 }
 
-// The rounds still to answer, in the order to show them: a higher priority
-// first, then by id.
+// The rounds still to answer, in the order to show them: a round the user
+// went back to first (the one reopened last leading), then a higher
+// priority, then by id.
 export function pendingQueue(rounds) {
-  return rounds.filter(isPending).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || a.id.localeCompare(b.id));
+  return rounds.filter(isPending).sort(
+    (a, b) =>
+      (b.reopenedAt ?? '').localeCompare(a.reopenedAt ?? '') || (b.priority ?? 0) - (a.priority ?? 0) || a.id.localeCompare(b.id),
+  );
+}
+
+// Going back: the round answered last becomes pending again and is shown
+// next. Its answer is kept under `earlier`, so nothing the user said is lost.
+export async function reopenLast(library) {
+  const rounds = await listRounds(library);
+  const last = rounds.filter((round) => !isPending(round)).sort((a, b) => (b.answer.answeredAt ?? '').localeCompare(a.answer.answeredAt ?? ''))[0];
+  if (!last) throw Object.assign(new Error('No answered round to go back to'), { status: 409 });
+  const file = path.join(roundsDir(library), last.id, 'round.json');
+  const next = { ...last, earlier: [...(last.earlier ?? []), last.answer], reopenedAt: new Date().toISOString(), answer: null };
+  const temporary = `${file}.${process.pid}.tmp`;
+  await fs.writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`);
+  await fs.rename(temporary, file);
+  return last.id;
 }
 
 export function viewportOf(round) {

@@ -7,7 +7,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, requireLibrary } from './lib/store.mjs';
+import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
+  reopenLast, requireLibrary } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -87,6 +88,10 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && answerMatch) {
       const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
       console.log(`answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
+      return send(response, 200, await state());
+    }
+    if (request.method === 'POST' && pathname === '/api/back') {
+      console.log(`went back to ${await reopenLast(library)}`);
       return send(response, 200, await state());
     }
     send(response, 404, { error: 'Not found' });

@@ -88,6 +88,8 @@ button.primary kbd { border-color: currentColor; }
 }
 .options.mobile .stage { border-radius: 22px; }
 .card.selected .stage { box-shadow: 0 0 0 3px var(--accent); }
+.stage.split { overflow: visible; background: none; box-shadow: none; }
+.card.selected .stage.split { box-shadow: none; }
 .stage iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; }
 
 /* Above each option, its number and title; below it, score and tools, all

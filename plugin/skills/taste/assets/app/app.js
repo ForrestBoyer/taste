@@ -65,12 +65,28 @@ function makeFrame(option, startAt = motion.time) {
 // the space; whole screens are only ever shrunk.
 const MAX_SCALE = 2;
 
+// A stage holds one frame, or, for a stacked round shown alone, one frame
+// per part: each shows its own slice of the option, side by side.
+const PART_GAP = 20;
 function fit(stage, frame, maxWidth, maxHeight, maxScale = 1) {
   const { width, height } = round.viewport;
-  const scale = Math.min(maxScale, maxWidth / width, maxHeight / height);
-  stage.style.width = `${width * scale}px`;
-  stage.style.height = `${height * scale}px`;
-  frame.style.transform = `scale(${scale})`;
+  const frames = [...stage.querySelectorAll('iframe')];
+  const parts = Math.max(1, frames.length);
+  const partHeight = height / parts;
+  const scale = Math.min(maxScale, (maxWidth - PART_GAP * (parts - 1)) / (width * parts), maxHeight / partHeight);
+  stage.style.width = `${width * scale * parts + PART_GAP * (parts - 1)}px`;
+  stage.style.height = `${partHeight * scale}px`;
+  stage.classList.toggle('split', parts > 1);
+  if (parts === 1) {
+    frame.style.transform = `scale(${scale})`;
+    frame.style.clipPath = '';
+    return;
+  }
+  const radius = (el('options').classList.contains('mobile') ? 22 : 6) / scale;
+  frames.forEach((part, i) => {
+    part.style.transform = `translate(${i * (width * scale + PART_GAP)}px, ${-i * partHeight * scale}px) scale(${scale})`;
+    part.style.clipPath = `inset(${i * partHeight}px 0 ${(parts - 1 - i) * partHeight}px 0 round ${radius}px)`;
+  });
 }
 
 // Arrange the options in whichever number of columns shows them largest,
@@ -212,7 +228,13 @@ function renderRound(next, counts) {
 let focused = null;
 function setFocus(index) {
   focused = index;
-  [...el('options').children].forEach((card, i) => { card.hidden = index !== null && i !== index; });
+  [...el('options').children].forEach((card, i) => {
+    card.hidden = index !== null && i !== index;
+    const stage = card.querySelector('.stage');
+    [...stage.querySelectorAll('iframe')].slice(1).forEach((extra) => extra.remove());
+    // Shown alone, a stacked option has room for its parts side by side.
+    if (i === index && round.stacked > 1) for (let part = 1; part < round.stacked; part += 1) stage.append(makeFrame(shown[i]));
+  });
   [...el('focus-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
   if (index !== null && round.tester) useInTester(shown[index].id);
   layout();
@@ -281,6 +303,7 @@ function layoutTester() {
 }
 
 function updateProgress({ pending, answered }) {
+  el('back').disabled = !answered;
   const after = pending - 1;
   el('progress').textContent = `${answered} answered · ${after} more waiting`;
 }
@@ -730,6 +753,15 @@ for (const button of el('motion-speeds').children) {
   button.addEventListener('click', () => setSpeed(Number(button.dataset.speed)));
 }
 el('skip').addEventListener('click', () => submit('skipped'));
+async function goBack() {
+  const response = await fetch('/api/back', { method: 'POST' });
+  const result = await response.json();
+  if (!response.ok) return;
+  round = null;
+  apply(result);
+}
+el('back').addEventListener('click', goBack);
+el('back-waiting').addEventListener('click', goBack);
 el('none').addEventListener('click', toggleRejectAll);
 el('viewer-prev').addEventListener('click', () => stepViewer(-1));
 el('viewer-next').addEventListener('click', () => stepViewer(1));
