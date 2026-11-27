@@ -84,6 +84,7 @@ function bestGrid(count, areaWidth, areaHeight, lineHeight, gapX, gapY) {
 
 function layout() {
   if (!round) return;
+  layoutTester();
   const area = el('options');
   const style = getComputedStyle(area);
   const areaWidth = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -124,7 +125,10 @@ function renderRound(next, counts) {
   el('motion-scrub').max = String(next.timelineMs ?? 0);
   updateMotionControls();
   const context = next.context.replaceAll('-', ' ');
+  // The top bar says first what the round is about, in a few words.
+  const subject = next.subject ?? next.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '';
   el('meta').textContent = [
+    ...(subject ? [subject[0].toUpperCase() + subject.slice(1)] : []),
     MEDIUM_NAMES[next.medium] ?? next.medium,
     next.platform[0].toUpperCase() + next.platform.slice(1),
     context[0].toUpperCase() + context.slice(1),
@@ -171,12 +175,69 @@ function renderRound(next, counts) {
       return card;
     }),
   );
+  renderTester(next);
   updateProgress(counts);
   updateSelection();
   el('waiting').hidden = true;
   el('round').hidden = false;
   window.scrollTo(0, 0);
   requestAnimationFrame(layout);
+}
+
+// A round about one part of a component may bring the whole component as a
+// tester: it sits beside the options and takes on whichever one is picked.
+let testerOption = null;
+function useInTester(optionId) {
+  testerOption = optionId;
+  el('tester-pick').querySelectorAll('button').forEach((button) =>
+    button.setAttribute('aria-pressed', String(button.dataset.option === optionId)),
+  );
+  el('tester-stage').firstChild?.contentWindow?.postMessage({ option: optionId }, '*');
+}
+
+function renderTester(next) {
+  const host = el('tester');
+  host.hidden = !next.tester;
+  el('tester-stage').replaceChildren();
+  if (!next.tester) return;
+  host.className = `tester ${next.platform}`;
+  testerOption = shown[0].id;
+  const start = `<script>document.documentElement.dataset.option=${JSON.stringify(testerOption)};addEventListener('message',(e)=>{if(e.data&&e.data.option)document.documentElement.dataset.option=e.data.option});</script>`;
+  const html = next.tester.html;
+  const head = html.match(/<head[^>]*>/i);
+  const at = head ? head.index + head[0].length : 0;
+  const frame = document.createElement('iframe');
+  frame.sandbox = 'allow-scripts';
+  frame.srcdoc = html.slice(0, at) + start + html.slice(at);
+  frame.title = 'The whole component, to try';
+  frame.width = next.tester.viewport.width;
+  frame.height = next.tester.viewport.height;
+  el('tester-stage').append(frame);
+  el('tester-pick').replaceChildren(
+    ...shown.map((option, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.option = option.id;
+      button.textContent = String(index + 1);
+      button.title = `Use ${option.label ?? `option ${index + 1}`} here`;
+      button.addEventListener('click', () => useInTester(option.id));
+      return button;
+    }),
+  );
+  useInTester(testerOption);
+}
+
+function layoutTester() {
+  const host = el('tester');
+  if (!round?.tester || host.hidden) return;
+  const stage = el('tester-stage');
+  const { width, height } = round.tester.viewport;
+  const work = host.parentElement;
+  const scale = Math.min(1, (work.clientHeight - 60) / height, (work.clientWidth * 0.4) / width);
+  stage.style.width = `${width * scale}px`;
+  stage.style.height = `${height * scale}px`;
+  stage.firstChild.style.transform = `scale(${scale})`;
+  el('tester-pick').style.maxWidth = `${Math.max(width * scale, 200)}px`;
 }
 
 function updateProgress({ pending, answered }) {

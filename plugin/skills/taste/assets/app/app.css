@@ -10,6 +10,8 @@
   --accent: #18181b;
   --accent-text: #ffffff;
   --well: rgba(24, 24, 27, .07);
+  --mark: #0a6fe0;
+  --mark-tint: rgba(10, 132, 255, .14);
   --well-strong: rgba(24, 24, 27, .12);
   --radius: 8px;
   --tabs-h: 38px;
@@ -30,6 +32,8 @@
     --accent: #ececef;
     --accent-text: #141416;
     --well: rgba(236, 236, 239, .09);
+    --mark: #5eb0ff;
+    --mark-tint: rgba(10, 132, 255, .24);
     --well-strong: rgba(236, 236, 239, .16);
   }
 }
@@ -52,8 +56,19 @@ h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
 kbd { margin-left: 4px; padding: 0 4px; font: 11px/16px system-ui, sans-serif; border: 1px solid var(--line); border-radius: 4px; opacity: .75; }
 button.primary kbd { border-color: currentColor; }
 
+.work { flex: 1; min-height: 0; display: flex; }
+/* The whole component, working, beside the options that show one part of
+   it. The buttons above it choose which option it uses. */
+.tester { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 4px 8px 20px; }
+.tester[hidden] { display: none; }
+.tester.mobile .stage { border-radius: 22px; }
+.tester-pick { display: flex; padding: 2px; border-radius: 7px; background: var(--well); max-width: 100%; }
+.tester-pick button { min-height: 26px; min-width: 44px; padding: 0 10px; font-weight: 600; font-size: 13px; color: var(--muted); border-color: transparent; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tester-pick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+@media (max-width: 760px) { .tester { display: none; } }
 .options {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   padding: 8px 20px;
@@ -80,7 +95,7 @@ button.primary kbd { border-color: currentColor; }
 .card-head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; }
 .card-head .choose { grid-column: 1; justify-self: start; min-height: 30px; min-width: 44px; padding: 0 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .card-head .option-label { grid-column: 2; text-align: center; overflow: hidden; text-overflow: ellipsis; }
-.card-head .option-current { grid-column: 3; justify-self: end; padding: 3px 9px; border-radius: 999px; background: var(--well); font-size: 12px; color: var(--muted); }
+.card-head .option-current { grid-column: 3; justify-self: end; padding: 3px 9px; border-radius: 999px; background: var(--mark-tint); font-size: 12px; font-weight: 600; color: var(--mark); }
 .card-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; max-width: 100%; }
 .score { flex: 1 1 170px; max-width: 250px; display: flex; padding: 2px; border-radius: 7px; background: var(--well); margin-right: auto; }
 .score-value {

@@ -122,6 +122,12 @@ export function validateRound(round, folderName) {
       }
     }
   }
+  if (round.tester !== undefined) {
+    const { file, viewport } = round.tester ?? {};
+    if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');
+    if (!(viewport?.width > 0 && viewport?.height > 0)) errors.push('tester needs a viewport with positive width and height');
+  }
+  if (round.subject !== undefined && (typeof round.subject !== 'string' || !round.subject.trim())) errors.push('subject must be a few words');
   if (round.priority !== undefined && !Number.isFinite(round.priority)) errors.push('priority must be a number');
   const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);
   if (round.improves !== undefined) {
@@ -243,7 +249,8 @@ export async function loadRoundWithHtml(library, round) {
       html: await fs.readFile(path.join(folder, option.file), 'utf8'),
     })),
   );
-  return { ...round, viewport: viewportOf(round), options };
+  const tester = round.tester && { ...round.tester, html: await fs.readFile(path.join(folder, round.tester.file), 'utf8') };
+  return { ...round, viewport: viewportOf(round), options, ...(tester ? { tester } : {}) };
 }
 
 export async function saveAnswer(library, id, answer) {

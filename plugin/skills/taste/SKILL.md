@@ -307,6 +307,18 @@ session; a cloud session only designs from an installed library.
   tools that suit it: a motion round has the motion tools, a control works.
   The user should never have to hunt for, trigger or imagine the part the
   question is about.
+- **Keep the whole thing to try.** When the round is about a small part of
+  a larger component, such as the spinner in a pull to refresh, do not crop
+  the component away: the user still needs to use it. Add a `tester`, one
+  working copy of the whole component, which the page puts to the left of
+  the options with buttons that choose which option it uses. The options
+  show the part close up; the tester shows how it feels in use.
+- **Say what the round is about in a few words.** Give the round a
+  `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
+  first in the top bar. Keep `varies` to one short sentence saying what to
+  try, such as "Tap the tabs." Do not add a sentence saying that only one
+  thing changes; the subject and the option names already say what is
+  being compared.
 - **Confirm what is settled.** When feedback has settled a component, show
   it once more as a round of one option, so the user can confirm they like
   the whole of it or reject it with feedback, even with no decision left.
