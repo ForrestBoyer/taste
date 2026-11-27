@@ -122,6 +122,7 @@ export function validateRound(round, folderName) {
       }
     }
   }
+  if (round.priority !== undefined && !Number.isFinite(round.priority)) errors.push('priority must be a number');
   const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);
   if (round.improves !== undefined) {
     const { app, part } = round.improves ?? {};
@@ -222,6 +223,12 @@ export async function listRounds(library) {
 
 export function isPending(round) {
   return round.answer == null;
+}
+
+// The rounds still to answer, in the order to show them: a higher priority
+// first, then by id.
+export function pendingQueue(rounds) {
+  return rounds.filter(isPending).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || a.id.localeCompare(b.id));
 }
 
 export function viewportOf(round) {

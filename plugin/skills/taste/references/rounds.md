@@ -47,6 +47,7 @@ server refuses to run on an invalid one.
 | `options[].label` | Optional. A short name shown beside the option, such as `120ms` or `Crossfade`. Give one whenever the difference is hard to see or name at a glance, such as motion, and with `ordered`. Leave it out when the round should be blind. |
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
+| `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
 | `improves` | Optional. For a round that puts part of an existing app up against alternatives: `{ "app": "<name>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. |
 | `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The user does not see it. |
 | `answer` | `null` until the user answers. |

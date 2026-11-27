@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isPending, listRounds, loadRoundWithHtml, saveAnswer, validateRound } from '../lib/store.mjs';
+import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound } from '../lib/store.mjs';
 
 function sampleRound(overrides = {}) {
   return {
@@ -131,4 +131,12 @@ test('a round that improves an app names it and has at most one current option',
   const both = options.map((option) => ({ ...option, current: true }));
   assert.match(validateRound(sampleRound({ improves, options: both }), '2026-01-01-001-toggle').join(), /only one option/);
   assert.match(validateRound(sampleRound({ improves: { app: 'x' } }), '2026-01-01-001-toggle').join(), /names the app and the part/);
+});
+
+test('pending rounds queue by priority, then id', () => {
+  const rounds = [
+    sampleRound({ id: 'a-1' }), sampleRound({ id: 'a-2', priority: 1 }),
+    sampleRound({ id: 'a-3', answer: {} }), sampleRound({ id: 'a-4', priority: 1 }),
+  ];
+  assert.deepEqual(pendingQueue(rounds).map((round) => round.id), ['a-2', 'a-4', 'a-1']);
 });

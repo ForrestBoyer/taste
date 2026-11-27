@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { playgroundDir, isPending, listRounds, loadRoundWithHtml, saveAnswer, requireLibrary } from './lib/store.mjs';
+import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, requireLibrary } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -36,7 +36,7 @@ const VERSION = String(Date.now());
 
 async function state() {
   const rounds = await listRounds(library);
-  const pending = rounds.filter(isPending);
+  const pending = pendingQueue(rounds);
   return {
     version: VERSION,
     pending: pending.length,
