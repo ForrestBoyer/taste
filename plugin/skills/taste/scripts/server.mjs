@@ -8,7 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
-  reopenLast, requireLibrary } from './lib/store.mjs';
+  reopenLast,
+  savePlaygroundFeedback, requireLibrary } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -25,6 +26,7 @@ const staticFiles = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/motion-clock.js': ['motion-clock.js', 'text/javascript; charset=utf-8'],
   '/playground': ['playground.html', 'text/html; charset=utf-8'],
+  '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
 // The playground: every settled decision used together in one desktop and
 // one mobile app. It is built from the taste, so it lives in the library.
@@ -79,7 +81,9 @@ const server = http.createServer(async (request, response) => {
         if (error.code === 'ENOENT' && playgroundMatch[2] === 'html') return NO_PLAYGROUND;
         throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
       });
-      return send(response, 200, file, playgroundTypes[path.extname(playgroundMatch[1])]);
+      // Every playground page takes feedback: right-click anything on it.
+      const page = playgroundMatch[2] === 'html' ? `${file}<script src="/playground-feedback.js"></script>` : file;
+      return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
     }
     if (request.method === 'GET' && pathname === '/api/state') {
       return send(response, 200, await state());
@@ -89,6 +93,11 @@ const server = http.createServer(async (request, response) => {
       const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
       console.log(`answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
       return send(response, 200, await state());
+    }
+    if (request.method === 'POST' && pathname === '/api/playground/feedback') {
+      const entry = await savePlaygroundFeedback(library, await readBody(request));
+      console.log(`playground feedback (${entry.kind}) on ${entry.target.name}`);
+      return send(response, 200, { ok: true });
     }
     if (request.method === 'POST' && pathname === '/api/back') {
       console.log(`went back to ${await reopenLast(library)}`);

@@ -428,6 +428,17 @@ why, even as a guess, and say which it is.
 Name the context by the kind of thing it is, such as `comparison-tool` or
 `game-main-menu`, so it can be compared with other things of that kind. Leave
 out `medium` or `platform` only when the user says it holds for every one.
+Feedback also comes straight from the playground. Right-clicking anything
+there opens a menu: Like this, Don't like this, Change this (with a line of
+text) and Ask me about this. Each use is appended to the library's
+`playground/feedback.jsonl` with the page, the element (name, path, a
+slice of its HTML) and the colour scheme, and `wait.mjs` ends as soon as
+one arrives. Treat an entry like an answer: a like or dislike is evidence
+for that part's topics, a change is feedback to act on in the playground
+before asking more, and "ask" is a request for rounds on that part. Find
+the reason as for any answer. Set `handled` to `true` on an entry once it
+is recorded and acted on.
+
 Act on feedback about the training page as well as recording it, so the
 next round is easier to judge.
 

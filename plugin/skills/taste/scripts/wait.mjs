@@ -6,7 +6,7 @@
 
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isPending, listRounds, requireLibrary } from './lib/store.mjs';
+import { isPending, listPlaygroundFeedback, listRounds, requireLibrary } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -21,11 +21,22 @@ const deadline = Date.now() + Number(args['timeout-minutes']) * 60_000;
 
 const answeredBefore = new Set((await listRounds(library)).filter((round) => !isPending(round)).map((round) => round.id));
 
+const feedbackBefore = (await listPlaygroundFeedback(library)).length;
+
 for (;;) {
   const rounds = await listRounds(library);
   const pending = rounds.filter(isPending);
   const timedOut = Date.now() >= deadline;
-  if (pending.length <= threshold || timedOut) {
+  // Feedback given on the playground ends the wait too, so it is acted on
+  // while the user is still there.
+  const said = (await listPlaygroundFeedback(library)).slice(feedbackBefore);
+  if (said.length) {
+    await sleep(8000);
+    const all = (await listPlaygroundFeedback(library)).slice(feedbackBefore);
+    console.log(`Playground feedback (${all.length}):`);
+    for (const entry of all) console.log(`- ${entry.kind} | ${entry.page} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`);
+  }
+  if (said.length || pending.length <= threshold || timedOut) {
     const fresh = rounds.filter((round) => !isPending(round) && !answeredBefore.has(round.id));
     console.log(timedOut ? 'Timed out waiting.' : `${pending.length} round(s) pending.`);
     console.log(fresh.length ? `Answered while waiting: ${fresh.map((round) => round.id).join(', ')}` : 'No new answers.');
