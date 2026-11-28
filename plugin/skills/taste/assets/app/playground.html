@@ -14,9 +14,10 @@
     .pg-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px 16px; }
     /* Until its page draws, the frame is the colour that page will be: no flash of white in dark. */
     .pg-stage iframe { border: 0; display: block; background: #fff; }
+    .pg-stage [hidden] { display: none; }
     .pg-stage[data-theme="dark"] iframe { background: #2c2c2e; }
     .pg-stage[data-theme="dark"] .phone iframe { background: #000; }
-    .pg-stage.desktop iframe { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+    .pg-stage > iframe { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
     .phone { flex: none; width: 390px; height: 844px; border-radius: 54px; padding: 12px; background: #111; box-shadow: 0 0 0 1px #2a2a2c, 0 20px 50px rgba(0,0,0,.25); transform-origin: center; }
     .phone iframe { width: 366px; height: 820px; border-radius: 42px; }
   </style>
@@ -41,7 +42,9 @@
     const qs = new URLSearchParams(location.search);
     const view = { device: qs.get('device') || saved.device || 'desktop', theme: qs.get('theme') || saved.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') };
     const stage = document.getElementById('stage');
-    let frame = null;
+    // Each device's page is made once and kept, so going back to one shows it
+    // as you left it and nothing loads again.
+    const frames = {};
     function fit() {
       const phone = stage.querySelector('.phone');
       if (phone) phone.style.transform = `scale(${Math.min(1, (stage.clientHeight - 8) / 844, (stage.clientWidth - 8) / 390)})`;
@@ -50,11 +53,21 @@
       localStorage.setItem('playground', JSON.stringify(view));
       document.querySelectorAll('[data-device]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.device === view.device));
       document.querySelectorAll('[data-theme]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === view.theme));
-      const src = `/playground/${view.device}.html?theme=${view.theme}`;
       stage.className = `pg-stage ${view.device}`;
       stage.dataset.theme = view.theme;
-      stage.innerHTML = view.device === 'mobile' ? `<div class="phone"><iframe title="Mobile playground" src="${src}"></iframe></div>` : `<iframe title="Desktop playground" src="${src}"></iframe>`;
-      frame = stage.querySelector('iframe');
+      if (!frames[view.device]) {
+        const frame = document.createElement('iframe');
+        frame.title = view.device === 'mobile' ? 'Mobile playground' : 'Desktop playground';
+        frame.src = `/playground/${view.device}.html?theme=${view.theme}`;
+        frames[view.device] = frame;
+        if (view.device === 'mobile') {
+          const phone = document.createElement('div');
+          phone.className = 'phone';
+          phone.append(frame);
+          stage.append(phone);
+        } else stage.append(frame);
+      }
+      for (const [device, frame] of Object.entries(frames)) (device === 'mobile' ? frame.parentElement : frame).hidden = device !== view.device;
       fit();
     }
     document.querySelectorAll('[data-device]').forEach((b) => b.addEventListener('click', () => { if (view.device !== b.dataset.device) { view.device = b.dataset.device; render(); } }));
@@ -64,7 +77,7 @@
       localStorage.setItem('playground', JSON.stringify(view));
       document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', x === b));
       stage.dataset.theme = view.theme;
-      frame?.contentWindow?.postMessage({ theme: view.theme }, '*');
+      for (const frame of Object.values(frames)) frame.contentWindow?.postMessage({ theme: view.theme }, '*');
     }));
     addEventListener('resize', fit);
     render();
