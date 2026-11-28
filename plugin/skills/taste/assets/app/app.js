@@ -115,13 +115,26 @@ function setHovered(option) {
 // always takes the sound, and the pointer moving over the page itself gives
 // it up.
 addEventListener('message', (event) => {
-  if (!event.data || !('optionPointer' in event.data)) return;
+  if (!event.data) return;
+  if (event.data.optionPressed) { passOnPress(); return; }
+  if (!('optionPointer' in event.data)) return;
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
   if (event.data.optionPointer) setHovered(frame.option);
   else if (hovered === frame.option) setHovered(null);
 });
 document.addEventListener('pointermove', () => setHovered(null));
+// A browser may give the options no sound until the user has pressed
+// something, and Safari counts a press for an option only when the page
+// passes it on. Every press is passed on to every option, again a moment
+// later for the options that the press itself brings up.
+function passOnPress() {
+  const tell = () => {
+    if (round?.media) for (const frame of allFrames()) frame.contentWindow?.postMessage({ pressed: true }, '*');
+  };
+  for (const wait of [0, 100, 250, 500, 900]) setTimeout(tell, wait);
+}
+for (const type of ['pointerdown', 'keydown', 'click']) document.addEventListener(type, passOnPress, true);
 
 function frameHtml(option, startAt, still = false) {
   const config = JSON.stringify({ startAt, paused: motion.paused, speed: motion.speed });
@@ -138,7 +151,8 @@ function frameHtml(option, startAt, still = false) {
 function makeFrame(option, startAt = motion.time, still = false) {
   const frame = document.createElement('iframe');
   frame.sandbox = 'allow-scripts';
-  // Sound plays once the user has pressed anything on the page.
+  // Lets Chrome give an option sound once the user has pressed anything
+  // on the page.
   if (round.media) frame.allow = 'autoplay';
   frame.option = option;
   frame.time = startAt;

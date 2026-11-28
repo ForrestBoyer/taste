@@ -90,7 +90,9 @@ library's `.gitignore`.
 In a round that holds video or sound, the page starts every option playing
 silently. The option the pointer is over is heard, and an option shown
 alone starts from its beginning with sound; an option that is off screen
-stops. So leave `autoplay` and `muted` off the element, and give it `loop`
+stops. A browser gives no sound until the person has pressed something on
+the page, so until then the option that would be heard says "Click for
+sound". So leave `autoplay` and `muted` off the element, and give it `loop`
 and `controls`. The [video guide](guides/video.md) has a script that
 writes such an option from a source video.
 
