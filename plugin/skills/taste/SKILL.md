@@ -334,14 +334,11 @@ Before a later profile is started, run a fuller batch as a debrief.
   so each thing can be pressed, dragged or hovered.
 - **Name the boards plainly** by what they do, such as `Follows your
   hand` and `Plays on its own`. Do not name them by the idea's title.
-- **Ask it like any other round, and make it clear.** The user must
-  always know what they are looking at and what to do. Boards look the
-  same until used, so the question names what to try on them and then
-  asks, in one or two short sentences, such as "Pull the inbox, swipe a
-  reminder and drag Filters on each board. Which moves right?". The
-  `subject` says what is being compared, such as `How it moves under your
-  hand`. Do not explain that it is an idea round or ask for the
-  difference in words; the why box is already there.
+- **Ask a question the labels answer.** The question asks for the
+  preference the idea is about, in general terms, and each board's label
+  is one answer to it: "What movement method do you prefer for interaction
+  animations?" with `Follows your hand` and `Plays on its own`. Do not
+  list what to try, state the idea, or ask whether an idea is right.
 - **Record it.** Give the round `isolates`, the idea's heading in
   lowercase words joined by hyphens, and the topic `concepts/idea-check`.
   Predict the answer in the note before it comes.
@@ -459,10 +456,12 @@ Before a later profile is started, run a fuller batch as a debrief.
   icon, mark or drawing, the options show it large and on its own, with
   its name, not at its real size inside the screen it lives on. A set of
   them is shown together, so the user can judge them as a family.
-- **It is always clear what the user is looking at.** From the subject
-  and the question alone, the user knows what is being compared and what
-  to do to see it. When options look alike until they are used, the
-  question says what to try. Short is good; unclear is a failure.
+- **It is always clear what the user is looking at.** The question asks
+  what the user prefers about one named thing, and the option labels read
+  as the possible answers to it. Asked "What movement method do you prefer
+  for interaction animations?", the user sees `Follows your hand` and
+  `Plays on its own` and knows what is being compared. A vague question
+  such as "Which feels right?" is a failure, and so is a long one.
 - **Say what the round is about in a few words.** Give the round a
   `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
   first in the top bar. The page shows no line under the question, so
