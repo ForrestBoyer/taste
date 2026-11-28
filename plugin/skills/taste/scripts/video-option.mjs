@@ -5,7 +5,7 @@
 //
 //   node scripts/video-option.mjs <round-id> <option-id> <source video>
 //        [--start <seconds>] [--length <seconds>] [--width <pixels>]
-//        [--library <folder>] [--area <id>] [--profile <name>]
+//        [--instance <name>] [--library <folder>] [--area <id>] [--profile <name>]
 //
 // Prints the facts of the source, to record on the option in round.json.
 
@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { requireLibrary, roundsDir, useArea, useProfile } from './lib/store.mjs';
+import { roundsDir, useNamed } from './lib/store.mjs';
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
