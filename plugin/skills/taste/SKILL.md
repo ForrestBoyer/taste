@@ -72,9 +72,10 @@ all work in one area and read its whole chain.
 | Add an area and train in it | `node scripts/library.mjs area new <id> --about "<what it covers>" --within <wider area>[,<another>] [--guide <guide>]` |
 | Train in an area that exists | `node scripts/library.mjs area use <id>` |
 
-Every script works in the library's current area; `--area <id>` names
-another for one run. The user also switches area on the training page, from
-the area name at the left of its top bar.
+A script works in the area of the [instance](#instances) it names, or
+else the library's current area; `--area <id>` names another for one run.
+The user also switches area on the training page, from the area name at
+the left of its top bar.
 
 ### What applies to what
 
@@ -245,11 +246,10 @@ it. Paths below are inside the library:
 it. When there is no library, ask the user whether to start one or where
 theirs is; do not guess.
 
-Switching area or profile, on the page or with `library.mjs`, is kept in
-`areas/current` and the area's `profiles/current`, and the server and
-scripts follow it without a restart. A server started with `--area` or
-`--profile` stays on that one instead, and switches only for itself, so two
-sessions can train different areas side by side on different ports.
+An [instance](#instances) keeps its own area and profile: switching on its
+page changes that instance and nothing else. `library.mjs area use` and
+`profile use` set `areas/current` and the area's `profiles/current`, which
+a command uses when it names no instance, area or profile.
 
 A reset throws away everything a person has taught, so be certain before
 running it. Run it only when the user, in their own message in this
@@ -308,13 +308,51 @@ the user's checkout or clone it, and point at it with `library.mjs use`.
 Training needs the user at the local website, so it never runs in a cloud
 session; a cloud session only makes things from an installed library.
 
+## Instances
+
+Each agent that trains runs an instance of its own: its own training page
+on its own port, showing its own rounds and no other agent's. Any number
+run at once on one library, in one area or in several, and share nothing
+but what has been learned.
+
+Name the instance after the work, in lowercase words joined by hyphens,
+such as `wedding-invitations`. Then:
+
+| To | Run |
+| --- | --- |
+| Start the instance's page | `node scripts/server.mjs --instance <name> --area <id>` |
+| See every instance on this machine and where its page is | `node scripts/library.mjs instance list` |
+
+The server takes a free port and prints the page's address; started again,
+it takes the same port when that is free, so a page the user left open
+still works. Every other script takes `--instance <name>` and works in that
+instance's library, area and profile.
+
+- **Every round names its instance.** A round belongs to the instance in
+  its `round.json`. The page shows only its own instance's rounds, the wait
+  script wakes only for them, and `processed.mjs` marks only them. A round
+  that names none shows only on a server started without `--instance`.
+- **Drive only your own.** Never stop or restart another instance's server
+  or wait script, use its port, or answer, change, mark or delete its
+  rounds. When the user's answer to one of your rounds bears on another
+  agent's work, tell that agent; do not act in its instance.
+- **Everything learned is shared.** Every instance's answered rounds and
+  notes are evidence for all of them: `history.mjs` reads them all.
+- **Commit only what you wrote, by path.** Other agents have unfinished
+  files in the same checkout, so never `git add -A` or `git commit -a`.
+  Ideas, preferences, specifics and the playground are written by every
+  agent: read the file again just before changing it, then commit and push
+  that change at once. When a push is refused because the remote has
+  moved, run `git pull --no-rebase` and push again.
+
 ## Train
 
 1. Choose the area with the user's words: the one they named, otherwise the
    current one. Add it first if the map has none that fits. Read its guide.
 
-2. Start the trial server in the background from this skill's folder and
-   give the user `http://127.0.0.1:4747`. It serves the library described in
+2. Start your [instance](#instances) in the background from this skill's
+   folder and give the user the address it prints. It serves the library
+   described in
    [Where training runs](#where-training-runs). The site is the only place
    the user answers; never open round pages in a browser pane they can see.
    Anything you need from the user goes on the site as a round, including
@@ -325,7 +363,7 @@ session; a cloud session only makes things from an installed library.
    off screen with headless browser screenshots.
 
    ```bash
-   node scripts/server.mjs
+   node scripts/server.mjs --instance <name> --area <id>
    ```
 
    `--host 0.0.0.0` makes it reachable from a phone on the same network, for
@@ -342,14 +380,14 @@ session; a cloud session only makes things from an installed library.
 
 4. Write a batch of three to five rounds as described in
    [Rounds](references/rounds.md), [Designing rounds](#designing-rounds)
-   and the area's guide. The page shows the first pending round as soon as
-   its folder exists.
+   and the area's guide, each naming your instance. The page shows the
+   first pending round as soon as its folder exists.
 
 5. Start the wait script in the background. It exits when one round or fewer
    is left, so the next batch is ready before the user runs out:
 
    ```bash
-   node scripts/wait.mjs --pending-at-most 1
+   node scripts/wait.mjs --instance <name> --pending-at-most 1
    ```
 
 6. When it exits, read the new answers with `node scripts/history.mjs
@@ -374,7 +412,7 @@ session; a cloud session only makes things from an installed library.
    their own, and make the next round from it.
 
    Once an answer is recorded and acted on, mark it with
-   `node scripts/processed.mjs <round-id>`. Until then the user can step
+   `node scripts/processed.mjs <round-id> --instance <name>`. Until then the user can step
    back to the round and change it; after, it is gone from the page, so
    never mark an answer you have not yet dealt with.
 
@@ -382,7 +420,7 @@ session; a cloud session only makes things from an installed library.
    until the user stops.
 
 8. When the session ends, [condense](#condense) every topic the session
-   touched, stop the server, and commit and push the library. Pushing is
+   touched, stop your server, and commit and push the library. Pushing is
    what publishes it: Claude Code, including cloud sessions given access to
    the library's repository, installs the library from there. Build a zip
    with `node scripts/library.mjs bundle` only when the user asks for one

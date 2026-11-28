@@ -693,6 +693,8 @@ const titleOf = (id) => id.replaceAll('-', ' ').replace(/^./, (first) => first.t
 // The area being trained, with the others to switch to in a list.
 function showArea(state) {
   if (!state?.area) return;
+  // Each agent's page says whose it is, so several open tabs can be told apart.
+  document.title = state.instance ? `${titleOf(state.instance)} · Taste` : 'Taste';
   const pick = el('area-pick');
   pick.hidden = false;
   pick.textContent = titleOf(state.area);

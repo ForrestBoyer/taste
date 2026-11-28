@@ -18,6 +18,7 @@ import { requireLibrary, roundsDir, useArea, useProfile } from './lib/store.mjs'
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    instance: { type: 'string' },
     library: { type: 'string' },
     area: { type: 'string' },
     profile: { type: 'string' },
@@ -31,9 +32,7 @@ if (!roundId || !/^[a-z0-9]+$/.test(optionId ?? '') || !source) {
   console.error('Usage: node scripts/video-option.mjs <round-id> <option-id> <source video> [--start <s>] [--length <s>] [--width <px>]');
   process.exit(1);
 }
-if (args.area) useArea(args.area);
-if (args.profile) useProfile(args.profile);
-const library = requireLibrary(args.library);
+const library = useNamed(args);
 const folder = path.join(roundsDir(library), roundId);
 await fs.mkdir(folder, { recursive: true });
 

@@ -66,6 +66,75 @@ export function requireLibrary(named) {
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 let namedArea = null;
 let namedProfile = null;
+let namedInstance = null;
+
+// An instance is one agent's training: its own page on its own port, and
+// its own rounds. Its record, kept on this machine and outside the library,
+// says where it trains and where its page is.
+export function instancesDir() {
+  return path.join(path.dirname(pointerPath()), 'instances');
+}
+
+export function instancePath(name) {
+  return path.join(instancesDir(), `${name}.json`);
+}
+
+export function readInstance(name) {
+  try {
+    return JSON.parse(readFileSync(instancePath(name), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function writeInstance(record) {
+  await fs.mkdir(instancesDir(), { recursive: true });
+  await fs.writeFile(instancePath(record.name), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+export async function listInstances() {
+  const files = await fs.readdir(instancesDir()).catch(() => []);
+  return files.filter((file) => file.endsWith('.json')).sort().map((file) => readInstance(file.slice(0, -5)));
+}
+
+// Whether the server of an instance is still running.
+export function isRunning(record) {
+  if (!record?.pid) return false;
+  try {
+    process.kill(record.pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+// Use this instance for the rest of the run, as --instance names it.
+export function useInstance(name) {
+  if (name && !NAME_PATTERN.test(name)) throw new Error(`The instance "${name}" must be lowercase words joined by hyphens.`);
+  namedInstance = name || null;
+}
+
+export function instanceName() {
+  return namedInstance;
+}
+
+// Whether a round or a piece of playground feedback belongs to this run:
+// to the instance it names, or with none named, to no instance.
+export function isOwn(item) {
+  return (item.instance ?? null) === namedInstance;
+}
+
+// Takes the instance, area, profile and library a command names, and
+// returns the library. What the command leaves out comes from where the
+// instance was last started.
+export function useNamed(args) {
+  useInstance(args.instance);
+  const started = args.instance ? readInstance(args.instance) : null;
+  useArea(args.area ?? started?.area);
+  useProfile(args.profile ?? started?.profile);
+  return requireLibrary(args.library ?? started?.library);
+}
 
 // The map of areas: what each covers, the wider areas it is within and the
 // guide it is trained with.
@@ -250,6 +319,7 @@ export async function savePlaygroundFeedback(library, feedback) {
     },
     viewport: Array.isArray(feedback.viewport) ? feedback.viewport.slice(0, 2).map(Number) : [],
     scheme: feedback.scheme === 'dark' ? 'dark' : 'light',
+    ...(namedInstance ? { instance: namedInstance } : {}),
     handled: false,
   };
   await fs.mkdir(playgroundDir(library), { recursive: true });
@@ -304,6 +374,7 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
   if (!round || typeof round !== 'object') return ['round.json is not an object'];
   if (round.id !== folderName) errors.push(`id "${round.id}" does not match folder "${folderName}"`);
   if (!ID_PATTERN.test(round.id ?? '')) errors.push('id must be lowercase words joined by hyphens');
+  if (round.instance !== undefined && !NAME_PATTERN.test(round.instance)) errors.push('instance must be lowercase words joined by hyphens');
   for (const [field, allowed] of [['medium', guide.media], ['platform', guide.platforms]]) {
     if (allowed && !allowed.includes(round[field])) errors.push(`${field} must be one of ${allowed.join(', ')}`);
     if (!allowed && round[field] !== undefined) errors.push(`${field} is not a scope of this area; leave it out`);
@@ -456,6 +527,12 @@ export async function listRounds(library) {
   return Promise.all(folders.map((name) => readRound(library, name, guide)));
 }
 
+// The rounds of this run's instance: the only ones it shows, waits on and
+// marks. Every round is still evidence, so history reads them all.
+export async function listOwnRounds(library) {
+  return (await listRounds(library)).filter(isOwn);
+}
+
 export function isPending(round) {
   return round.answer == null;
 }
@@ -479,10 +556,10 @@ function firstAnsweredAt(round) {
 }
 
 // Marks answered rounds as processed: recorded and acted on. With no ids,
-// every answered round. Returns the ids it marked.
+// every answered round of this run's instance. Returns the ids it marked.
 export async function markProcessed(library, ids = []) {
   const marked = [];
-  for (const round of await listRounds(library)) {
+  for (const round of await listOwnRounds(library)) {
     if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id))) continue;
     const file = path.join(roundsDir(library), round.id, 'round.json');
     await fs.writeFile(file, `${JSON.stringify({ ...round, processed: true }, null, 2)}\n`);

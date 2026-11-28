@@ -18,6 +18,7 @@ The example below is a round of an area that uses the
 {
   "id": "2026-11-25-003-toggle-thumb",
   "created": "2026-11-25T18:04:00.000Z",
+  "instance": "settings-screens",
   "medium": "ios",
   "platform": "mobile",
   "context": "settings-list",
@@ -40,6 +41,7 @@ The example below is a round of an area that uses the
 | Field | Meaning |
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
+| `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the training run of the agent that wrote it. Only that instance's page shows it. |
 | `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
 | `context` | The setting the options appear in, or the kind of thing they are, such as `settings-list`, `checkout-form`, `birthday-letter` or `product-demo`. Reuse an existing context name when it means the same. |
@@ -155,6 +157,6 @@ middle, with "Current" in colour on the one marked `current`. The bar along
 the bottom never goes away. Its All, 1, 2, 3 buttons, and the number keys,
 show every option or one alone at its real size in the space between the
 bars; an option is only ever shrunk there, never enlarged. Its Highlight
-toggle rings every element marked `data-subject`. The previous and next arrows step through the rounds that are there: the ones answered but not yet processed, in the order they were first answered, then the ones waiting. Once an answer is recorded and acted on, run `node scripts/processed.mjs` (with round ids, or none for every answered round) and its round is gone from the page. When nothing is waiting, the page shows each round that can still be changed as a small picture; pressing one goes back to it. A round seen again shows everything entered on it, with the options where they were; nothing is saved until Submit, and submitting an answered round again keeps the answer it replaces under `earlier`. To ask a round again after changing its options, move its `answer` into `earlier` and set `answer` to `null`; it then comes up clean, with nothing from before filled in. Read the answer in full before doing so, and act on what it says first. So read `earlier` as well as `answer`: what changed between them is evidence too. Shown alone, a `stacked` option has its parts side by side. A `tester` sits to the
+toggle rings every element marked `data-subject`. The previous and next arrows step through the rounds that are there: the ones answered but not yet processed, in the order they were first answered, then the ones waiting. Once an answer is recorded and acted on, run `node scripts/processed.mjs --instance <name>` (with round ids, or none for every answered round of the instance) and its round is gone from the page. When nothing is waiting, the page shows each round that can still be changed as a small picture; pressing one goes back to it. A round seen again shows everything entered on it, with the options where they were; nothing is saved until Submit, and submitting an answered round again keeps the answer it replaces under `earlier`. To ask a round again after changing its options, move its `answer` into `earlier` and set `answer` to `null`; it then comes up clean, with nothing from before filled in. Read the answer in full before doing so, and act on what it says first. So read `earlier` as well as `answer`: what changed between them is evidence too. Shown alone, a `stacked` option has its parts side by side. A `tester` sits to the
 left of the options and takes on the option picked above it, or the one
 shown alone.

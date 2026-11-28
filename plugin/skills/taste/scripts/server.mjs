@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Serves the taste trial page and records answers into the library.
-// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>] [--area <id>] [--profile <name>]
-// Started with --area or --profile, it stays on that one whatever the
-// library's current pointers say, so two sessions can train side by side.
+// Usage: node server.mjs [--instance <name>] [--port <n>] [--host 127.0.0.1] [--library <dir>] [--area <id>] [--profile <name>]
+// Started with --instance, it is that agent's own page: it shows only that
+// instance's rounds, keeps its own area and profile whatever the library's
+// current pointers say, and takes a port of its own, the one it had last
+// time when that is free. Several run side by side without sharing.
 
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -12,23 +14,40 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes,
-  savePlaygroundFeedback, requireLibrary, useProfile, profileName, profilesDir, currentProfilePath,
-  useArea, areaName, areaChain, readAreas, currentAreaPath, guideName, roundMediaPath, MEDIA_TYPES } from './lib/store.mjs';
+  savePlaygroundFeedback, useProfile, profileName, profilesDir, currentProfilePath,
+  useArea, areaName, areaChain, readAreas, currentAreaPath, guideName, roundMediaPath, MEDIA_TYPES,
+  useNamed, instanceName, isOwn, readInstance, writeInstance, isRunning } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    port: { type: 'string', default: '4747' },
+    instance: { type: 'string' },
+    port: { type: 'string' },
     host: { type: 'string', default: '127.0.0.1' },
     library: { type: 'string' },
     area: { type: 'string' },
     profile: { type: 'string' },
   },
 });
-useArea(args.area);
-useProfile(args.profile);
-const library = requireLibrary(args.library);
+const FIRST_PORT = 4747;
+const PORTS_TO_TRY = 50;
+const lastRun = args.instance ? readInstance(args.instance) : null;
+if (isRunning(lastRun)) {
+  console.error(`The instance "${args.instance}" is already running at http://${lastRun.host}:${lastRun.port} (process ${lastRun.pid}). Use that page, stop it first, or name another instance.`);
+  process.exit(2);
+}
+const library = useNamed(args);
 // Fail at the start, not on the first request, when the area is unknown.
 areaChain(library);
+// An instance, or a server started on one area or profile, keeps its own
+// place and never moves the library's current pointers.
+const keepsOwnArea = Boolean(args.instance || args.area);
+const keepsOwnProfile = Boolean(keepsOwnArea || args.profile);
+const shownHost = args.host === '0.0.0.0' ? 'localhost' : args.host;
+
+async function recordInstance(port) {
+  if (!args.instance) return;
+  await writeInstance({ name: args.instance, library, area: areaName(library), profile: profileName(library), host: shownHost, port, pid: process.pid, startedAt: new Date().toISOString() });
+}
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/app');
 const staticFiles = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -106,8 +125,13 @@ async function sendMedia(request, response, file) {
   return createReadStream(file, { start, end }).pipe(response);
 }
 
+// The rounds this server shows: its own instance's and no other's.
+async function ownRounds() {
+  return (await listRounds(library)).filter(isOwn);
+}
+
 async function state(id, step = 0, withRound = true) {
-  const rounds = await listRounds(library);
+  const rounds = await ownRounds();
   const pending = pendingQueue(rounds);
   const order = visitOrder(rounds);
   const answered = rounds.length - pending.length;
@@ -119,6 +143,7 @@ async function state(id, step = 0, withRound = true) {
   const round = order[at];
   return {
     version: VERSION,
+    instance: instanceName(),
     area: areaName(library),
     areas: readAreas(library).map((area) => ({ id: area.id, about: area.about })),
     guide: guideName(library),
@@ -191,7 +216,7 @@ const server = http.createServer(async (request, response) => {
     // The rounds the user can still go back to, each with one option to
     // picture it by: the one they chose, or else the first they were shown.
     if (request.method === 'GET' && pathname === '/api/answered') {
-      const rounds = visitOrder(await listRounds(library)).filter((round) => round.answer);
+      const rounds = visitOrder(await ownRounds()).filter((round) => round.answer);
       return send(response, 200, await Promise.all(rounds.map(async (round) => {
         const full = await roundForPage(round);
         const picked = round.answer.chosen?.[0] ?? round.answer.shownOrder?.[0];
@@ -225,15 +250,17 @@ const server = http.createServer(async (request, response) => {
       // one waiting.
       return send(response, 200, await state(answerMatch[1], 1));
     }
-    // Train in another area. Unless this server was started on one area,
-    // the choice is kept in the library, so the scripts follow it too.
+    // Train in another area. A server that keeps its own place switches
+    // only itself; otherwise the choice is kept in the library, so the
+    // scripts follow it too.
     if (request.method === 'POST' && pathname === '/api/area') {
       const { name } = await readBody(request);
       if (!readAreas(library).some((area) => area.id === name)) throw Object.assign(new Error(`No area "${name}"`), { status: 404 });
-      if (args.area) useArea(name);
+      if (keepsOwnArea) useArea(name);
       else await fs.writeFile(currentAreaPath(library), `${name}\n`);
       // The profile is the new area's own.
       useProfile(null);
+      await recordInstance(server.address().port);
       console.log(`area ${name}`);
       return send(response, 200, await state());
     }
@@ -241,11 +268,12 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && pathname === '/api/profile') {
       const { name } = await readBody(request);
       if (!(await profileNames()).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
-      if (args.area || args.profile) useProfile(name);
+      if (keepsOwnProfile) useProfile(name);
       else {
         await fs.writeFile(currentProfilePath(library), `${name}\n`);
         useProfile(null);
       }
+      await recordInstance(server.address().port);
       console.log(`profile ${name}`);
       return send(response, 200, await state());
     }
@@ -261,9 +289,30 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-server.listen(Number(args.port), args.host, () => {
-  console.log(`Taste training at http://${args.host === '0.0.0.0' ? 'localhost' : args.host}:${args.port}`);
+// The port asked for, or else the first free one: the port this instance
+// had last time, so a page left open still works, then upward from the
+// first.
+const candidates = args.port
+  ? [Number(args.port)]
+  : [...new Set([lastRun?.port, ...Array.from({ length: PORTS_TO_TRY }, (_, index) => FIRST_PORT + index)].filter(Boolean))];
+
+function listen(at = 0) {
+  server.once('error', (error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    if (at + 1 < candidates.length) return listen(at + 1);
+    console.error(args.port ? `Port ${args.port} is in use. Leave --port out to take a free one.` : `No free port from ${FIRST_PORT} to ${FIRST_PORT + PORTS_TO_TRY - 1}.`);
+    process.exit(2);
+  });
+  server.listen(candidates[at], args.host);
+}
+server.once('listening', async () => {
+  server.removeAllListeners('error');
+  const { port } = server.address();
+  await recordInstance(port);
+  console.log(`Taste training at http://${shownHost}:${port}`);
+  if (args.instance) console.log(`Instance: ${args.instance}`);
   console.log(`Library: ${library}`);
   console.log(`Area: ${areaName(library)}`);
   console.log(`Profile: ${profileName(library)}`);
 });
+listen();

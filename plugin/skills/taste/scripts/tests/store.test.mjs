@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, GUIDES,
+  useInstance, useNamed, listOwnRounds, writeInstance, readInstance, isRunning, areaName, profileName,
 } from '../lib/store.mjs';
 
 const interfaces = GUIDES.interfaces;
@@ -250,4 +251,52 @@ test('a processed round leaves the rounds the user can step through', async () =
   assert.equal(visitOrder(await listRounds(library)).length, 1);
   assert.deepEqual(await markProcessed(library), [id]);
   assert.equal(visitOrder(await listRounds(library)).length, 0);
+});
+
+test('an instance shows, waits on and marks only its own rounds', async () => {
+  const library = await libraryWith(sampleRound({ instance: 'kitchen' }));
+  const rounds = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds');
+  for (const [id, instance] of [['2026-01-01-002-garden', 'garden'], ['2026-01-01-003-nobody', undefined]]) {
+    await fs.mkdir(path.join(rounds, id));
+    await fs.writeFile(path.join(rounds, id, 'round.json'), JSON.stringify(sampleRound({ id, instance })));
+  }
+  const own = async () => (await listOwnRounds(library)).map((round) => round.id);
+  try {
+    assert.equal((await listRounds(library)).length, 3);
+    assert.deepEqual(await own(), ['2026-01-01-003-nobody']);
+    useInstance('kitchen');
+    assert.deepEqual(await own(), ['2026-01-01-001-toggle']);
+    for (const id of await fs.readdir(rounds)) await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
+    assert.deepEqual(await markProcessed(library), ['2026-01-01-001-toggle']);
+    assert.deepEqual(await markProcessed(library, ['2026-01-01-002-garden']), []);
+    useInstance('garden');
+    assert.deepEqual(await own(), ['2026-01-01-002-garden']);
+  } finally {
+    useInstance(null);
+  }
+  assert.match(valid(sampleRound({ instance: 'Not A Name' })).join(';'), /instance must be/);
+});
+
+test('a command that names an instance works where that instance was started', async () => {
+  const config = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-config-'));
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = config;
+  try {
+    const library = await libraryWith(sampleRound(), 'recipes');
+    assert.equal(readInstance('kitchen'), null);
+    await writeInstance({ name: 'kitchen', library, area: 'recipes', profile: 'one', host: '127.0.0.1', port: 4801, pid: process.pid });
+    assert.equal(useNamed({ instance: 'kitchen' }), library);
+    assert.equal(areaName(library), 'recipes');
+    assert.equal(profileName(library), 'one');
+    assert.equal(isRunning(readInstance('kitchen')), true);
+    assert.equal(isRunning({ pid: 0 }), false);
+    // What the command names itself comes first.
+    useNamed({ instance: 'kitchen', area: 'posts' });
+    assert.equal(areaName(library), 'posts');
+  } finally {
+    useInstance(null);
+    useArea(null);
+    useProfile(null);
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  }
 });

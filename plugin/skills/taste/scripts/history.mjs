@@ -24,7 +24,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   areaChain, areaName, guideOf, ideasPath, isPending, listRounds, notesDir, preferencePath, profileName, readAreas, roundsDir,
-  requireLibrary, specificsPath, topicMap, useArea, useProfile,
+  specificsPath, topicMap, useNamed,
 } from './lib/store.mjs';
 
 const { values: args, positionals } = parseArgs({
@@ -34,14 +34,13 @@ const { values: args, positionals } = parseArgs({
     platform: { type: 'string' },
     context: { type: 'string' },
     ideas: { type: 'boolean' },
+    instance: { type: 'string' },
     library: { type: 'string' },
     area: { type: 'string' },
     profile: { type: 'string' },
   },
 });
-useArea(args.area);
-useProfile(args.profile);
-const library = requireLibrary(args.library);
+const library = useNamed(args);
 const area = areaName(library);
 const chain = areaChain(library, area);
 const guide = guideOf(library, area);
