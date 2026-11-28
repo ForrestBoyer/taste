@@ -186,6 +186,9 @@ export function validateRound(round, folderName) {
     errors.push('context must name the setting in lowercase words joined by hyphens, such as settings-list');
   }
   if (typeof round.question !== 'string' || !round.question.trim()) errors.push('question is required');
+  if (round.isolates !== undefined && !ID_PATTERN.test(round.isolates ?? '')) {
+    errors.push('isolates must name the one idea the round isolates, in lowercase words joined by hyphens');
+  }
   if (round.ideas !== undefined && !(Array.isArray(round.ideas) && round.ideas.every((idea) => ID_PATTERN.test(idea ?? '')))) {
     errors.push('ideas must list the ideas the options were built from, each in lowercase words joined by hyphens');
   }

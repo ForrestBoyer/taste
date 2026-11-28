@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes,
-  savePlaygroundFeedback, requireLibrary, useProfile, profileName } from './lib/store.mjs';
+  savePlaygroundFeedback, requireLibrary, useProfile, profileName, profilesDir, currentProfilePath } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -56,6 +56,7 @@ async function state(id, step = 0, withRound = true) {
   return {
     version: VERSION,
     profile: profileName(library),
+    profiles: await profileNames(),
     pending: pending.length,
     answered,
     before: at > 0,
@@ -63,6 +64,11 @@ async function state(id, step = 0, withRound = true) {
     after: at < order.length - 1 || at < first,
     next: round && withRound ? { ...(await loadRoundWithHtml(library, round)), strokes: await loadSketchStrokes(library, round) } : null,
   };
+}
+
+async function profileNames() {
+  const entries = await fs.readdir(profilesDir(library), { withFileTypes: true }).catch(() => []);
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 }
 
 async function readBody(request) {
@@ -141,6 +147,16 @@ const server = http.createServer(async (request, response) => {
       // On to the round after this one, which for a new answer is the next
       // one waiting.
       return send(response, 200, await state(answerMatch[1], 1));
+    }
+    // Train in another profile. The choice is kept in the library, so the
+    // scripts follow it too.
+    if (request.method === 'POST' && pathname === '/api/profile') {
+      const { name } = await readBody(request);
+      if (!(await profileNames()).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
+      await fs.writeFile(currentProfilePath(library), `${name}\n`);
+      useProfile(null);
+      console.log(`profile ${name}`);
+      return send(response, 200, await state());
     }
     if (request.method === 'POST' && pathname === '/api/playground/feedback') {
       const entry = await savePlaygroundFeedback(library, await readBody(request));

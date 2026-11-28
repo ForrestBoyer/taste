@@ -199,7 +199,6 @@ function renderRound(next, counts) {
   // The top bar says first what the round is about, in a few words.
   const subject = next.subject ?? next.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '';
   el('meta').textContent = [
-    ...(counts?.profile ? [`Profile ${counts.profile}`] : []),
     ...(subject ? [subject[0].toUpperCase() + subject.slice(1)] : []),
     MEDIUM_NAMES[next.medium] ?? next.medium,
     next.platform[0].toUpperCase() + next.platform.slice(1),
@@ -614,7 +613,34 @@ async function checkVersion() {
 }
 setInterval(checkVersion, 3000);
 
+// The profile being trained, with the others to switch to in a list.
+function showProfile(state) {
+  if (!state?.profile) return;
+  const pick = el('profile-pick');
+  pick.hidden = false;
+  pick.textContent = `Profile ${state.profile}`;
+  el('profiles').replaceChildren(...(state.profiles ?? [state.profile]).map((name) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `Profile ${name}`;
+    button.setAttribute('aria-pressed', String(name === state.profile));
+    button.addEventListener('click', async () => {
+      showProfiles(false);
+      if (name === state.profile) return;
+      await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      location.reload();
+    });
+    return button;
+  }));
+}
+
+function showProfiles(open) {
+  el('profiles').hidden = !open;
+  el('profile-pick').setAttribute('aria-expanded', String(open));
+}
+
 function apply(state) {
+  showProfile(state);
   if (staleVersion(state)) {
     location.reload();
     return;
@@ -887,9 +913,11 @@ for (const swatch of el('sketch-colors').children) {
 el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
+el('profile-pick').addEventListener('click', () => showProfiles(el('profiles').hidden));
 el('motion-speed').addEventListener('click', () => showSpeeds(el('motion-speeds').hidden));
 document.addEventListener('pointerdown', (event) => {
   if (!event.target.closest('.speed')) showSpeeds(false);
+  if (!event.target.closest('.profile')) showProfiles(false);
 });
 el('motion-scrub').addEventListener('pointerdown', startScrub);
 el('motion-scrub').addEventListener('input', (event) => seek(Number(event.target.value), playingBeforeScrub === null ? motion.paused : true));

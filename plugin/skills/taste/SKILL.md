@@ -146,6 +146,11 @@ it. Paths below are inside the library:
 When there is no library, ask the user whether to start one or where theirs
 is; do not guess.
 
+The user switches profile on the training page, from the profile name at
+the left of its top bar; `node scripts/library.mjs profile use <name>` does
+the same. Either way the choice is kept in `profiles/current`, and the
+server and scripts follow it without a restart.
+
 A reset throws away everything a person has taught, so be certain before
 running it. Run it only when the user, in their own message in this
 conversation, asks to reset or empty their taste. Never infer it from
@@ -300,6 +305,43 @@ building on earlier choices.
   filed as a specific: move it to the ideas.
 - **Go broad first.** Start with whole screens that show a complete new
   set of specifics together, then the parts, as in the first profile.
+
+### Debriefing with idea rounds
+
+An idea round isolates one idea from `ideas/why.md` instead of one
+component. It checks that the idea is the user's own, and draws out their
+words for it. Run a batch as a debrief when a profile has settled enough
+to have ideas worth checking, before a later profile is started, and now
+and then during ordinary training.
+
+- **Make the idea the only variable.** Show a board of several things
+  that differ a lot from each other, such as a list, a chart, a form and a
+  gesture, all following the idea. Beside it show the same board with the
+  idea broken in every one of them and nothing else changed. The user is
+  then choosing the idea, not any component. Where breaking it can be done
+  in more than one way, a third board may break it another way.
+- **Or make it the only constant.** Where the idea has no clean opposite,
+  show one board of varied things that share nothing but the idea, as a
+  round of one, and ask whether what they share is what the user likes.
+- **Use the profile's settled look.** Every thing on the boards is drawn
+  with the specifics the profile already settled, so nothing else is in
+  question.
+- **Everything on a board works.** The idea is usually about behaviour,
+  so each thing can be pressed, dragged or hovered.
+- **Name the boards plainly** by what they do, such as `Follows your
+  hand` and `Plays on its own`. Do not name them by the idea's title.
+- **Ask for the words.** The question asks which board is right and asks
+  the user to say in their own words what the difference is, and whether
+  any one thing on the board is an exception.
+- **Record it.** Give the round `isolates`, the idea's heading in
+  lowercase words joined by hyphens, and the topic `concepts/idea-check`.
+  Predict the answer in the note before it comes.
+- **Read the answer against the idea.** The board that follows the idea,
+  chosen with words that match, makes the idea said and strong: quote
+  them. Words that differ from the idea's are the better statement:
+  rewrite the idea in them. An exception named by the user limits the
+  idea: record where it stops. The broken board chosen, or `none`, means
+  the idea was misread: mark it unsettled and ask again differently.
 
 ### Designing rounds
 
