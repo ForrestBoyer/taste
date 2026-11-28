@@ -471,7 +471,10 @@ Before a later profile is started, run a fuller batch as a debrief.
   A mark of state is shown with what it applies to: a selected or open
   row sits beside the thing it opens, a current tab above its page. Shown
   bare, the user cannot tell what "open" or "selected" means ("I need this
-  menu, and the thing it applies to").
+  menu, and the thing it applies to"). The page around it looks like a real
+  one, with the colour and content a real page has: a mark judged on a
+  bare page gets a different answer ("opposed to this only because the
+  page is so colorless").
 - **Say what the round is about in a few words.** Give the round a
   `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
   first in the top bar. The page shows no line under the question, so
