@@ -218,7 +218,6 @@ export function validateRound(round, folderName) {
     if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');
     if (!(viewport?.width > 0 && viewport?.height > 0)) errors.push('tester needs a viewport with positive width and height');
   }
-  if (round.testing !== undefined && (typeof round.testing !== 'string' || !round.testing.trim())) errors.push('testing must say in a sentence what the round is finding out');
   if (round.subject !== undefined && (typeof round.subject !== 'string' || !round.subject.trim())) errors.push('subject must be a few words');
   if (round.priority !== undefined && !Number.isFinite(round.priority)) errors.push('priority must be a number');
   const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);

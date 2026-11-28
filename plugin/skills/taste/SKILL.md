@@ -334,11 +334,14 @@ Before a later profile is started, run a fuller batch as a debrief.
   so each thing can be pressed, dragged or hovered.
 - **Name the boards plainly** by what they do, such as `Follows your
   hand` and `Plays on its own`. Do not name them by the idea's title.
-- **State the idea.** `testing` gives the idea in one plain sentence, and
-  the boards' labels say which follows it and which breaks it. The
-  question names what to try on the boards, since they look the same
-  until used, and asks whether the idea is right, such as "Pull the
-  inbox, swipe a reminder and drag Filters on each board. Is that right?".
+- **Ask it like any other round, and make it clear.** The user must
+  always know what they are looking at and what to do. Boards look the
+  same until used, so the question names what to try on them and then
+  asks, in one or two short sentences, such as "Pull the inbox, swipe a
+  reminder and drag Filters on each board. Which moves right?". The
+  `subject` says what is being compared, such as `How it moves under your
+  hand`. Do not explain that it is an idea round or ask for the
+  difference in words; the why box is already there.
 - **Record it.** Give the round `isolates`, the idea's heading in
   lowercase words joined by hyphens, and the topic `concepts/idea-check`.
   Predict the answer in the note before it comes.
@@ -456,12 +459,6 @@ Before a later profile is started, run a fuller batch as a debrief.
   icon, mark or drawing, the options show it large and on its own, with
   its name, not at its real size inside the screen it lives on. A set of
   them is shown together, so the user can judge them as a family.
-- **Nothing is tested blind.** Training is done with the user, not on
-  them. Every round says what it is finding out, in `testing`: the idea
-  being checked, or the question about the component, stated outright.
-  Never hide a round's purpose, hold back which option follows an idea,
-  or leave the user to guess what a comparison is for. Their answer is
-  better when they know what is being asked.
 - **It is always clear what the user is looking at.** From the subject
   and the question alone, the user knows what is being compared and what
   to do to see it. When options look alike until they are used, the

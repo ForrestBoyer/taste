@@ -234,9 +234,6 @@ function renderRound(next, counts) {
     context[0].toUpperCase() + context.slice(1),
   ].join(' · ');
   el('question').textContent = next.question;
-  // Nothing is tested blind: the round says what it is finding out.
-  el('testing').hidden = !next.testing;
-  el('testing').replaceChildren(...(next.testing ? [Object.assign(document.createElement('b'), { textContent: 'Testing: ' }), next.testing] : []));
   updateMode();
   el('overall-feedback').value = before?.overall ?? '';
   el('error').textContent = '';
