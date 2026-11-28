@@ -257,7 +257,10 @@ button.icon:disabled { opacity: .3; pointer-events: none; }
 .site-meta { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #profile-pick { min-height: 26px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; border-color: transparent; border-radius: 999px; background: var(--well-strong); }
 .profiles { top: calc(100% + 6px); bottom: auto; left: 0; right: auto; min-width: 140px; }
-.site-progress { right: 20px; }
+.site-progress { right: 56px; }
+button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -15px; min-height: 30px; width: 32px; }
+.site-mode .tip { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; transform: none; z-index: 6; }
+.site-mode svg { width: 17px; height: 17px; }
 
 /* On a narrow page the why box takes its own row above the buttons. */
 @media (max-width: 640px) {

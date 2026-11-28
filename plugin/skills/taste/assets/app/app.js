@@ -109,8 +109,37 @@ const MAX_SCALE = 2;
 // A stage holds one frame, or, for a stacked round shown alone, one frame
 // per part: each shows its own slice of the option, side by side.
 const PART_GAP = 20;
-function fit(stage, frame, maxWidth, maxHeight, maxScale = 1) {
+// Light or dark: a round whose options stack light above dark shows one of
+// the two at a time, and the user switches between them.
+let mode = localStorage.getItem('taste-mode') === 'dark' ? 'dark' : 'light';
+const modal = () => round?.stacked === 2;
+function setMode(next) {
+  mode = next;
+  localStorage.setItem('taste-mode', mode);
+  updateMode();
+  layout();
+  if (el('viewer').open) layoutViewer();
+}
+function updateMode() {
+  el('mode').hidden = !modal();
+  el('mode').setAttribute('aria-label', mode === 'dark' ? 'Showing dark. Switch to light' : 'Showing light. Switch to dark');
+  el('mode').firstElementChild.innerHTML = mode === 'dark'
+    ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'
+    : '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>';
+}
+function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
   const { width, height } = round.viewport;
+  if (modal() && !whole) {
+    const half = height / 2;
+    const scale = Math.min(maxScale, maxWidth / width, maxHeight / half);
+    const at = mode === 'dark' ? 1 : 0;
+    stage.style.width = `${width * scale}px`;
+    stage.style.height = `${half * scale}px`;
+    stage.classList.remove('split');
+    frame.style.transform = `translate(0, ${-at * half * scale}px) scale(${scale})`;
+    frame.style.clipPath = `inset(${at * half}px 0 ${(1 - at) * half}px 0)`;
+    return;
+  }
   const frames = [...stage.querySelectorAll('iframe')].filter((part) => !part.hidden);
   const parts = Math.max(1, frames.length);
   const partHeight = height / parts;
@@ -205,6 +234,7 @@ function renderRound(next, counts) {
     context[0].toUpperCase() + context.slice(1),
   ].join(' · ');
   el('question').textContent = next.question;
+  updateMode();
   el('overall-feedback').value = before?.overall ?? '';
   el('error').textContent = '';
   el('options').className = `options ${next.platform}`;
@@ -236,7 +266,7 @@ function renderRound(next, counts) {
       card.querySelector('.stage').append(makeFrame(option));
       // A stacked option shown alone has its parts side by side, each in a
       // frame of its own. They are made once, so switching options is instant.
-      for (let part = 1; part < (next.stacked ?? 1); part += 1) {
+      for (let part = 1; next.stacked > 2 && part < next.stacked; part += 1) {
         const extra = makeFrame(option);
         extra.hidden = true;
         card.querySelector('.stage').append(extra);
@@ -578,6 +608,7 @@ async function showRevisit() {
 
 function showWaiting(counts) {
   round = null;
+  updateMode();
   if (el('waiting').hidden) showRevisit();
   el('round').hidden = true;
   el('waiting').hidden = false;
@@ -765,7 +796,7 @@ function layoutSketch() {
   const host = el('sketch-stage');
   const stage = sketchStage();
   if (!stage) return;
-  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4);
+  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4, true);
   const canvas = stage.querySelector('canvas');
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(stage.clientWidth * ratio);
@@ -913,6 +944,7 @@ for (const swatch of el('sketch-colors').children) {
 el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
+el('mode').addEventListener('click', () => setMode(mode === 'dark' ? 'light' : 'dark'));
 el('profile-pick').addEventListener('click', () => showProfiles(el('profiles').hidden));
 el('motion-speed').addEventListener('click', () => showSpeeds(el('motion-speeds').hidden));
 document.addEventListener('pointerdown', (event) => {
@@ -992,6 +1024,11 @@ document.addEventListener('keydown', (event) => {
   }
   if (focused !== null && event.key === 'Enter') {
     select(shown[focused].id);
+    return;
+  }
+  if (event.key === 'Tab' && modal() && !typing && !el('sketch').open) {
+    event.preventDefault();
+    setMode(mode === 'dark' ? 'light' : 'dark');
     return;
   }
   if (event.key === 'r' || event.key === 'R') {

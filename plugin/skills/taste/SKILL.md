@@ -367,9 +367,10 @@ Before a later profile is started, run a fuller batch as a debrief.
 - **Start wide.** For a component the library has not covered, open with
   whole directions and kinds that differ a lot. Narrow to details only once
   a direction wins.
-- **Show light and dark.** Each option shows its light version above its
+- **Show light and dark.** Each option holds its light version above its
   dark version, so one choice covers both and dark mode is not left to
-  guesswork.
+  guesswork. The page shows one of the two at a time; the user switches
+  with the button at the top right of the page, or Tab.
 - **Make it work.** Whenever an option is a control or anything that
   reacts, it works in the page: clicks switch, menus open, hovers respond.
   A static picture is for things that are static.
@@ -474,7 +475,7 @@ Before a later profile is started, run a fuller batch as a debrief.
   between options, so everything that is not being varied sits at the same
   spot, at the same size, in every option.
 - **Stack light above dark in equal parts and say so** with `stacked: 2`,
-  so the page can put them side by side when one option is shown alone.
+  so the page can show either one alone.
   An option that nests frames cannot be reached by the page's messages:
   pass the highlight message on to the inner frames yourself.
 - **Split behaviours that happen at different times.** When a part does one
