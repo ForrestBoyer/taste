@@ -299,7 +299,7 @@ function renderRound(next, counts) {
       card.innerHTML = `
         <div class="card-head">
           <button type="button" class="choose filled secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}">${single ? 'Yes' : index + 1}</button>
-          ${option.label ? `<span class="option-label">${escapeHtml(option.label)}</span>` : ''}
+          ${option.label ? `<span class="option-label" title="${escapeHtml(option.label)}">${escapeHtml(option.label)}</span>` : ''}
           ${option.current ? '<span class="option-current">Current</span>' : ''}
         </div>
         <div class="stage"></div>
@@ -371,6 +371,7 @@ function setFocus(index) {
   focused = index;
   [...el('options').children].forEach((card, i) => {
     card.hidden = index !== null && i !== index;
+    card.classList.toggle('alone', i === index);
     const stage = card.querySelector('.stage');
     // Shown alone, a stacked option has room for its parts side by side.
     [...stage.querySelectorAll('iframe')].slice(1).forEach((extra) => { extra.hidden = i !== index; });

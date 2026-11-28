@@ -98,6 +98,11 @@ button.primary kbd { border-color: currentColor; }
 .card-head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr); align-items: center; gap: 8px; width: 100%; min-height: 30px; }
 .card-head .choose { grid-column: 1; justify-self: start; min-height: 30px; min-width: 44px; padding: 0 12px; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .card-head .option-label { grid-column: 2; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+/* Shown alone, an option's title is never cut short: the heading may run
+   wider than a narrow option, and wraps only when the page itself is too
+   narrow for it. */
+.card.alone .card-head, .card:only-child .card-head { width: max-content; min-width: 100%; max-width: calc(100vw - 48px); }
+.card.alone .option-label, .card:only-child .option-label { overflow: visible; white-space: normal; text-align: left; }
 .card-head .option-current { grid-column: 3; justify-self: end; padding: 3px 9px; border-radius: 999px; background: var(--mark-tint); font-size: 12px; font-weight: 600; color: var(--mark); }
 .card-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; max-width: 100%; }
 .score { flex: 1 1 170px; max-width: 250px; display: flex; padding: 2px; border-radius: 7px; background: var(--well); margin-right: auto; }
