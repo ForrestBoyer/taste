@@ -20,7 +20,11 @@ The site serves any `.html`, `.css`, `.js` or `.svg` file in the folder, at
 `/playground/<file>`. Its frame offers Desktop or Mobile and Light or Dark.
 It opens the app with `?theme=light` or `?theme=dark`, and posts
 `{ theme }` to the app's window when the user switches, so the app can
-change theme without losing its state. `/playground?device=mobile&theme=dark`
+change theme without losing its state. Switching device or theme in
+dark never shows a light frame: the site sets the theme on each playground
+page before anything is drawn and colours the empty frame to match, so a
+page must take its theme from `data-theme` on the root element and must not
+paint a light background of its own first. `/playground?device=mobile&theme=dark`
 opens the frame in that state.
 
 Give each app a realistic subject and enough working screens that every

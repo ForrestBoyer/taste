@@ -33,6 +33,7 @@ const staticFiles = {
 // The playground: every settled decision used together in one desktop and
 // one mobile app. It is built from the taste, so it lives in the library.
 const NO_PLAYGROUND = '<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px system-ui;color:#8e8e93;background:Canvas">Nothing here yet. It fills in as decisions settle.';
+const THEME_FIRST = `<script>(function(){var t=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light',r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;r.style.background=t==='dark'?'#000':'#fff';addEventListener('DOMContentLoaded',function(){r.style.background='';r.style.colorScheme=''})})()</script>`;
 const playgroundTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 // Sketches make answers larger than text alone.
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -105,7 +106,9 @@ const server = http.createServer(async (request, response) => {
         throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
       });
       // Every playground page takes feedback: right-click anything on it.
-      const page = playgroundMatch[2] === 'html' ? `${file}<script src="/playground-feedback.js"></script>` : file;
+      // The theme is set before anything is drawn, so a dark page never
+      // shows a light frame first.
+      const page = playgroundMatch[2] === 'html' ? `${String(file).replace(/<head>/i, `<head>${THEME_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
       return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
     }
     if (request.method === 'GET' && pathname === '/api/state') {
