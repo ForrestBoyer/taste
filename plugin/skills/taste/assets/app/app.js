@@ -697,15 +697,29 @@ async function showRevisit() {
   }));
 }
 
+const WAITING_DETAIL = el('waiting-detail').textContent;
+let troubled = false;
+
 function showWaiting(counts) {
   round = null;
   updateMode();
-  if (el('waiting').hidden) showRevisit();
+  if (el('waiting').hidden || troubled) showRevisit();
+  troubled = false;
   el('round').hidden = true;
   el('waiting').hidden = false;
   el('waiting-text').textContent = counts.answered
     ? `No rounds waiting. ${counts.answered} answered so far.`
     : 'No rounds waiting.';
+  el('waiting-detail').textContent = WAITING_DETAIL;
+}
+
+// With no round on screen and the tab's rounds not readable, the page says
+// so, with the server's reason, until they are.
+function showTrouble(reason) {
+  troubled = true;
+  el('waiting').hidden = false;
+  el('waiting-text').textContent = 'The rounds cannot be read right now.';
+  el('waiting-detail').textContent = reason;
 }
 
 // A page left open across a server restart reloads to pick up the new
@@ -715,7 +729,7 @@ let version = null;
 
 function untouched() {
   return selection.size === 0 && !rejectAll && Object.keys(scores).length === 0 && Object.keys(sketches).length === 0
-    && [...document.querySelectorAll('textarea')].every((box) => !box.value.trim());
+    && !el('sketch').open && [...document.querySelectorAll('textarea')].every((box) => !box.value.trim());
 }
 
 function staleVersion(state) {
@@ -726,7 +740,11 @@ function staleVersion(state) {
 async function checkVersion() {
   if (!HERE) return;
   try {
-    const state = await (await fetch(api(`position?at=${round?.id ?? ''}`))).json();
+    const response = await fetch(api(`position?at=${round?.id ?? ''}`));
+    // A reply that is not the state says nothing new: the round on screen
+    // stays, with what is entered on it.
+    if (!response.ok) return;
+    const state = await response.json();
     if (staleVersion(state) && (!round || untouched())) location.reload();
     // Rounds added since may have put one after this.
     else if (round) updateProgress(state);
@@ -808,28 +826,37 @@ function apply(state) {
   }
 }
 
-// The page opens on the round it last showed, when that round is still
-// there, and otherwise on the first one waiting. With no tab open there is
-// nothing to ask for: the tab row takes the page to the first that opens.
-async function start() {
+// With no tab open there is nothing to ask for: the tab row takes the page
+// to the first that opens.
+function start() {
   if (!HERE) {
     el('waiting').hidden = false;
     el('waiting-text').textContent = 'No training is open.';
     el('waiting-detail').textContent = 'A tab appears here as soon as Claude opens one.';
     return;
   }
-  const last = sessionStorage.getItem(AT_KEY);
-  if (last) await visit(0, last);
-  if (!round) poll();
+  poll();
 }
 
+// Asks for a round until there is one to show: the round the page last
+// showed, when that round is still there, and otherwise the first one
+// waiting. A reply that is not the state changes nothing, so the round last
+// shown is asked for again and comes back with what was entered on it.
 let polling = false;
 async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const state = await (await fetch(api('state'))).json();
-    if (!round) apply(state);
+    const last = sessionStorage.getItem(AT_KEY);
+    let response = await fetch(api(last ? `visit?from=${last}&step=0` : 'state'));
+    if (last && response.status === 404) {
+      sessionStorage.removeItem(AT_KEY);
+      response = await fetch(api('state'));
+    }
+    const result = await response.json();
+    if (round) return;
+    if (response.ok) apply(result);
+    else showTrouble(result.error ?? '');
   } finally {
     polling = false;
     if (!round) setTimeout(poll, POLL_MS);

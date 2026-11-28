@@ -523,9 +523,17 @@ function chosenList(chosen) {
   return typeof chosen === 'string' ? [chosen] : chosen;
 }
 
+// A folder with no round.json yet is a round still being made: its options
+// are written first. It is no round until the file is there, so the rounds
+// around it go on working meanwhile.
 async function readRound(library, folderName, guide) {
   const file = path.join(roundsDir(library), folderName, 'round.json');
-  const round = JSON.parse(await fs.readFile(file, 'utf8'));
+  const text = await fs.readFile(file, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (text === null) return null;
+  const round = JSON.parse(text);
   // Rounds learned before media existed were all of the guide's first one.
   if (guide.defaultMedium) round.medium ??= guide.defaultMedium;
   if (round.answer) round.answer.chosen = chosenList(round.answer.chosen);
@@ -544,7 +552,7 @@ export async function listRounds(library) {
   }
   const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   const guide = guideOf(library);
-  return Promise.all(folders.map((name) => readRound(library, name, guide)));
+  return (await Promise.all(folders.map((name) => readRound(library, name, guide)))).filter(Boolean);
 }
 
 // The rounds of the named instance: the only ones its tab shows and its

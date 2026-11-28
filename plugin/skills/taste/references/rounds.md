@@ -8,6 +8,10 @@ the user to confirm something settled. Each round is a folder in the
 every round when it is read, against the guide of its area, and the server
 refuses to run on an invalid one.
 
+Write the option files first and `round.json` last. A folder with no
+`round.json` is a round still being made, and the tab leaves it out until
+the file is there.
+
 The example below is a round of an area that uses the
 [interfaces guide](guides/interfaces.md). A round records `medium` and
 `platform` only where its area's guide has them.

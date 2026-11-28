@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
-  useArea, areaChain, guideName, validateAreas, roundMediaPath, GUIDES,
+  useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
   useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, withNamed, areaName, profileName,
 } from '../lib/store.mjs';
 
@@ -98,6 +98,14 @@ test('the map of areas must hang together', () => {
   assert.match(validateAreas([...AREAS, { id: 'songs', about: 'Music', within: ['everything'], guide: 'opera' }]).join(), /names the guide "opera"/);
   const loop = [AREAS[0], { id: 'a', about: 'A', within: ['b'] }, { id: 'b', about: 'B', within: ['a'] }];
   assert.match(validateAreas(loop).join(), /is within itself/);
+});
+
+test('a round folder with no round.json yet is left out', async () => {
+  const library = await libraryWith(sampleRound());
+  const [whole] = await listRounds(library);
+  await fs.mkdir(path.join(roundsDir(library), 'half-made'));
+  await fs.writeFile(path.join(roundsDir(library), 'half-made', 'a.html'), '<p>An option</p>');
+  assert.deepEqual((await listRounds(library)).map((round) => round.id), [whole.id]);
 });
 
 test('rounds stay in their own area', async () => {
