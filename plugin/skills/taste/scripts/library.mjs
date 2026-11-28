@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Manages taste libraries. A library is one person's taste (rounds, notes,
-// preferences and playground) in a folder apart from this skill.
+// Manages taste libraries. A library is one person's taste in a folder
+// apart from this skill: ideas/, the reasons that hold whatever the design
+// looks like, and profiles/<name>/, one set of concrete designs built from
+// them (rounds, notes, preferences and playground).
 //
 //   node library.mjs where
 //     Print the library this machine uses.
@@ -8,6 +10,9 @@
 //     Start an empty library as its own Git repository and use it.
 //   node library.mjs use <library>
 //     Use an existing library from now on.
+//   node library.mjs profile list | new <name> | use <name> [--library <dir>]
+//     List the profiles, start an empty one and train in it, or train in
+//     one that exists.
 //   node library.mjs reset --confirm <name> [--library <dir>]
 //     Empty the library, named in full so the wrong one is never emptied.
 //     Everything stays in Git under a tag.
@@ -22,9 +27,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { findLibrary, pointerPath, requireLibrary } from './lib/store.mjs';
+import { currentProfilePath, findLibrary, pointerPath, profilesDir, requireLibrary } from './lib/store.mjs';
 
 const PARTS = ['rounds', 'notes', 'preferences', 'playground'];
+const FIRST_PROFILE = 'one';
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const templateDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/library-template');
 
@@ -36,7 +42,7 @@ const { values: args, positionals } = parseArgs({
     confirm: { type: 'string' },
   },
 });
-const [command, target] = positionals;
+const [command, target, third] = positionals;
 
 function fail(message) {
   console.error(message);
@@ -79,15 +85,44 @@ async function point(library) {
 }
 
 async function isLibrary(folder) {
-  return (await exists(path.join(folder, 'rounds'))) && (await exists(path.join(folder, 'preferences')));
+  return (await exists(path.join(folder, 'ideas'))) && (await exists(profilesDir(folder)));
 }
 
-async function emptyParts(library) {
+async function profileNames(library) {
+  const entries = await fs.readdir(profilesDir(library), { withFileTypes: true }).catch(() => []);
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+}
+
+async function currentProfile(library) {
+  return (await fs.readFile(currentProfilePath(library), 'utf8').catch(() => '')).trim();
+}
+
+async function emptyProfile(library, profile) {
   for (const part of PARTS) {
-    await fs.rm(path.join(library, part), { recursive: true, force: true });
-    await fs.mkdir(path.join(library, part), { recursive: true });
-    await fs.writeFile(path.join(library, part, '.gitkeep'), '');
+    const folder = path.join(profilesDir(library), profile, part);
+    await fs.mkdir(folder, { recursive: true });
+    await fs.writeFile(path.join(folder, '.gitkeep'), '');
   }
+}
+
+// An empty library: no ideas yet, and one empty profile to train in.
+async function emptyParts(library) {
+  await fs.rm(path.join(library, 'ideas'), { recursive: true, force: true });
+  await fs.rm(profilesDir(library), { recursive: true, force: true });
+  await fs.mkdir(path.join(library, 'ideas'), { recursive: true });
+  await fs.writeFile(path.join(library, 'ideas', '.gitkeep'), '');
+  await emptyProfile(library, FIRST_PROFILE);
+  await fs.writeFile(currentProfilePath(library), `${FIRST_PROFILE}\n`);
+}
+
+// How many of something every profile holds together.
+async function countAcross(library, part, keep) {
+  let count = 0;
+  for (const profile of await profileNames(library)) {
+    const entries = await fs.readdir(path.join(profilesDir(library), profile, part)).catch(() => []);
+    count += entries.filter(keep).length;
+  }
+  return count;
 }
 
 async function writeSkill(library, name) {
@@ -122,7 +157,7 @@ if (command === 'where') {
 } else if (command === 'use') {
   if (!target) fail('Name the library: node library.mjs use <library>');
   const library = path.resolve(target);
-  if (!(await isLibrary(library))) fail(`${library} is not a taste library: it has no rounds/ and preferences/.`);
+  if (!(await isLibrary(library))) fail(`${library} is not a taste library: it has no ideas/ and profiles/.`);
   await point(library);
   console.log(`This machine now uses ${library}`);
 } else if (command === 'reset') {
@@ -132,10 +167,11 @@ if (command === 'where') {
   if (!root) fail(`${library} is not in a Git repository, so a reset could not be undone. Commit it first.`);
   if (git(root, 'status', '--porcelain')) fail('The library has changes that are not committed. Commit them first, so the reset can be undone.');
   const name = await nameOf(library);
-  const rounds = (await fs.readdir(path.join(library, 'rounds'))).filter((entry) => !entry.startsWith('.')).length;
-  const notes = (await fs.readdir(path.join(library, 'notes'))).filter((entry) => entry.endsWith('.md')).length;
+  const profiles = await profileNames(library);
+  const rounds = await countAcross(library, 'rounds', (entry) => !entry.startsWith('.'));
+  const notes = await countAcross(library, 'notes', (entry) => entry.endsWith('.md'));
   if (args.confirm !== name) {
-    fail(`This would empty the taste library "${name}" at ${library}:\n  ${rounds} rounds, ${notes} notes, every preference and the playground.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
+    fail(`This would empty the taste library "${name}" at ${library}:\n  every idea, and ${profiles.length} profile(s) (${profiles.join(', ')}) holding ${rounds} rounds, ${notes} notes, every preference and playground.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
   }
   const tag = `before-reset-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
   await emptyParts(library);
@@ -147,6 +183,23 @@ if (command === 'where') {
   git(root, 'tag', tag, 'HEAD');
   git(root, 'commit', '-q', '-m', 'Reset the taste library');
   console.log(`Emptied ${library}\nThe taste as it was is tagged ${tag}. To bring it back: git revert HEAD`);
+} else if (command === 'profile') {
+  const library = requireLibrary(args.library);
+  if (!(await isLibrary(library))) fail(`${library} is not a taste library.`);
+  const names = await profileNames(library);
+  if (target === 'list') {
+    const current = await currentProfile(library);
+    console.log(names.map((name) => `${name === current ? '*' : ' '} ${name}`).join('\n') || 'No profiles yet.');
+  } else if (target === 'new' || target === 'use') {
+    if (!third || !NAME_PATTERN.test(third)) fail(`Name the profile in lowercase words joined by hyphens: node library.mjs profile ${target} <name>`);
+    if (target === 'new' && names.includes(third)) fail(`The profile "${third}" already exists.`);
+    if (target === 'use' && !names.includes(third)) fail(`No profile "${third}". There ${names.length === 1 ? 'is' : 'are'}: ${names.join(', ') || 'none'}.`);
+    if (target === 'new') await emptyProfile(library, third);
+    await fs.writeFile(currentProfilePath(library), `${third}\n`);
+    console.log(`${target === 'new' ? 'Started the empty profile' : 'Training now works in the profile'} "${third}" in ${library}`);
+  } else {
+    fail('Usage: node library.mjs profile list | new <name> | use <name>');
+  }
 } else if (command === 'sync') {
   const library = requireLibrary(args.library);
   await writeSkill(library, await nameOf(library));
@@ -159,11 +212,14 @@ if (command === 'where') {
   await fs.rm(dist, { recursive: true, force: true });
   await fs.mkdir(staged, { recursive: true });
   // The account copy only designs from the taste, so it leaves out the rounds.
-  for (const part of ['SKILL.md', 'notes', 'preferences', 'playground']) {
-    if (await exists(path.join(library, part))) await fs.cp(path.join(library, part), path.join(staged, part), { recursive: true });
-  }
+  await fs.cp(path.join(library, 'SKILL.md'), path.join(staged, 'SKILL.md'));
+  await fs.cp(path.join(library, 'ideas'), path.join(staged, 'ideas'), { recursive: true });
+  await fs.cp(profilesDir(library), path.join(staged, 'profiles'), {
+    recursive: true,
+    filter: (source) => !path.relative(profilesDir(library), source).split(path.sep).includes('rounds'),
+  });
   execFileSync('zip', ['-qr', `${name}.zip`, name], { cwd: dist });
   console.log(`Built ${path.join(dist, `${name}.zip`)}`);
 } else {
-  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | reset --confirm <name> | sync | bundle');
+  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | profile list|new|use | reset --confirm <name> | sync | bundle');
 }

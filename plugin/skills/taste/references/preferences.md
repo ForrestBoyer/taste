@@ -22,12 +22,16 @@ the user says it holds everywhere.
 The examples below show the format only. Their content is made up, and is
 not a preference to follow.
 
-There are two kinds of file in the library's `preferences/`:
+There are three kinds of file:
 
-- [`why.md`](#why) — the reasons behind the user's choices. This is the first thing to read before designing
+- [`ideas/why.md`](#why) — the reasons behind the user's choices, shared by
+  every profile. This is the first thing to read before designing
   anything, and what new designs are made from.
-- [`<topic>.md`](#topic-files) — one file per topic, such as
-  `components/toggle.md` or `concepts/corner-radius.md`.
+- [`profiles/<name>/specifics.md`](#specifics) — what one profile settled
+  on, under the idea each thing carries.
+- [`profiles/<name>/preferences/<topic>.md`](#topic-files) — one file per
+  topic in that profile, such as `components/toggle.md` or
+  `concepts/corner-radius.md`.
 
 ## Why
 
@@ -38,8 +42,8 @@ choose for something no round has shown.
 ```markdown
 ---
 evidence:
-  - notes/2026-01-04-map-labels
-  - 2026-01-03-012-legend-place
+  - one/notes/2026-01-04-map-labels
+  - one/2026-01-03-012-legend-place
 ---
 
 # Why
@@ -54,7 +58,8 @@ else.
 - **Good:** each line of a chart named at its end; a map pin with its name
   under it.
 - **Bad:** a legend in the corner; numbered markers with a list below.
-- **Explains:** chart legends (012); map labels (019); diagram callouts (023).
+- **Held in:** one — chart legends (012); map labels (019); diagram
+  callouts (023). Not yet tested in another profile.
 - **For something new:** find every place the reader has to look away to
   learn what something is, and move the name to the thing.
 - **Read** from five choices across charts, maps and diagrams. Strong.
@@ -70,13 +75,18 @@ else.
 
 - The heading states the reason as a short sentence, and the line under it
   says it in full.
-- **Good** and **Bad** give concrete examples from the evidence, both what
-  was chosen and what was rejected. The bad examples matter as much as the
-  good: they are what to check a new design against.
-- **Explains** lists the choices the reason accounts for, by topic and
-  round. A reason earns its place by explaining choices across several
-  topics; one that concerns a single topic belongs in that topic's file,
-  beside the preference it explains.
+- **Good** and **Bad** say what following and breaking the reason looks
+  like, as kinds of thing rather than one profile's components. The bad
+  examples matter as much as the good: they are what to check a new design
+  against. No value, colour, picture or measurement is given as the thing
+  to build; those are in each profile's `specifics.md`. How a thing moves
+  is the exception: timings, curves and resistance are part of the idea.
+- **Held in** lists, profile by profile, the choices the reason accounts
+  for, by topic and round, and any profile where it failed. A reason that
+  has held in two profiles with different specifics is proven; one seen in
+  a single profile is still partly a guess. A reason earns its place by
+  explaining choices across several topics; one that concerns a single
+  topic belongs in that topic's file, beside the preference it explains.
 - **For something new** turns the reason into an instruction that works on
   a component the library has never seen.
 - The last line says **Said**, quoting the user, or **Read**, when it is
@@ -86,6 +96,32 @@ else.
   platform, at the widest scope the evidence supports.
 - **Unsettled** names choices no reason explains yet and reasons that a
   choice has contradicted. These are the first things to ask about.
+
+## Specifics
+
+`specifics.md` is one profile's answer to the ideas: everything hard-coded
+that the profile settled on. It is what makes two profiles look different
+while following the same ideas.
+
+```markdown
+# Specifics of profile one
+
+## A label sits on the thing it names
+
+- Chart lines are named at their right end in 12px medium, in the line's
+  own colour. (012)
+- Map pins carry their name under them on a white pill. (019)
+
+## Not under an idea yet
+
+- 8px gaps between cards. (031)
+```
+
+- One heading per idea in `why.md`, worded the same, with the things this
+  profile chose under it and the rounds that settled each.
+- Give the values: sizes, distances, radii, colours, type, icon names.
+- **Not under an idea yet** holds settled specifics no idea explains. They
+  are the first place to look for an idea that is missing.
 
 ## Topic files
 
@@ -127,7 +163,8 @@ evidence:
 - Headings run from **Everywhere**, through each medium and its platforms
   (`## Web · desktop`), to contexts beneath them (`### settings-page`). Omit
   a heading that has nothing under it, except **Everywhere**.
-- `evidence` lists every round id and note (as `notes/<name>`) the file
+- `evidence` lists every round id and note (as `notes/<name>`) of its
+  profile the file
   accounts for. `scripts/history.mjs` reports evidence not yet accounted for.
 - Each statement says how strong its evidence is — how many rounds, how
   consistent, the scores where given — and cites it. Scores show margin and

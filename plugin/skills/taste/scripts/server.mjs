@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Serves the taste trial page and records answers into the library.
-// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>]
+// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>] [--profile <name>]
 
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -9,15 +9,17 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes,
-  savePlaygroundFeedback, requireLibrary } from './lib/store.mjs';
+  savePlaygroundFeedback, requireLibrary, useProfile, profileName } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
     port: { type: 'string', default: '4747' },
     host: { type: 'string', default: '127.0.0.1' },
     library: { type: 'string' },
+    profile: { type: 'string' },
   },
 });
+useProfile(args.profile);
 const library = requireLibrary(args.library);
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/app');
 const staticFiles = {
@@ -53,6 +55,7 @@ async function state(id, step = 0, withRound = true) {
   const round = order[at];
   return {
     version: VERSION,
+    profile: profileName(library),
     pending: pending.length,
     answered,
     before: at > 0,
@@ -154,4 +157,5 @@ const server = http.createServer(async (request, response) => {
 server.listen(Number(args.port), args.host, () => {
   console.log(`Taste training at http://${args.host === '0.0.0.0' ? 'localhost' : args.host}:${args.port}`);
   console.log(`Library: ${library}`);
+  console.log(`Profile: ${profileName(library)}`);
 });

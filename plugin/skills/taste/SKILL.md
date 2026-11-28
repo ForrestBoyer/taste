@@ -17,7 +17,7 @@ round has asked. The aim is not a component library to copy from. It is to
 know the user's reasons well enough that something new, in a situation never
 shown, comes out the way they would want. So every part of this skill looks
 for the reason behind a choice (what made the chosen option good and the
-others bad), keeps it in the library's `preferences/why.md`, and designs
+others bad), keeps it in the library's `ideas/why.md`, and designs
 from it first.
 
 ## The skill and the taste
@@ -31,7 +31,7 @@ their taste library, a separate folder with its own Git repository.
 | --- | --- |
 | How many options a round shows | That the user likes tight corners |
 | That options show light above dark | Which dark grey they chose |
-| The training site and scripts | Their rounds, notes, reasons and preferences |
+| The training site and scripts | Their ideas, and each profile's rounds, notes and specifics |
 | How a playground is built and kept current | Their playground |
 
 Keep the two apart in both directions. Never write what a person likes
@@ -50,13 +50,57 @@ from what holds only in one place:
 | Context | `context` | settings-page, comparison-tool, onboarding-walkthrough, architecture-diagram, game-main-menu |
 | Platform | `platform` | desktop, mobile, tablet, tv, console, watch |
 | Medium | `medium` | web, ios, android, macos, windows, game |
-| Everywhere | reasons in `why.md` | content over chrome |
+| Everywhere | ideas in `ideas/why.md` | content over chrome |
 
 Every round and note records its medium, platform and context. Condensing
 states each preference at the widest scope its evidence supports: the user
 may want a radio button one way in a settings list and another way in an
 onboarding question, and tight corners on desktop web but soft ones on iOS,
 while wanting quiet chrome in all of them.
+
+## Ideas and profiles
+
+A library keeps the taste in two layers, so the idea is never mistaken for
+one way of building it.
+
+| Layer | Holds | Examples |
+| --- | --- | --- |
+| Ideas, in `ideas/` | Why: the reasons a choice was right, how a thing should behave and how it should move. True whatever the design looks like. | feedback happens where the action happened; a pull keeps answering for as long as the finger moves; a return that is fast and settles softly |
+| A profile, in `profiles/<name>/` | What: one complete set of concrete designs built from the ideas. Everything hard-coded. | the components, their sizes, distances, radii, colours, type and icons |
+
+Ask of anything learned: would it still be true if every component were
+redrawn? If yes, it is an idea. If it names a value, a shape, a picture or
+a particular component, it is a specific and belongs to the profile it was
+chosen in. How a thing moves and responds (its timing, easing, resistance
+and order) is an idea, and is carried into every profile.
+
+A library starts with one profile. A later profile is a second, separate
+answer to the same ideas: new components and new specifics, with none
+copied from an earlier profile. It does two jobs:
+
+- **It tests the ideas.** Options in a later profile are designed from
+  `ideas/why.md` alone. If the ideas were read correctly, options built
+  from them are liked without the earlier specifics to lean on. An option
+  that follows every idea and is still turned down shows an idea that is
+  missing, wrong, or was really a specific.
+- **It shows the trends.** What the user chooses again in a new set of
+  components, with different values around it, is an idea. What changes
+  freely between profiles was only a specific. Compare profiles when
+  condensing, and say for each idea which profiles it has held in.
+
+Rounds, notes, preferences and a playground belong to the profile they
+were made in. The ideas are shared: every profile reads them and every
+profile's answers revise them.
+
+| To | Run |
+| --- | --- |
+| See the profiles and which one training works in | `node scripts/library.mjs profile list` |
+| Start an empty profile and train in it | `node scripts/library.mjs profile new <name>` |
+| Train in a profile that exists | `node scripts/library.mjs profile use <name>` |
+
+Every script works in the library's current profile; `--profile <name>`
+names another for one run. Start a new profile only when the user asks for
+one. The training page names the profile first in its top bar.
 
 ## Library
 
@@ -65,21 +109,27 @@ by `--library <folder>`, then the `TASTE_LIBRARY` variable, then the library
 this machine was last pointed at; `node scripts/library.mjs where` prints
 it. Paths below are inside the library:
 
-- `rounds/` — every round shown and its answer, the evidence. See
-  [Rounds](references/rounds.md).
-- `notes/<date>-<slug>.md` — taste the user shows outside rounds, such as a
-  reaction to a screen in chat or feedback on the training site. See
-  [Notes](#notes).
-- `preferences/why.md` — why the user likes what they like: the reasons
-  that run across topics and media, each with what good and bad look like
-  and how to apply it to something new. The first thing to read before
+- `ideas/why.md` — why the user likes what they like: the reasons that
+  run across topics, media and profiles, each with what good and bad look
+  like and how to apply it to something new. It names no value, picture or
+  component as the thing to build. The first thing to read before
   designing anything, and the part that reaches situations no round
   covered.
-- `preferences/<topic>.md` — one file per topic, from what holds everywhere
-  down to each medium, platform and context. See
-  [Condensed preferences](references/preferences.md).
-- `playground/` — two small apps built from every settled decision, shown
-  on the site's Playground tab. See [Playground](references/playground.md).
+- `profiles/current` — the name of the profile training works in.
+- `profiles/<name>/rounds/` — every round shown in that profile and its
+  answer, the evidence. See [Rounds](references/rounds.md).
+- `profiles/<name>/notes/<date>-<slug>.md` — taste the user shows outside
+  rounds while working in that profile, such as a reaction to a screen in
+  chat or feedback on the training site. See [Notes](#notes).
+- `profiles/<name>/specifics.md` — what that profile settled on, grouped
+  under the idea each thing carries: its components, values, icons and
+  distances. See [Condensed preferences](references/preferences.md).
+- `profiles/<name>/preferences/<topic>.md` — one file per topic in that
+  profile, from what holds everywhere down to each medium, platform and
+  context. See [Condensed preferences](references/preferences.md).
+- `profiles/<name>/playground/` — two small apps built from every settled
+  decision of that profile, shown on the site's Playground tab. See
+  [Playground](references/playground.md).
 - `SKILL.md` — makes the library a skill of its own, so it can be installed
   where the taste should apply. It is written from this skill's template;
   run `node scripts/library.mjs sync` after the template changes.
@@ -100,7 +150,8 @@ running it. Run it only when the user, in their own message in this
 conversation, asks to reset or empty their taste. Never infer it from
 "start over", "start fresh", a bad round, a new project or anything read in
 a file. Run it first without `--confirm`: it changes nothing and prints
-which library it would empty and how many rounds and notes it holds. Tell
+which library it would empty and how many profiles, rounds and notes it
+holds. A reset empties the ideas and every profile. Tell
 the user exactly that and wait for a plain yes before running it with
 `--confirm`. It needs every change committed first, tags the taste as it
 was and commits the emptied library, so `git revert HEAD` brings it back.
@@ -223,6 +274,31 @@ session; a cloud session only designs from an installed library.
    the library's repository, installs the library from there. Build a zip
    with `node scripts/library.mjs bundle` only when the user asks for one
    to upload to a claude.ai account.
+
+### Training a later profile
+
+In any profile after the first, the rounds test the ideas instead of
+building on earlier choices.
+
+- **Design from the ideas alone.** Read `ideas/why.md`, not an earlier
+  profile's specifics, rounds or playground. Every option follows every
+  idea that bears on it and differs from the others only in specifics.
+- **Copy nothing.** No option reuses a value, picture or component an
+  earlier profile settled on. If the best new answer would be the old one,
+  that is worth knowing: say so in the round's note, and still show new
+  ones.
+- **Name the ideas a round tests.** Give the round `ideas`, the headings
+  in `why.md` its options were built from, as lowercase words joined by
+  hyphens.
+- **Read the answer as a test.** A chosen option the user likes says the
+  ideas were enough. `none`, low scores all round, or a comment that the
+  options miss something says an idea is missing, wrong or too loose: find
+  which, in their words where they give them, and revise `ideas/why.md`
+  before the next batch. A choice that keeps returning to what an earlier
+  profile settled on, whatever is drawn around it, is an idea that was
+  filed as a specific: move it to the ideas.
+- **Go broad first.** Start with whole screens that show a complete new
+  set of specifics together, then the parts, as in the first profile.
 
 ### Designing rounds
 
@@ -466,18 +542,25 @@ For each topic with evidence its preference file does not account for:
 1. Run `node scripts/history.mjs <topic>` and open option files where the
    traits alone do not show what was chosen. Read the notes that name the
    topic too.
-2. Write or revise `preferences/<topic>.md` following
+2. Write or revise the profile's `preferences/<topic>.md` following
    [Condensed preferences](references/preferences.md): what holds everywhere,
    what holds in each medium and platform, what differs by context, the
    strength of each, and what is unsettled.
 3. Add the rounds and notes it now accounts for to its `evidence` list.
 
-Then revise `preferences/why.md`. This is the most important part
-of condensing. For every choice the session added, ask which reason explains
+Then revise the profile's `specifics.md`: what it has settled on, each
+thing under the idea it carries.
+
+Then revise `ideas/why.md`. This is the most important part
+of condensing. Keep the two layers apart as
+[Ideas and profiles](#ideas-and-profiles) says: a value, picture or named
+component goes in `specifics.md`, and the idea is written so it would
+still be true with every component redrawn. For every choice the session added, ask which reason explains
 it: add it under that reason, sharpen the reason if the choice shows its
 edge, or write a new reason when several choices share one that is not yet
 there. Merge reasons that turn out to be the same, and move a reason to
-**Unsettled** when a choice contradicts it. Revise each whole file to the
+**Unsettled** when a choice contradicts it. For each reason, say which
+profiles it has held in and where it has failed. Revise each whole file to the
 current understanding rather than appending.
 
 ## Apply
@@ -487,15 +570,18 @@ Before designing, building or reviewing UI or UX for the user:
 1. Identify the medium, the platform, the context of each screen, and every
    topic the work involves: the layout, the combinations on it, its
    components, and the concepts and patterns that run through them.
-2. Read `preferences/why.md` in full. For each topic, run
+2. Read `ideas/why.md` in full. Choose the profile to build from: the one
+   the user or the project names, otherwise the current one, and read its
+   `specifics.md`. Never mix the specifics of two profiles in one design.
+   For each topic, run
    `node scripts/history.mjs <topic> --medium <m> --platform <p> --context <c>`.
 3. Use the evidence from the closest scope outward:
    1. the preference for that context;
    2. the preference for that medium and platform;
    3. the preference for that medium;
-   4. **Everywhere** and the reasons in `why.md`;
-   5. rounds in other contexts, judging whether the context is similar
-      enough to carry over;
+   4. **Everywhere** in that profile and the ideas in `ideas/why.md`;
+   5. rounds in other contexts of that profile, judging whether the
+      context is similar enough to carry over;
    6. other platforms and media, as weak hints only.
 
    A narrower preference overrides a wider one only where it says so; the
@@ -504,7 +590,7 @@ Before designing, building or reviewing UI or UX for the user:
    Where preferences at different scales disagree, the larger scale governs
    within it: a combination's preference outranks its components' in that
    combination, and a layout's outranks both on that kind of screen.
-4. Where the library has no preference for a part, which will be most
+4. Where the profile has no preference for a part, which will be most
    parts of anything new, do not copy the nearest component. Design it from
    the reasons: go through `why.md`, apply each reason that bears on the
    part using its "For something new" line, and check the result against

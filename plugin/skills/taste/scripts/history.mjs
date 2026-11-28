@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  isPending, listRounds, MEDIA, notesDir, PLATFORMS, preferencePath, whyPath, roundsDir, requireLibrary,
+  isPending, listRounds, MEDIA, notesDir, PLATFORMS, preferencePath, whyPath, specificsPath, profileName, roundsDir, requireLibrary, useProfile,
 } from './lib/store.mjs';
 
 const { values: args, positionals } = parseArgs({
@@ -27,8 +27,10 @@ const { values: args, positionals } = parseArgs({
     platform: { type: 'string' },
     context: { type: 'string' },
     library: { type: 'string' },
+    profile: { type: 'string' },
   },
 });
+useProfile(args.profile);
 const library = requireLibrary(args.library);
 const topicMapPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../references/topics.json');
 const answered = (await listRounds(library)).filter((round) => !isPending(round));
@@ -185,6 +187,10 @@ async function printTopic(topic) {
   console.log(`# ${topic} — ${scope}\n`);
   const why = await readText(whyPath(library));
   console.log(why ? why.trim() : "No reasons condensed yet.");
+  console.log('');
+  const specifics = await readText(specificsPath(library));
+  console.log(`# Profile ${profileName(library)}\n`);
+  console.log(specifics ? specifics.trim() : 'No specifics settled in this profile yet.');
   console.log('');
   const preference = await readText(preferencePath(library, topic));
   console.log(preference ? preference.trim() : `No condensed preference for ${topic} yet.`);

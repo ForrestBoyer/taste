@@ -199,6 +199,7 @@ function renderRound(next, counts) {
   // The top bar says first what the round is about, in a few words.
   const subject = next.subject ?? next.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '';
   el('meta').textContent = [
+    ...(counts?.profile ? [`Profile ${counts.profile}`] : []),
     ...(subject ? [subject[0].toUpperCase() + subject.slice(1)] : []),
     MEDIUM_NAMES[next.medium] ?? next.medium,
     next.platform[0].toUpperCase() + next.platform.slice(1),

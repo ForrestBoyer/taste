@@ -3,7 +3,7 @@
 A round is one taste question: one to eight options, of which the user picks
 the best or rejects all, with optional feedback. A round of one option asks
 the user to confirm a settled design. Each round is a folder in
-the library's `rounds/`, named by its id, holding `round.json` and one HTML file per
+the current profile's `rounds/`, named by its id, holding `round.json` and one HTML file per
 option. `scripts/lib/store.mjs` validates every round when it is read, and the
 server refuses to run on an invalid one.
 
@@ -47,6 +47,7 @@ server refuses to run on an invalid one.
 | `tester` | Optional. `{ "file": "tester.html", "viewport": { "width", "height" } }`: one working copy of the whole component, shown to the left of the options when they show only a part of it. The page sets `data-option` on the tester's `<html>` to the id of the option the user picks, so style each variant under `[data-option="a"]` and so on. |
 | `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom, such as light above dark. When the user shows one option alone, the page puts the parts side by side at real size. Give it on every round whose options stack light above dark. The parts must be exactly equal in height, so add no border or gap between them. |
 | `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |
+| `ideas` | Optional. The ideas the options were built from, as the headings in `ideas/why.md` in lowercase words joined by hyphens, such as `feedback-happens-where-the-action-happened`. Give it on every round of a profile after the first, where the round is a test of those ideas. |
 | `ordered` | Optional. `true` shows the options in the order listed instead of shuffled. Use it when the options are steps along one scale, such as durations or sizes, and comparing neighbours matters more than a blind pick. |
 | `options[].label` | A short name for what the option is, such as `120ms` or `Crossfade`, shown at the top middle of the option, beside its number. Give every option one. |
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |

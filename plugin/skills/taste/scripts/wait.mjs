@@ -2,19 +2,21 @@
 // Waits until few enough rounds are pending, then lists the rounds answered
 // while it waited. Run it in the background so the agent is woken in time to
 // prepare the next rounds.
-// Usage: node wait.mjs [--pending-at-most 1] [--timeout-minutes 120] [--library <dir>]
+// Usage: node wait.mjs [--pending-at-most 1] [--timeout-minutes 120] [--library <dir>] [--profile <name>]
 
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isPending, listPlaygroundFeedback, listRounds, requireLibrary } from './lib/store.mjs';
+import { isPending, listPlaygroundFeedback, listRounds, requireLibrary, useProfile } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
     'pending-at-most': { type: 'string', default: '1' },
     'timeout-minutes': { type: 'string', default: '120' },
     library: { type: 'string' },
+    profile: { type: 'string' },
   },
 });
+useProfile(args.profile);
 const library = requireLibrary(args.library);
 const threshold = Number(args['pending-at-most']);
 const deadline = Date.now() + Number(args['timeout-minutes']) * 60_000;

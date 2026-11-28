@@ -1,7 +1,10 @@
-// Reads and writes a taste library: one folder per round under rounds/,
-// holding round.json and one HTML file per option. A round is pending until
-// round.json carries an answer. The library is one person's taste and lives
-// apart from this skill, which holds only the method.
+// Reads and writes a taste library. A library holds one person's taste in
+// two layers: ideas/, the reasons that hold whatever the design looks like,
+// and profiles/<name>/, one set of concrete designs built from those ideas
+// (its rounds, notes, preferences and playground). A round is one folder
+// under a profile's rounds/, holding round.json and one HTML file per
+// option, and is pending until round.json carries an answer. The library
+// lives apart from this skill, which holds only the method.
 
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -61,14 +64,50 @@ export function requireLibrary(named) {
   process.exit(2);
 }
 
+const PROFILE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+let namedProfile = null;
+
+// Use this profile for the rest of the run, as --profile names it.
+export function useProfile(name) {
+  if (name && !PROFILE_PATTERN.test(name)) throw new Error(`The profile "${name}" must be lowercase words joined by hyphens.`);
+  namedProfile = name || null;
+}
+
+export function profilesDir(library) {
+  return path.join(library, 'profiles');
+}
+
+// The file in the library that names the profile training works in.
+export function currentProfilePath(library) {
+  return path.join(profilesDir(library), 'current');
+}
+
+// The profile to use: the one named on the command line, then TASTE_PROFILE,
+// then the one the library says is current.
+export function profileName(library) {
+  if (namedProfile) return namedProfile;
+  if (process.env.TASTE_PROFILE) return process.env.TASTE_PROFILE;
+  try {
+    const current = readFileSync(currentProfilePath(library), 'utf8').trim();
+    if (current) return current;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  throw new Error(`${library} names no current profile. Run: node scripts/library.mjs profile use <name>, or pass --profile <name>.`);
+}
+
+export function profileDir(library) {
+  return path.join(profilesDir(library), profileName(library));
+}
+
 export function roundsDir(library) {
-  return path.join(library, 'rounds');
+  return path.join(profileDir(library), 'rounds');
 }
 
 // One file per topic, holding what is true everywhere down to what is true
 // only in one medium, platform or context.
 export function playgroundDir(library) {
-  return path.join(library, 'playground');
+  return path.join(profileDir(library), 'playground');
 }
 
 // What the user said about the playground itself, one JSON object a line.
@@ -112,16 +151,21 @@ export async function listPlaygroundFeedback(library) {
 }
 
 export function preferencePath(library, topic) {
-  return path.join(library, 'preferences', `${topic}.md`);
+  return path.join(profileDir(library), 'preferences', `${topic}.md`);
 }
 
-// Why the user likes what they like: the reasons that run across topics.
+// The ideas: why the user likes what they like. They hold in every profile.
 export function whyPath(library) {
-  return path.join(library, 'preferences', 'why.md');
+  return path.join(library, 'ideas', 'why.md');
+}
+
+// What one profile settled on: its components, values, icons and distances.
+export function specificsPath(library) {
+  return path.join(profileDir(library), 'specifics.md');
 }
 
 export function notesDir(library) {
-  return path.join(library, 'notes');
+  return path.join(profileDir(library), 'notes');
 }
 
 export function validateRound(round, folderName) {
@@ -142,6 +186,9 @@ export function validateRound(round, folderName) {
     errors.push('context must name the setting in lowercase words joined by hyphens, such as settings-list');
   }
   if (typeof round.question !== 'string' || !round.question.trim()) errors.push('question is required');
+  if (round.ideas !== undefined && !(Array.isArray(round.ideas) && round.ideas.every((idea) => ID_PATTERN.test(idea ?? '')))) {
+    errors.push('ideas must list the ideas the options were built from, each in lowercase words joined by hyphens');
+  }
   if (round.viewport !== undefined) {
     const { width, height } = round.viewport ?? {};
     if (!(width > 0 && height > 0)) errors.push('viewport needs positive width and height');

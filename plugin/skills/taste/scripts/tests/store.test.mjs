@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder } from '../lib/store.mjs';
+import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile } from '../lib/store.mjs';
 
 function sampleRound(overrides = {}) {
   return {
@@ -26,8 +26,9 @@ function sampleRound(overrides = {}) {
 
 async function libraryWith(round) {
   const library = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-'));
-  const folder = path.join(library, 'rounds', round.id);
+  const folder = path.join(library, 'profiles', 'one', 'rounds', round.id);
   await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(library, 'profiles', 'current'), 'one\n');
   await fs.writeFile(path.join(folder, 'round.json'), JSON.stringify(round));
   for (const option of round.options) await fs.writeFile(path.join(folder, option.file), `<p>${option.id}</p>`);
   return library;
@@ -49,8 +50,22 @@ test('rounds from before media existed read as web', async () => {
   assert.equal(loaded.medium, 'web');
 });
 
-test('a missing library has no rounds', async () => {
-  assert.deepEqual(await listRounds(path.join(os.tmpdir(), 'taste-missing')), []);
+test('a missing library names no profile', async () => {
+  await assert.rejects(listRounds(path.join(os.tmpdir(), 'taste-missing')), /names no current profile/);
+});
+
+test('a profile with no rounds has none, and rounds stay in their own profile', async () => {
+  const library = await libraryWith(sampleRound());
+  assert.equal((await listRounds(library)).length, 1);
+  useProfile('two');
+  assert.deepEqual(await listRounds(library), []);
+  useProfile(null);
+  assert.equal((await listRounds(library)).length, 1);
+});
+
+test('a round may name the ideas it was built from', () => {
+  assert.deepEqual(validateRound(sampleRound({ ideas: ['feedback-where-the-action-happened'] }), '2026-01-01-001-toggle'), []);
+  assert.match(validateRound(sampleRound({ ideas: ['Not An Id'] }), '2026-01-01-001-toggle').join(), /ideas must list/);
 });
 
 test('rounds load with their option HTML and default viewport', async () => {
@@ -112,7 +127,7 @@ test('sketches are saved as drawings and over their option', async () => {
   });
   const [round] = await listRounds(library);
   assert.deepEqual(round.answer.feedback.sketches, { b: 'sketch-b.svg', overall: 'sketch-overall.svg' });
-  const folder = path.join(library, 'rounds', id);
+  const folder = path.join(library, 'profiles', 'one', 'rounds', id);
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.svg'), 'utf8'), /points="10,10 40,30"/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8'), /<p>b<\/p><div style="position:fixed/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-overall.svg'), 'utf8'), /<circle cx="5"/);
