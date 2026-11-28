@@ -462,6 +462,10 @@ Before a later profile is started, run a fuller batch as a debrief.
   for interaction animations?", the user sees `Follows your hand` and
   `Plays on its own` and knows what is being compared. A vague question
   such as "Which feels right?" is a failure, and so is a long one.
+  A mark of state is shown with what it applies to: a selected or open
+  row sits beside the thing it opens, a current tab above its page. Shown
+  bare, the user cannot tell what "open" or "selected" means ("I need this
+  menu, and the thing it applies to").
 - **Say what the round is about in a few words.** Give the round a
   `subject`, such as `Motion bar` or `Loading spokes`; the page shows it
   first in the top bar. The page shows no line under the question, so
