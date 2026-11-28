@@ -96,9 +96,16 @@ sound". So leave `autoplay` and `muted` off the element, and give it `loop`
 and `controls`. The [video guide](guides/video.md) has a script that
 writes such an option from a source video.
 
+An option whose body holds nothing but one video with `controls` gets the
+page's own bar for it in place of the browser's: play or pause, a track to
+move through it, and the time. The bar shows while the pointer moves over
+the option and goes as soon as the pointer rests, so nothing covers the
+picture while the person listens. A click on the picture pauses or plays.
+
 An option that shows motion or a timed state, such as a transition or a
 loading sequence, starts it when the document loads. The page restarts it by
-reloading the document when the user presses Replay.
+reloading the document when the user presses Replay. An option whose body
+holds nothing but video or sound starts again at once, with no reload.
 
 In a round with `timelineMs`, the page opens paused at the start, so the
 demonstration's timers wait while the user tries the real controls; motion

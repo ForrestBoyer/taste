@@ -61,7 +61,9 @@ the round is processed.
 
 On the page every option plays silently on a loop. The one the pointer is
 over is heard, and an option shown alone (the number keys) starts from its
-beginning with sound. Each has its own bar to pause and move through it.
+beginning with sound. Each has a bar to pause and move through it, which
+shows only while the pointer moves over it, and Replay starts them all
+again at once.
 Say in the `question` what to watch for, never how to work the page.
 
 ## Designing rounds

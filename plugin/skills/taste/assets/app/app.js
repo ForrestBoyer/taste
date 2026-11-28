@@ -100,16 +100,29 @@ function mediaState(option) {
   const alone = shown.length === 1 || focused === index;
   return { shown: focused === null || focused === index, alone, heard: alone || hovered === option };
 }
+function tellMedia(frame) {
+  frame.contentWindow?.postMessage({ ...(mediaStill ? STILL : mediaState(frame.option)), scale: frame.scale ?? 1 }, '*');
+}
 function postMediaState(still = false) {
   if (!round?.media) return;
   mediaStill = still;
-  for (const frame of allFrames()) frame.contentWindow?.postMessage(still ? STILL : mediaState(frame.option), '*');
+  allFrames().forEach(tellMedia);
+}
+// An option draws its own video controls, and is told how far the page has
+// shrunk or enlarged it so they keep one size on screen.
+function setScale(frame, scale) {
+  frame.scale = scale;
+  if (round.media) frame.contentWindow?.postMessage({ scale }, '*');
 }
 function setHovered(option) {
   if (hovered === option) return;
   hovered = option;
   if (!mediaStill) postMediaState();
 }
+// An option says when it has loaded, and is told what it should be doing
+// now, which may have changed since its document was written. It also says
+// whether it is nothing but video or sound; see replay.
+//
 // An option says when the pointer enters and leaves it. Leaving can go
 // unreported when the pointer jumps to another option, so entering one
 // always takes the sound, and the pointer moving over the page itself gives
@@ -117,9 +130,14 @@ function setHovered(option) {
 addEventListener('message', (event) => {
   if (!event.data) return;
   if (event.data.optionPressed) { passOnPress(); return; }
-  if (!('optionPointer' in event.data)) return;
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
+  if (event.data.optionReady) {
+    frame.onlyMedia = Boolean(event.data.onlyMedia);
+    tellMedia(frame);
+    return;
+  }
+  if (!('optionPointer' in event.data)) return;
   if (event.data.optionPointer) setHovered(frame.option);
   else if (hovered === frame.option) setHovered(null);
 });
@@ -199,6 +217,7 @@ function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
     stage.classList.remove('split');
     frame.style.transform = `translate(0, ${-at * half * scale}px) scale(${scale})`;
     frame.style.clipPath = `inset(${at * half}px 0 ${(1 - at) * half}px 0)`;
+    setScale(frame, scale);
     return;
   }
   const frames = [...stage.querySelectorAll('iframe')].filter((part) => !part.hidden);
@@ -208,6 +227,7 @@ function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
   stage.style.width = `${width * scale * parts + PART_GAP * (parts - 1)}px`;
   stage.style.height = `${partHeight * scale}px`;
   stage.classList.toggle('split', parts > 1);
+  frames.forEach((part) => setScale(part, scale));
   if (parts === 1) {
     frame.style.transform = `scale(${scale})`;
     frame.style.clipPath = '';
@@ -468,9 +488,14 @@ function updateProgress({ pending, answered, before, after }) {
 }
 
 // Reloading the document restarts its animations and timed states, such as a
-// loading sequence, from the beginning.
+// loading sequence, from the beginning. An option that is nothing but video
+// or sound starts again where it stands, with no reload to wait for.
 function replay(frame, startAt = 0) {
   frame.time = startAt;
+  if (frame.onlyMedia && !round.timelineMs) {
+    frame.contentWindow.postMessage({ restart: true }, '*');
+    return;
+  }
   frame.srcdoc = '';
   frame.srcdoc = frameHtml(frame.option, startAt);
 }
