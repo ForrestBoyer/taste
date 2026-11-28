@@ -334,9 +334,10 @@ Before a later profile is started, run a fuller batch as a debrief.
   so each thing can be pressed, dragged or hovered.
 - **Name the boards plainly** by what they do, such as `Follows your
   hand` and `Plays on its own`. Do not name them by the idea's title.
-- **Ask for the words.** The question asks which board is right and asks
-  the user to say in their own words what the difference is, and whether
-  any one thing on the board is an exception.
+- **Ask it like any other round.** The question is one short line, such
+  as "Which board feels right to use?". Do not explain that it is an idea
+  round, list what to try or ask for the difference in words; the why box
+  is already there.
 - **Record it.** Give the round `isolates`, the idea's heading in
   lowercase words joined by hyphens, and the topic `concepts/idea-check`.
   Predict the answer in the note before it comes.
