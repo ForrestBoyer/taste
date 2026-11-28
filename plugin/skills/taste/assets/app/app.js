@@ -57,6 +57,7 @@ function enteredBefore(next) {
 }
 // Motion rounds run every option on one clock the page controls.
 let clockSource = '';
+let mediaSource = '';
 const motion = { speed: 1, paused: false, time: 0, looping: false };
 const STEP_MS = 50;
 
@@ -81,21 +82,60 @@ const highlightScript = () =>
   `${HIGHLIGHT_STYLE}<script>document.documentElement.classList.toggle('taste-highlight',${highlighting});addEventListener('message',(e)=>{if(e.data&&'highlight' in e.data)document.documentElement.classList.toggle('taste-highlight',e.data.highlight)});</script>`;
 let highlighting = false;
 
-function frameHtml(option, startAt) {
+// In a round that holds video or sound, each option is told whether it is
+// on screen and whether it is the one heard: the option shown alone, or
+// else the one the pointer is over.
+let hovered = null;
+let mediaStill = false;
+const STILL = { shown: false, alone: false, heard: false };
+function mediaState(option) {
+  const index = shown.indexOf(option);
+  const alone = shown.length === 1 || focused === index;
+  return { shown: focused === null || focused === index, alone, heard: alone || hovered === option };
+}
+function postMediaState(still = false) {
+  if (!round?.media) return;
+  mediaStill = still;
+  for (const frame of allFrames()) frame.contentWindow?.postMessage(still ? STILL : mediaState(frame.option), '*');
+}
+function setHovered(option) {
+  if (hovered === option) return;
+  hovered = option;
+  if (!mediaStill) postMediaState();
+}
+// An option says when the pointer enters and leaves it. Leaving can go
+// unreported when the pointer jumps to another option, so entering one
+// always takes the sound, and the pointer moving over the page itself gives
+// it up.
+addEventListener('message', (event) => {
+  if (!event.data || !('optionPointer' in event.data)) return;
+  const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
+  if (!frame) return;
+  if (event.data.optionPointer) setHovered(frame.option);
+  else if (hovered === frame.option) setHovered(null);
+});
+document.addEventListener('pointermove', () => setHovered(null));
+
+function frameHtml(option, startAt, still = false) {
   const config = JSON.stringify({ startAt, paused: motion.paused, speed: motion.speed });
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + highlightScript();
+  const media = round.media
+    ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
+    : '';
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + highlightScript();
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
   return option.html.slice(0, at) + script + option.html.slice(at);
 }
 
-function makeFrame(option, startAt = motion.time) {
+function makeFrame(option, startAt = motion.time, still = false) {
   const frame = document.createElement('iframe');
   frame.sandbox = 'allow-scripts';
+  // Sound plays once the user has pressed anything on the page.
+  if (round.media) frame.allow = 'autoplay';
   frame.option = option;
   frame.time = startAt;
-  frame.srcdoc = frameHtml(option, startAt);
+  frame.srcdoc = frameHtml(option, startAt, still);
   frame.title = `Option ${shown.indexOf(option) + 1}`;
   frame.width = round.viewport.width;
   frame.height = round.viewport.height;
@@ -213,6 +253,8 @@ function renderRound(next, counts) {
   if (order.length === next.options.length && next.options.every((option) => order.includes(option.id))) {
     shown = order.map((id) => next.options.find((option) => option.id === id));
   }
+  focused = null;
+  hovered = null;
   selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
   rejectAll = before?.rejectAll ?? false;
   scores = { ...before?.scores };
@@ -227,17 +269,18 @@ function renderRound(next, counts) {
   const context = next.context.replaceAll('-', ' ');
   // The top bar says first what the round is about, in a few words.
   const subject = next.subject ?? next.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '';
+  // Then the scopes the round records; an area's guide decides which.
   el('meta').textContent = [
     ...(subject ? [subject[0].toUpperCase() + subject.slice(1)] : []),
-    MEDIUM_NAMES[next.medium] ?? next.medium,
-    next.platform[0].toUpperCase() + next.platform.slice(1),
+    ...(next.medium ? [MEDIUM_NAMES[next.medium] ?? next.medium] : []),
+    ...(next.platform ? [next.platform[0].toUpperCase() + next.platform.slice(1)] : []),
     context[0].toUpperCase() + context.slice(1),
   ].join(' · ');
   el('question').textContent = next.question;
   updateMode();
   el('overall-feedback').value = before?.overall ?? '';
   el('error').textContent = '';
-  el('options').className = `options ${next.platform}`;
+  el('options').className = `options ${next.platform ?? ''}`.trim();
   // A round of one asks the user to confirm a settled design: Yes or No.
   const single = shown.length === 1;
   el('none').textContent = single ? 'No' : 'None of these';
@@ -328,6 +371,7 @@ function setFocus(index) {
   });
   [...el('focus-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
   if (index !== null && round.tester) useInTester(shown[index].id);
+  postMediaState();
   layout();
 }
 
@@ -353,7 +397,7 @@ function renderTester(next) {
   host.hidden = !next.tester;
   el('tester-stage').replaceChildren();
   if (!next.tester) return;
-  host.className = `tester ${next.platform}`;
+  host.className = `tester ${next.platform ?? ''}`.trim();
   testerOption = shown[0].id;
   const start = `<script>document.documentElement.dataset.option=${JSON.stringify(testerOption)};addEventListener('message',(e)=>{if(e.data&&e.data.option)document.documentElement.dataset.option=e.data.option});</script>`;
   const html = next.tester.html;
@@ -644,6 +688,35 @@ async function checkVersion() {
 }
 setInterval(checkVersion, 3000);
 
+const titleOf = (id) => id.replaceAll('-', ' ').replace(/^./, (first) => first.toUpperCase());
+
+// The area being trained, with the others to switch to in a list.
+function showArea(state) {
+  if (!state?.area) return;
+  const pick = el('area-pick');
+  pick.hidden = false;
+  pick.textContent = titleOf(state.area);
+  el('areas').replaceChildren(...(state.areas ?? [{ id: state.area }]).map((area) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = titleOf(area.id);
+    if (area.about) button.title = area.about;
+    button.setAttribute('aria-pressed', String(area.id === state.area));
+    button.addEventListener('click', async () => {
+      showAreas(false);
+      if (area.id === state.area) return;
+      await fetch('/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: area.id }) });
+      location.reload();
+    });
+    return button;
+  }));
+}
+
+function showAreas(open) {
+  el('areas').hidden = !open;
+  el('area-pick').setAttribute('aria-expanded', String(open));
+}
+
 // The profile being trained, with the others to switch to in a list.
 function showProfile(state) {
   if (!state?.profile) return;
@@ -671,6 +744,7 @@ function showProfiles(open) {
 }
 
 function apply(state) {
+  showArea(state);
   showProfile(state);
   if (staleVersion(state)) {
     location.reload();
@@ -771,7 +845,7 @@ function openSketch(key) {
     // has something fixed to sit on.
     const paused = motion.paused;
     motion.paused = true;
-    backdrop = makeFrame(shown.find((option) => option.id === key), sketchMoment);
+    backdrop = makeFrame(shown.find((option) => option.id === key), sketchMoment, true);
     motion.paused = paused;
   }
   const canvas = document.createElement('canvas');
@@ -784,6 +858,7 @@ function openSketch(key) {
   const number = shown.findIndex((option) => option.id === key) + 1;
   const moment = round.timelineMs && key !== 'overall' ? ` at ${(sketchMoment / 1000).toFixed(2)}s` : '';
   el('sketch-title').textContent = key === 'overall' ? 'Sketch an idea' : `Sketch on option ${number}${moment}`;
+  postMediaState(true);
   el('sketch').showModal();
   layoutSketch();
 }
@@ -937,6 +1012,7 @@ el('sketch-undo').addEventListener('click', undoStroke);
 el('sketch-clear').addEventListener('click', () => { sketchStrokes = []; drawSketch(); });
 el('sketch-done').addEventListener('click', () => el('sketch').close());
 el('sketch').addEventListener('close', keepSketch);
+el('sketch').addEventListener('close', () => postMediaState());
 for (const swatch of el('sketch-colors').children) {
   swatch.style.setProperty('--swatch', swatch.dataset.color);
   swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
@@ -945,11 +1021,13 @@ el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
 el('mode').addEventListener('click', () => setMode(mode === 'dark' ? 'light' : 'dark'));
+el('area-pick').addEventListener('click', () => showAreas(el('areas').hidden));
 el('profile-pick').addEventListener('click', () => showProfiles(el('profiles').hidden));
 el('motion-speed').addEventListener('click', () => showSpeeds(el('motion-speeds').hidden));
 document.addEventListener('pointerdown', (event) => {
   if (!event.target.closest('.speed')) showSpeeds(false);
   if (!event.target.closest('.profile')) showProfiles(false);
+  if (!event.target.closest('.area')) showAreas(false);
 });
 el('motion-scrub').addEventListener('pointerdown', startScrub);
 el('motion-scrub').addEventListener('input', (event) => seek(Number(event.target.value), playingBeforeScrub === null ? motion.paused : true));
@@ -1040,7 +1118,6 @@ document.addEventListener('keydown', (event) => {
   if (event.key === '0') setFocus(null);
 });
 
-fetch('/motion-clock.js')
-  .then((response) => response.text())
-  .then((source) => { clockSource = source; })
+Promise.all(['/motion-clock.js', '/option-media.js'].map((file) => fetch(file).then((response) => response.text())))
+  .then(([clock, media]) => { clockSource = clock; mediaSource = media; })
   .finally(poll);

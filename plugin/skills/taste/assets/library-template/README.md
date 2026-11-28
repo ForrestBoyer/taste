@@ -1,7 +1,7 @@
 # {{title}}
 
-A taste library: one person's visual and interaction taste, learned and
-applied with the [taste skill](https://github.com/ForrestBoyer/taste). The
+A taste library: one person's taste in every area they have trained,
+learned and applied with the [taste skill](https://github.com/ForrestBoyer/taste). The
 library is in `plugin/skills/{{name}}/`; its `SKILL.md` says what each part
 holds.
 

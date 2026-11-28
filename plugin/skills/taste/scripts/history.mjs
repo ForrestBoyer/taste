@@ -1,23 +1,30 @@
 #!/usr/bin/env node
 // Prints what the library holds about the user's taste.
 //
+// Every form works in the library's current area and profile; --area and
+// --profile name another.
+//
 //   node history.mjs
-//     Coverage of the topic map in references/topics.json, in priority order,
-//     and of any other topic with evidence: answered rounds and notes per
-//     medium and platform, their contexts, and how much evidence the
-//     condensed preference does not yet account for.
+//     Coverage of the area's topic map, in priority order, and of any other
+//     topic with evidence: answered rounds and notes per scope, their
+//     contexts, and how much evidence the condensed preference does not yet
+//     account for.
+//   node history.mjs --ideas
+//     The ideas that hold in the area: its own, then those of each area it
+//     is within, out to the widest.
 //   node history.mjs <topic> [--medium <m>] [--platform <p>] [--context <c>]
-//     Why the user likes what they like, the topic's condensed preference, then its evidence
-//     from the closest scope to the furthest: the same context, the same
-//     medium and platform, the same medium, then other media. Notes naming
-//     the topic come last.
+//     Those ideas, the profile's specifics, the topic's condensed
+//     preference, then its evidence from the closest scope to the furthest:
+//     the same context, the same medium and platform, the same medium, then
+//     other media. Notes naming the topic come last. --medium and --platform
+//     apply only where the area's guide records them.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  isPending, listRounds, MEDIA, notesDir, PLATFORMS, preferencePath, whyPath, specificsPath, profileName, roundsDir, requireLibrary, useProfile,
+  areaChain, areaName, guideOf, ideasPath, isPending, listRounds, notesDir, preferencePath, profileName, readAreas, roundsDir,
+  requireLibrary, specificsPath, topicMap, useArea, useProfile,
 } from './lib/store.mjs';
 
 const { values: args, positionals } = parseArgs({
@@ -26,13 +33,18 @@ const { values: args, positionals } = parseArgs({
     medium: { type: 'string' },
     platform: { type: 'string' },
     context: { type: 'string' },
+    ideas: { type: 'boolean' },
     library: { type: 'string' },
+    area: { type: 'string' },
     profile: { type: 'string' },
   },
 });
+useArea(args.area);
 useProfile(args.profile);
 const library = requireLibrary(args.library);
-const topicMapPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../references/topics.json');
+const area = areaName(library);
+const chain = areaChain(library, area);
+const guide = guideOf(library, area);
 const answered = (await listRounds(library)).filter((round) => !isPending(round));
 const notes = await readNotes();
 
@@ -88,7 +100,12 @@ function accountedFor(preference) {
   return new Set([...block.matchAll(/^\s*-\s*([a-z0-9/-]+)\s*$/gm)].map((match) => match[1]));
 }
 
-const scopeOf = (item) => [item.medium ?? 'any medium', item.platform ?? 'any platform'].join(' · ');
+// Where a round or note sits among the scopes the area's guide records.
+// An area whose guide records none has one scope: the whole area.
+const scopeOf = (item) => [
+  ...(guide.media ? [item.medium ?? 'any medium'] : []),
+  ...(guide.platforms ? [item.platform ?? 'any platform'] : []),
+].join(' · ') || area;
 
 async function printTopicLine(id, about) {
   const rounds = answered.filter((round) => round.topics.includes(id));
@@ -106,7 +123,8 @@ async function printTopicLine(id, about) {
   }
   const parts = [...scopes].map(([key, entry]) => {
     const counts = [entry.rounds && `${entry.rounds} rounds`, entry.notes && `${entry.notes} notes`].filter(Boolean).join(', ');
-    return `${key}: ${counts} (${[...entry.contexts].sort().join(', ')})`;
+    const contexts = [...entry.contexts].sort().join(', ');
+    return `${key}: ${counts}${contexts ? ` (${contexts})` : ''}`;
   });
   const covered = accountedFor(await readText(preferencePath(library, id)));
   const open = [...rounds, ...topicNotes].filter((item) => !covered.has(item.id)).length;
@@ -115,15 +133,16 @@ async function printTopicLine(id, about) {
 }
 
 async function printCoverage() {
-  const { sections } = JSON.parse(await fs.readFile(topicMapPath, 'utf8'));
+  const sections = (await topicMap(library, area))?.sections ?? [];
   const scopes = new Map();
   for (const round of answered) scopes.set(scopeOf(round), (scopes.get(scopeOf(round)) ?? 0) + 1);
   const summary = [...scopes].map(([key, count]) => `${count} ${key}`).join(', ') || 'none';
-  console.log(`Answered rounds: ${summary}. Notes: ${notes.length}. Sections are in priority order.`);
+  console.log(`Area ${area}, profile ${profileName(library)}. Within: ${chain.slice(1).join(', ') || 'nothing wider'}.`);
+  console.log(`Answered rounds: ${summary}. Notes: ${notes.length}.${sections.length ? ' Sections are in priority order.' : ' This area has no topic map yet.'}`);
   const mapped = new Set();
   for (const section of sections) {
-    const media = section.media.includes('*') ? 'every medium' : section.media.join(', ');
-    console.log(`\n${section.name} (${media})`);
+    const media = !section.media || section.media.includes('*') ? '' : ` (${section.media.join(', ')})`;
+    console.log(`\n${section.name}${media}`);
     for (const topic of section.topics) {
       mapped.add(topic.id);
       await printTopicLine(topic.id, topic.about);
@@ -131,14 +150,14 @@ async function printCoverage() {
   }
   const other = [...new Set([...answered, ...notes].flatMap((item) => item.topics))].filter((id) => !mapped.has(id)).sort();
   if (other.length) {
-    console.log('\nOther topics');
+    console.log(sections.length ? '\nOther topics' : '\nTopics');
     for (const id of other) await printTopicLine(id);
   }
 }
 
 function describeRound(round) {
   const lines = [
-    `### ${round.id} (${round.medium} · ${round.platform} · ${round.context})`,
+    `### ${round.id} (${[round.medium, round.platform, round.context].filter(Boolean).join(' · ')})`,
     `Question: ${round.question}`,
   ];
   if (round.varies) lines.push(`Varies: ${round.varies}`);
@@ -179,17 +198,29 @@ function closeness(round) {
   return 3;
 }
 
+// The ideas that hold in the area, widest first, so the nearest are read
+// last and each is read knowing what it sits within.
+async function printIdeas() {
+  const about = new Map(readAreas(library).map((each) => [each.id, each.about]));
+  for (const id of [...chain].reverse()) {
+    console.log(`# Ideas of ${id}${id === area ? '' : ` (${area} is within it)`}\n`);
+    console.log(`${about.get(id)}\n`);
+    const ideas = await readText(ideasPath(library, id));
+    console.log(ideas ? ideas.trim() : 'No ideas condensed here yet.');
+    console.log('');
+  }
+}
+
 async function printTopic(topic) {
-  for (const [name, value, allowed] of [['medium', args.medium, MEDIA], ['platform', args.platform, PLATFORMS]]) {
+  for (const [name, value, allowed] of [['medium', args.medium, guide.media], ['platform', args.platform, guide.platforms]]) {
+    if (value && !allowed) throw new Error(`The area "${area}" does not record a ${name}; leave --${name} out.`);
     if (value && !allowed.includes(value)) throw new Error(`${name} must be one of ${allowed.join(', ')}`);
   }
   const scope = [args.medium, args.platform, args.context].filter(Boolean).join(' · ') || 'every scope';
-  console.log(`# ${topic} — ${scope}\n`);
-  const why = await readText(whyPath(library));
-  console.log(why ? why.trim() : "No reasons condensed yet.");
-  console.log('');
+  console.log(`# ${topic} in ${area} — ${scope}\n`);
+  await printIdeas();
   const specifics = await readText(specificsPath(library));
-  console.log(`# Profile ${profileName(library)}\n`);
+  console.log(`# Profile ${profileName(library)} of ${area}\n`);
   console.log(specifics ? specifics.trim() : 'No specifics settled in this profile yet.');
   console.log('');
   const preference = await readText(preferencePath(library, topic));
@@ -197,7 +228,7 @@ async function printTopic(topic) {
   const rounds = answered.filter((round) => round.topics.includes(topic));
   const groups = [
     `Rounds in ${scope}`,
-    `Rounds in ${[args.medium, args.platform].filter(Boolean).join(' · ')}, other contexts`,
+    `Rounds in ${[args.medium, args.platform].filter(Boolean).join(' · ') || area}, other contexts`,
     `Rounds in ${args.medium ?? 'this medium'}, other platforms`,
     'Rounds in other media',
   ];
@@ -217,14 +248,10 @@ async function printTopic(topic) {
   }
 }
 
-// The older form named a platform before the topic.
-if (positionals.length === 2 && PLATFORMS.includes(positionals[0])) {
-  args.platform ??= positionals[0];
-  positionals.shift();
-}
-if (positionals.length === 0) await printCoverage();
+if (args.ideas && positionals.length === 0) await printIdeas();
+else if (positionals.length === 0) await printCoverage();
 else if (positionals.length === 1) await printTopic(positionals[0]);
 else {
-  console.error('Usage: node history.mjs [<topic> [--medium <m>] [--platform <p>] [--context <c>]]');
+  console.error('Usage: node history.mjs [--ideas | <topic> [--medium <m>] [--platform <p>] [--context <c>]] [--area <id>] [--profile <name>]');
   process.exit(1);
 }

@@ -1,0 +1,23 @@
+{
+  "interfaces": {
+    "about": "Websites, native apps and games: things a person looks at and operates",
+    "media": ["web", "ios", "android", "macos", "windows", "game"],
+    "defaultMedium": "web",
+    "platforms": ["desktop", "mobile", "tablet", "tv", "console", "watch"],
+    "viewports": {
+      "desktop": { "width": 1280, "height": 800 },
+      "mobile": { "width": 390, "height": 844 },
+      "tablet": { "width": 820, "height": 1180 },
+      "tv": { "width": 1920, "height": 1080 },
+      "console": { "width": 1920, "height": 1080 },
+      "watch": { "width": 205, "height": 251 }
+    },
+    "topicKinds": ["components", "combinations", "concepts", "layouts", "patterns"],
+    "topics": "topics/interfaces.json"
+  },
+  "video": {
+    "about": "Finished video a person watches, with its sound, text and cover",
+    "viewport": { "width": 360, "height": 640 },
+    "topicKinds": ["formats", "parts", "concepts", "subjects"]
+  }
+}

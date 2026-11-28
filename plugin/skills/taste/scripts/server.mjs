@@ -1,32 +1,41 @@
 #!/usr/bin/env node
 // Serves the taste trial page and records answers into the library.
-// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>] [--profile <name>]
+// Usage: node server.mjs [--port 4747] [--host 127.0.0.1] [--library <dir>] [--area <id>] [--profile <name>]
+// Started with --area or --profile, it stays on that one whatever the
+// library's current pointers say, so two sessions can train side by side.
 
 import http from 'node:http';
+import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes,
-  savePlaygroundFeedback, requireLibrary, useProfile, profileName, profilesDir, currentProfilePath } from './lib/store.mjs';
+  savePlaygroundFeedback, requireLibrary, useProfile, profileName, profilesDir, currentProfilePath,
+  useArea, areaName, areaChain, readAreas, currentAreaPath, guideName, roundMediaPath, MEDIA_TYPES } from './lib/store.mjs';
 
 const { values: args } = parseArgs({
   options: {
     port: { type: 'string', default: '4747' },
     host: { type: 'string', default: '127.0.0.1' },
     library: { type: 'string' },
+    area: { type: 'string' },
     profile: { type: 'string' },
   },
 });
+useArea(args.area);
 useProfile(args.profile);
 const library = requireLibrary(args.library);
+// Fail at the start, not on the first request, when the area is unknown.
+areaChain(library);
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/app');
 const staticFiles = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/motion-clock.js': ['motion-clock.js', 'text/javascript; charset=utf-8'],
+  '/option-media.js': ['option-media.js', 'text/javascript; charset=utf-8'],
   '/playground': ['playground.html', 'text/html; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
@@ -43,6 +52,60 @@ const VERSION = String(Date.now());
 // What the page shows: one round, and whether there is one before and after
 // it in the order the user walks through. Without an id it is the first
 // round still waiting.
+// An option that uses media from its round's folder names each file alone,
+// as it would opened from disk. A base address makes those names resolve
+// here; options without media get none, so their own links are untouched.
+function withMediaBase(html, roundId) {
+  const base = `<base href="/media/${areaName(library)}/${profileName(library)}/${roundId}/">`;
+  const head = html.match(/<head[^>]*>/i);
+  if (!head) return base + html;
+  const at = head.index + head[0].length;
+  return html.slice(0, at) + base + html.slice(at);
+}
+
+async function roundForPage(round) {
+  const full = await loadRoundWithHtml(library, round);
+  if (!full.media) return full;
+  return {
+    ...full,
+    options: full.options.map((option) => ({ ...option, html: withMediaBase(option.html, round.id) })),
+    ...(full.tester ? { tester: { ...full.tester, html: withMediaBase(full.tester.html, round.id) } } : {}),
+  };
+}
+
+// A media file is sent whole, or in the part asked for: players ask for
+// parts to seek, and some will not play without them.
+async function sendMedia(request, response, file) {
+  const stat = await fs.stat(file).catch(() => null);
+  if (!stat?.isFile()) return send(response, 404, { error: 'Not found' });
+  const type = MEDIA_TYPES[path.extname(file).toLowerCase()];
+  const range = request.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  let start = 0;
+  let end = stat.size - 1;
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(Number(range[2]), end);
+    } else {
+      start = Math.max(stat.size - Number(range[2]), 0);
+    }
+    if (start > end || start >= stat.size) {
+      response.writeHead(416, { 'content-range': `bytes */${stat.size}` });
+      return response.end();
+    }
+  }
+  const partial = Boolean(range) && (start > 0 || end < stat.size - 1 || Boolean(range[1] || range[2]));
+  response.writeHead(partial ? 206 : 200, {
+    'content-type': type,
+    'content-length': end - start + 1,
+    'accept-ranges': 'bytes',
+    'cache-control': 'no-store',
+    ...(partial ? { 'content-range': `bytes ${start}-${end}/${stat.size}` } : {}),
+  });
+  if (request.method === 'HEAD') return response.end();
+  return createReadStream(file, { start, end }).pipe(response);
+}
+
 async function state(id, step = 0, withRound = true) {
   const rounds = await listRounds(library);
   const pending = pendingQueue(rounds);
@@ -56,6 +119,9 @@ async function state(id, step = 0, withRound = true) {
   const round = order[at];
   return {
     version: VERSION,
+    area: areaName(library),
+    areas: readAreas(library).map((area) => ({ id: area.id, about: area.about })),
+    guide: guideName(library),
     profile: profileName(library),
     profiles: await profileNames(),
     pending: pending.length,
@@ -63,7 +129,7 @@ async function state(id, step = 0, withRound = true) {
     before: at > 0,
     // After the last answered round comes the wait for new ones.
     after: at < order.length - 1 || at < first,
-    next: round && withRound ? { ...(await loadRoundWithHtml(library, round)), strokes: await loadSketchStrokes(library, round) } : null,
+    next: round && withRound ? { ...(await roundForPage(round)), strokes: await loadSketchStrokes(library, round) } : null,
   };
 }
 
@@ -111,6 +177,14 @@ const server = http.createServer(async (request, response) => {
       const page = playgroundMatch[2] === 'html' ? `${String(file).replace(/<head>/i, `<head>${THEME_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
       return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
     }
+    // A round's own pictures, video and sound, for its options to use.
+    const mediaMatch = pathname.match(/^\/media\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([^/]+)$/);
+    if ((request.method === 'GET' || request.method === 'HEAD') && mediaMatch) {
+      const [, area, profile, roundId, name] = mediaMatch;
+      const file = area === areaName(library) && profile === profileName(library) ? roundMediaPath(library, roundId, decodeURIComponent(name)) : null;
+      if (!file) return send(response, 404, { error: 'Not found' });
+      return await sendMedia(request, response, file);
+    }
     if (request.method === 'GET' && pathname === '/api/state') {
       return send(response, 200, await state());
     }
@@ -119,7 +193,7 @@ const server = http.createServer(async (request, response) => {
     if (request.method === 'GET' && pathname === '/api/answered') {
       const rounds = visitOrder(await listRounds(library)).filter((round) => round.answer);
       return send(response, 200, await Promise.all(rounds.map(async (round) => {
-        const full = await loadRoundWithHtml(library, round);
+        const full = await roundForPage(round);
         const picked = round.answer.chosen?.[0] ?? round.answer.shownOrder?.[0];
         const option = full.options.find((candidate) => candidate.id === picked) ?? full.options[0];
         return {
@@ -151,13 +225,27 @@ const server = http.createServer(async (request, response) => {
       // one waiting.
       return send(response, 200, await state(answerMatch[1], 1));
     }
-    // Train in another profile. The choice is kept in the library, so the
-    // scripts follow it too.
+    // Train in another area. Unless this server was started on one area,
+    // the choice is kept in the library, so the scripts follow it too.
+    if (request.method === 'POST' && pathname === '/api/area') {
+      const { name } = await readBody(request);
+      if (!readAreas(library).some((area) => area.id === name)) throw Object.assign(new Error(`No area "${name}"`), { status: 404 });
+      if (args.area) useArea(name);
+      else await fs.writeFile(currentAreaPath(library), `${name}\n`);
+      // The profile is the new area's own.
+      useProfile(null);
+      console.log(`area ${name}`);
+      return send(response, 200, await state());
+    }
+    // Train in another profile of the area, kept in the library likewise.
     if (request.method === 'POST' && pathname === '/api/profile') {
       const { name } = await readBody(request);
       if (!(await profileNames()).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
-      await fs.writeFile(currentProfilePath(library), `${name}\n`);
-      useProfile(null);
+      if (args.area || args.profile) useProfile(name);
+      else {
+        await fs.writeFile(currentProfilePath(library), `${name}\n`);
+        useProfile(null);
+      }
       console.log(`profile ${name}`);
       return send(response, 200, await state());
     }
@@ -176,5 +264,6 @@ const server = http.createServer(async (request, response) => {
 server.listen(Number(args.port), args.host, () => {
   console.log(`Taste training at http://${args.host === '0.0.0.0' ? 'localhost' : args.host}:${args.port}`);
   console.log(`Library: ${library}`);
+  console.log(`Area: ${areaName(library)}`);
   console.log(`Profile: ${profileName(library)}`);
 });

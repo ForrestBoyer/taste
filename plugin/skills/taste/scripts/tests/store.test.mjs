@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile } from '../lib/store.mjs';
+import {
+  isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
+  useArea, areaChain, guideName, validateAreas, roundMediaPath, GUIDES,
+} from '../lib/store.mjs';
+
+const interfaces = GUIDES.interfaces;
+const valid = (round, guide = interfaces) => validateRound(round, round.id ?? '2026-01-01-001-toggle', guide);
 
 function sampleRound(overrides = {}) {
   return {
@@ -24,23 +30,100 @@ function sampleRound(overrides = {}) {
   };
 }
 
-async function libraryWith(round) {
+const AREAS = [
+  { id: 'everything', about: 'Anything at all' },
+  { id: 'interfaces', about: 'Things people operate', within: ['everything'], guide: 'interfaces' },
+  { id: 'posts', about: 'Things posted to a feed', within: ['everything'] },
+  { id: 'films', about: 'Things people watch', within: ['everything'], guide: 'video' },
+  { id: 'clips', about: 'Short films posted to a feed', within: ['posts', 'films'] },
+  { id: 'recipes', about: 'Written steps for cooking', within: ['everything'] },
+];
+
+async function libraryWith(round, area = 'interfaces') {
   const library = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-'));
-  const folder = path.join(library, 'profiles', 'one', 'rounds', round.id);
+  const profiles = path.join(library, 'areas', area, 'profiles');
+  const folder = path.join(profiles, 'one', 'rounds', round.id);
   await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(path.join(library, 'profiles', 'current'), 'one\n');
+  await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: AREAS }));
+  await fs.writeFile(path.join(library, 'areas', 'current'), `${area}\n`);
+  await fs.writeFile(path.join(profiles, 'current'), 'one\n');
   await fs.writeFile(path.join(folder, 'round.json'), JSON.stringify(round));
   for (const option of round.options) await fs.writeFile(path.join(folder, option.file), `<p>${option.id}</p>`);
   return library;
 }
 
 test('a well-formed round validates', () => {
-  assert.deepEqual(validateRound(sampleRound(), '2026-01-01-001-toggle'), []);
+  assert.deepEqual(valid(sampleRound()), []);
 });
 
-test('medium, platform, context and topics are required', () => {
-  const errors = validateRound(sampleRound({ medium: 'print', platform: 'fridge', context: 'Settings List', topics: ['toggle'] }), '2026-01-01-001-toggle');
+test('an interface round needs a medium, a platform, a context and topics of its kinds', () => {
+  const errors = valid(sampleRound({ medium: 'print', platform: 'fridge', context: 'Settings List', topics: ['toggle'] }));
   assert.equal(errors.length, 4);
+  assert.match(valid(sampleRound({ topics: ['formats/countdown'] })).join(), /one of the kinds components/);
+});
+
+test('a round is checked against the guide of its area', () => {
+  const { medium, platform, ...plain } = sampleRound({ topics: ['parts/opening'], context: 'countdown' });
+  assert.deepEqual(valid(plain, GUIDES.video), []);
+  assert.match(valid(sampleRound({ topics: ['parts/opening'] }), GUIDES.video).join(), /medium is not a scope of this area.*platform is not a scope/);
+  assert.match(valid({ ...plain, topics: ['components/toggle'] }, GUIDES.video).join(), /one of the kinds formats/);
+});
+
+test('an area with no guide takes any kind of topic and needs its own viewport', () => {
+  const { medium, platform, ...plain } = sampleRound({ topics: ['steps/order'], context: 'weeknight-dinner' });
+  assert.match(valid(plain, {}).join(), /viewport is required/);
+  assert.deepEqual(valid({ ...plain, viewport: { width: 600, height: 800 } }, {}), []);
+});
+
+test('an area holds what every area it is within holds, nearest first', async () => {
+  const library = await libraryWith(sampleRound());
+  assert.deepEqual(areaChain(library, 'interfaces'), ['interfaces', 'everything']);
+  assert.deepEqual(areaChain(library, 'clips'), ['clips', 'posts', 'films', 'everything']);
+  assert.throws(() => areaChain(library, 'missing'), /No area "missing"/);
+});
+
+test('an area is trained with its own guide, or the nearest wider one', async () => {
+  const library = await libraryWith(sampleRound());
+  assert.equal(guideName(library, 'interfaces'), 'interfaces');
+  assert.equal(guideName(library, 'clips'), 'video');
+  assert.equal(guideName(library, 'recipes'), null);
+});
+
+test('the map of areas must hang together', () => {
+  assert.deepEqual(validateAreas(AREAS), []);
+  assert.match(validateAreas(AREAS.slice(1)).join(), /needs the area "everything"/);
+  assert.match(validateAreas([...AREAS, { id: 'songs', about: 'Music' }]).join(), /must be within at least one area/);
+  assert.match(validateAreas([...AREAS, { id: 'songs', about: 'Music', within: ['albums'] }]).join(), /which is not in the map/);
+  assert.match(validateAreas([...AREAS, { id: 'songs', about: 'Music', within: ['everything'], guide: 'opera' }]).join(), /names the guide "opera"/);
+  const loop = [AREAS[0], { id: 'a', about: 'A', within: ['b'] }, { id: 'b', about: 'B', within: ['a'] }];
+  assert.match(validateAreas(loop).join(), /is within itself/);
+});
+
+test('rounds stay in their own area', async () => {
+  const library = await libraryWith(sampleRound());
+  assert.equal((await listRounds(library)).length, 1);
+  await fs.mkdir(path.join(library, 'areas', 'recipes', 'profiles', 'one', 'rounds'), { recursive: true });
+  await fs.writeFile(path.join(library, 'areas', 'recipes', 'profiles', 'current'), 'one\n');
+  useArea('recipes');
+  try {
+    assert.deepEqual(await listRounds(library), []);
+  } finally {
+    useArea(null);
+  }
+  assert.equal((await listRounds(library)).length, 1);
+});
+
+test('a round serves only media files from its own folder', async () => {
+  const library = await libraryWith(sampleRound());
+  const id = '2026-01-01-001-toggle';
+  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
+  assert.equal(roundMediaPath(library, id, 'cut-a.mp4'), path.join(folder, 'cut-a.mp4'));
+  assert.equal(roundMediaPath(library, id, 'round.json'), null);
+  assert.equal(roundMediaPath(library, id, '..%2Fsecret.mp4'), null);
+  assert.equal(roundMediaPath(library, '../other', 'cut-a.mp4'), null);
+  assert.equal((await loadRoundWithHtml(library, (await listRounds(library))[0])).media, false);
+  await fs.writeFile(path.join(folder, 'cut-a.mp4'), '');
+  assert.equal((await loadRoundWithHtml(library, (await listRounds(library))[0])).media, true);
 });
 
 test('rounds from before media existed read as web', async () => {
@@ -50,8 +133,8 @@ test('rounds from before media existed read as web', async () => {
   assert.equal(loaded.medium, 'web');
 });
 
-test('a missing library names no profile', async () => {
-  await assert.rejects(listRounds(path.join(os.tmpdir(), 'taste-missing')), /names no current profile/);
+test('a missing library names no area', async () => {
+  await assert.rejects(listRounds(path.join(os.tmpdir(), 'taste-missing')), /names no current area/);
 });
 
 test('a profile with no rounds has none, and rounds stay in their own profile', async () => {
@@ -64,8 +147,8 @@ test('a profile with no rounds has none, and rounds stay in their own profile', 
 });
 
 test('a round may name the ideas it was built from', () => {
-  assert.deepEqual(validateRound(sampleRound({ ideas: ['feedback-where-the-action-happened'] }), '2026-01-01-001-toggle'), []);
-  assert.match(validateRound(sampleRound({ ideas: ['Not An Id'] }), '2026-01-01-001-toggle').join(), /ideas must list/);
+  assert.deepEqual(valid(sampleRound({ ideas: ['feedback-where-the-action-happened'] })), []);
+  assert.match(valid(sampleRound({ ideas: ['Not An Id'] })).join(), /ideas must list/);
 });
 
 test('rounds load with their option HTML and default viewport', async () => {
@@ -127,7 +210,7 @@ test('sketches are saved as drawings and over their option', async () => {
   });
   const [round] = await listRounds(library);
   assert.deepEqual(round.answer.feedback.sketches, { b: 'sketch-b.svg', overall: 'sketch-overall.svg' });
-  const folder = path.join(library, 'profiles', 'one', 'rounds', id);
+  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.svg'), 'utf8'), /points="10,10 40,30"/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8'), /<p>b<\/p><div style="position:fixed/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-overall.svg'), 'utf8'), /<circle cx="5"/);
@@ -145,11 +228,11 @@ test('malformed sketches are refused', async () => {
 test('a round that improves an app names it and has at most one current option', () => {
   const improves = { app: 'notes-app', part: 'toolbar' };
   const options = sampleRound().options.map((option, index) => ({ ...option, current: index === 0 }));
-  assert.deepEqual(validateRound(sampleRound({ improves, options }), '2026-01-01-001-toggle'), []);
-  assert.match(validateRound(sampleRound({ options }), '2026-01-01-001-toggle').join(), /needs improves/);
+  assert.deepEqual(valid(sampleRound({ improves, options })), []);
+  assert.match(valid(sampleRound({ options })).join(), /needs improves/);
   const both = options.map((option) => ({ ...option, current: true }));
-  assert.match(validateRound(sampleRound({ improves, options: both }), '2026-01-01-001-toggle').join(), /only one option/);
-  assert.match(validateRound(sampleRound({ improves: { app: 'x' } }), '2026-01-01-001-toggle').join(), /names the app and the part/);
+  assert.match(valid(sampleRound({ improves, options: both })).join(), /only one option/);
+  assert.match(valid(sampleRound({ improves: { app: 'x' } })).join(), /names the app and the part/);
 });
 
 test('pending rounds queue by priority, then id', () => {

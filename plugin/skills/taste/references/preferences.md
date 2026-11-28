@@ -5,39 +5,46 @@ about the user's taste, from the most general to the most specific. The
 evidence stays the source of truth; every preference is derived from it and
 cites it.
 
-Taste is scoped in four widening rings:
+Taste is scoped in widening rings. Inside an area the rings are the
+contexts and whatever scopes its guide adds; beyond it they are the areas
+it is within:
 
 | Scope | Example |
 | --- | --- |
-| Context | iOS · mobile · settings-page |
-| Platform within a medium | web · desktop |
-| Medium | game; android |
-| Everywhere | every medium, platform and context |
+| Context | letters · birthday-letter |
+| A guide's own scopes | for interfaces, a platform within a medium: web · desktop |
+| The whole area | every context of letters |
+| Each wider area | writing, then everything |
 
 A preference is stated at the widest scope its evidence supports, and no
-wider. Something seen only in web rounds is a web preference, even when it
-seems general, until rounds or notes in another medium or platform agree or
-the user says it holds everywhere.
+wider. Something seen only in one context is a preference for that
+context, even when it seems general, until rounds or notes in another
+agree or the user says it holds more widely. Preferences and specifics
+stay inside their area; only ideas are stated in a wider one, as
+[What applies to what](../SKILL.md#what-applies-to-what) says.
+
+In an area's own files, **Everywhere** means everywhere in that area.
 
 The examples below show the format only. Their content is made up, and is
 not a preference to follow.
 
 There are three kinds of file:
 
-- [`ideas/why.md`](#why) — the reasons behind the user's choices, shared by
-  every profile. This is the first thing to read before designing
-  anything, and what new designs are made from.
-- [`profiles/<name>/specifics.md`](#specifics) — what one profile settled
-  on, under the idea each thing carries.
-- [`profiles/<name>/preferences/<topic>.md`](#topic-files) — one file per
-  topic in that profile, such as `components/toggle.md` or
+- [`areas/<area>/ideas.md`](#ideas) — the reasons behind the user's choices
+  in that area, shared by its profiles and by every area within it. The
+  chain's ideas are the first thing to read before making anything, and
+  what new things are made from.
+- [`areas/<area>/profiles/<name>/specifics.md`](#specifics) — what one
+  profile settled on, under the idea each thing carries.
+- [`areas/<area>/profiles/<name>/preferences/<topic>.md`](#topic-files) —
+  one file per topic in that profile, such as `components/toggle.md` or
   `concepts/corner-radius.md`.
 
-## Why
+## Ideas
 
-`why.md` holds the reasons that explain the user's choices. A preference
-says what they chose; a reason says why, and so predicts what they will
-choose for something no round has shown.
+An area's `ideas.md` holds the reasons that explain the user's choices
+there. A preference says what they chose; a reason says why, and so
+predicts what they will choose for something no round has shown.
 
 ```markdown
 ---
@@ -46,7 +53,7 @@ evidence:
   - one/2026-01-03-012-legend-place
 ---
 
-# Why
+# Ideas for diagrams
 
 ## Everywhere
 
@@ -68,24 +75,37 @@ else.
 
 ### ...
 
+## Candidates
+
+- **Nothing is explained twice** — from `recipes`, where a step never
+  repeats what the ingredient list said. Would mean here: a diagram's
+  caption does not restate its labels. Not yet shown here.
+
 ## Unsettled
 
 - ...
 ```
 
+- `evidence` cites rounds and notes of the area's own profiles as
+  `<profile>/<round>` and `<profile>/notes/<name>`, and those of a
+  narrower area with the area first, as `<area>/<profile>/<round>`.
 - The heading states the reason as a short sentence, and the line under it
   says it in full.
 - **Good** and **Bad** say what following and breaking the reason looks
   like, as kinds of thing rather than one profile's components. The bad
-  examples matter as much as the good: they are what to check a new design
+  examples matter as much as the good: they are what to check new work
   against. No value, colour, picture or measurement is given as the thing
-  to build; those are in each profile's `specifics.md`. That includes
-  motion: the idea says what a movement must do, and the timings, distances
-  and curves that do it are specifics.
+  to make; those are in each profile's `specifics.md`. That includes
+  timing and motion: the idea says what a movement or a pace must do, and
+  the durations, distances and curves that do it are specifics. In a wide
+  area the examples come from each area the reason has held in, and name
+  nothing that belongs to only one of them.
 - **Held in** lists, profile by profile, the choices the reason accounts
-  for, by topic and round, and any profile where it failed. A reason that
-  has held in two profiles with different specifics is proven; one seen in
-  a single profile is still partly a guess. A reason earns its place by
+  for, by topic and round, and any profile where it failed. In a wider
+  area it lists them area by area, and says where an area made an
+  exception. A reason that has held in two profiles with different
+  specifics, or in two areas, is proven; one seen in a single profile is
+  still partly a guess. A reason earns its place by
   explaining choices across several topics; one that concerns a single
   topic belongs in that topic's file, beside the preference it explains.
 - **For something new** turns the reason into an instruction that works on
@@ -93,8 +113,14 @@ else.
 - The last line says **Said**, quoting the user, or **Read**, when it is
   inferred from choices, and how strong it is. Never present a read reason
   as said.
-- Scope reasons like preferences, from **Everywhere** down to a medium and
-  platform, at the widest scope the evidence supports.
+- Scope reasons like preferences, from **Everywhere** in the area down to
+  the guide's scopes, at the widest scope the evidence supports.
+- **Candidates** lists reasons from narrower areas that might hold here,
+  each with the area it comes from and what it would mean here. They are
+  guesses: not followed outside their own area until a round or the user
+  confirms them, and then moved up among the reasons.
+- An exception to a wider area's reason is written as a reason of its own
+  here, saying which one it limits and where that one stops.
 - **Unsettled** names choices no reason explains yet and reasons that a
   choice has contradicted. These are the first things to ask about.
 
@@ -118,9 +144,11 @@ while following the same ideas.
 - 8px gaps between cards. (031)
 ```
 
-- One heading per idea in `why.md`, worded the same, with the things this
-  profile chose under it and the rounds that settled each.
-- Give the values: sizes, distances, radii, colours, type, icon names.
+- One heading per idea the profile carries out, from its area's `ideas.md`
+  or a wider area's, worded the same, with the things this profile chose
+  under it and the rounds that settled each.
+- Give the values: sizes, distances, lengths, timings, counts, colours,
+  type, names.
 - **Not under an idea yet** holds settled specifics no idea explains. They
   are the first place to look for an idea that is missing.
 
@@ -161,9 +189,11 @@ evidence:
   between 24 and 32px.
 ```
 
-- Headings run from **Everywhere**, through each medium and its platforms
-  (`## Web · desktop`), to contexts beneath them (`### settings-page`). Omit
-  a heading that has nothing under it, except **Everywhere**.
+- Headings run from **Everywhere**, meaning the whole area, to contexts
+  (`## birthday-letter`). In an interface area they run through each
+  medium and its platforms (`## Web · desktop`), with contexts beneath
+  them (`### settings-page`), as in the example. Omit a heading that has
+  nothing under it, except **Everywhere**.
 - `evidence` lists every round id and note (as `notes/<name>`) of its
   profile the file
   accounts for. `scripts/history.mjs` reports evidence not yet accounted for.
@@ -173,7 +203,7 @@ evidence:
   a 5 a weak one, and a chosen option scored 5 is the best of a weak set,
   not a liked design.
 - Each statement gives its why where one is known: the user's words where
-  they carry the reason, or the reason in `why.md` it follows from, marked
+  they carry the reason, or the idea in the chain it follows from, marked
   as read when the user did not say it. A statement with no why is worth a
   question to the user.
 - When two scopes agree, state it once at the wider scope. When a narrower

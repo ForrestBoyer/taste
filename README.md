@@ -1,8 +1,11 @@
 # Taste
 
-A Claude Code plugin holding one skill, `taste`. It learns a person's visual
-and interaction taste by showing them design options, recording what they
-choose and why, and then designs from those reasons.
+A Claude Code plugin holding one skill, `taste`. It learns a person's taste
+in any area, such as interfaces, videos or writing, by showing them
+options, recording what they choose and why, and then makes things from
+those reasons. It sorts what it learns by what it applies to, so a reason
+that holds in everything is kept apart from one that holds only for one
+kind of thing.
 
 The skill is only the method. A person's taste lives in a taste library: a
 separate Git repository that the skill creates, trains and can reset. This
@@ -17,9 +20,9 @@ claude plugin install taste@taste
 
 ## Start
 
-Ask Claude to run a taste training session. With no library yet, the skill
-starts an empty one where you choose (`library.mjs init <folder>`), then
-serves the training site at `http://127.0.0.1:4747`. Training needs that
+Ask Claude to run a taste training session in the area you name. With no
+library yet, the skill starts an empty one where you choose
+(`library.mjs init <folder>`), adds the area, then serves the training site at `http://127.0.0.1:4747`. Training needs that
 local site, so it runs on a machine you sit at.
 
 ## Use your taste elsewhere

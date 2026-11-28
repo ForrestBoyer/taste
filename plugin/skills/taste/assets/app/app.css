@@ -253,9 +253,10 @@ button.icon:disabled { opacity: .3; pointer-events: none; }
    row, so the question has the header to itself. */
 .site-edge { position: absolute; top: 0; bottom: 0; max-width: calc(50% - 130px); display: flex; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .site-edge { display: block; line-height: var(--tabs-h); text-overflow: ellipsis; }
-.site-left { position: absolute; left: 12px; top: 0; bottom: 0; max-width: calc(50% - 130px); display: flex; align-items: center; gap: 10px; }
+.site-left { position: absolute; left: 12px; top: 0; bottom: 0; max-width: calc(50% - 130px); display: flex; align-items: center; gap: 6px; }
+.site-left .site-meta { margin-left: 4px; }
 .site-meta { min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#profile-pick { min-height: 26px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; border-color: transparent; border-radius: 999px; background: var(--well-strong); }
+#area-pick, #profile-pick { min-height: 26px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; border-color: transparent; border-radius: 999px; background: var(--well-strong); }
 .profiles { top: calc(100% + 6px); bottom: auto; left: 0; right: auto; min-width: 140px; }
 .site-progress { right: 56px; }
 button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -15px; min-height: 30px; width: 32px; }

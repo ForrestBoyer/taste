@@ -2,10 +2,15 @@
 
 A round is one taste question: one to eight options, of which the user picks
 the best or rejects all, with optional feedback. A round of one option asks
-the user to confirm a settled design. Each round is a folder in
-the current profile's `rounds/`, named by its id, holding `round.json` and one HTML file per
-option. `scripts/lib/store.mjs` validates every round when it is read, and the
-server refuses to run on an invalid one.
+the user to confirm something settled. Each round is a folder in the
+`rounds/` of the current area's current profile, named by its id, holding
+`round.json` and one HTML file per option. `scripts/lib/store.mjs` validates
+every round when it is read, against the guide of its area, and the server
+refuses to run on an invalid one.
+
+The example below is a round of an area that uses the
+[interfaces guide](guides/interfaces.md). A round records `medium` and
+`platform` only where its area's guide has them.
 
 ## round.json
 
@@ -35,33 +40,33 @@ server refuses to run on an invalid one.
 | Field | Meaning |
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
-| `medium` | What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
-| `platform` | The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
-| `context` | The setting the options appear in, such as `settings-list`, `checkout-form`, `dense-data-table` or `marketing-hero`. Reuse an existing context name when it means the same setting. |
-| `topics` | What the round teaches about, each `<kind>/<name>` with a kind from the [topic table](../SKILL.md#library). A round may teach about several, such as a whole screen teaching its layout and the concept it varies. |
+| `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
+| `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
+| `context` | The setting the options appear in, or the kind of thing they are, such as `settings-list`, `checkout-form`, `birthday-letter` or `product-demo`. Reuse an existing context name when it means the same. |
+| `topics` | What the round teaches about, each `<kind>/<name>`, with a kind its area's guide names; an area with no guide may use any kind. See [Topics](../SKILL.md#topics). A round may teach about several, such as a whole thing teaching its structure and the concept it varies. |
 | `question` | What the user is choosing, as shown to them. |
 | `varies` | Optional. A record of what differed between the options, for history. The page does not show it. |
-| `viewport` | Optional. The size each option renders at. Defaults by platform: 1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch. |
+| `viewport` | The size each option renders at. Optional where the guide has a default: by platform for interfaces (1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch), 360×640 for video. Required in an area with no guide. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
 | `subject` | A few words naming what the round is about, such as `Motion bar`, shown first in the page's top bar. Without it the page uses the last part of the first topic. |
 | `tester` | Optional. `{ "file": "tester.html", "viewport": { "width", "height" } }`: one working copy of the whole component, shown to the left of the options when they show only a part of it. The page sets `data-option` on the tester's `<html>` to the id of the option the user picks, so style each variant under `[data-option="a"]` and so on. |
 | `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom. With `2` the parts are light above dark: the page shows one at a time and the user switches with the button at its top right, or Tab. Give it on every round whose options stack light above dark. With 3 or 4, an option shown alone has its parts side by side. The parts must be exactly equal in height, so add no border or gap between them. |
 | `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |
-| `ideas` | Optional. The ideas the options were built from, as the headings in `ideas/why.md` in lowercase words joined by hyphens, such as `feedback-happens-where-the-action-happened`. Give it on every round of a profile after the first, where the round is a test of those ideas. |
-| `isolates` | Optional. For an idea round: the one idea from `ideas/why.md` that the options isolate, in the same form as `ideas`. See [Idea rounds](../SKILL.md#idea-rounds). |
+| `ideas` | Optional. The ideas the options were built from, as their headings in the `ideas.md` of the area or of any area it is within, in lowercase words joined by hyphens, such as `a-label-sits-on-the-thing-it-names`. Give it on every round of a profile after the first, where the round is a test of those ideas. |
+| `isolates` | Optional. For an idea round: the one idea that the options isolate, in the same form as `ideas`. See [Idea rounds](../SKILL.md#idea-rounds). |
 | `ordered` | Optional. `true` shows the options in the order listed instead of shuffled. Use it when the options are steps along one scale, such as durations or sizes, and comparing neighbours matters more than a blind pick. |
 | `options[].label` | A short name for what the option is, such as `120ms` or `Crossfade`, shown at the top middle of the option, beside its number. Give every option one. |
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
 | `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
-| `improves` | Optional. For a round that puts part of an existing app up against alternatives: `{ "app": "<name>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. |
+| `improves` | Optional. For a round that puts part of existing work up against alternatives: `{ "app": "<the work>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. The work may be an app, a template, a document or anything else that exists. |
+| `options[].source` | Optional. For an option made from a file, such as a video: where it came from and the part used, as `scripts/video-option.mjs` prints it. |
 | `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page shows it first and marks it "Current". |
 | `answer` | `null` until the user answers. |
 
-Topics name the thing, not the medium, platform or context:
-`components/radio-button`, not `components/ios-radio-button`. Medium,
-platform and context are their own fields so the same topic can be compared
-across them.
+Topics name the thing, not its scope: `components/radio-button`, not
+`components/ios-radio-button`. Context, and the scopes a guide adds, are
+their own fields so the same topic can be compared across them.
 
 ## Option files
 
@@ -70,6 +75,22 @@ round's viewport. Scripts run, so interactive components can be tried, but
 the frame has no network access to rely on: inline styles, scripts, fonts and
 images. Show the topic inside its context, with realistic surrounding content,
 rather than alone on a blank page.
+
+### Pictures, video and sound
+
+A picture, video or sound file placed in the round's folder is used from an
+option's HTML by its bare file name, such as `<video src="a.mp4">`. The
+server serves `.mp4`, `.m4v`, `.mov`, `.webm`, `.m4a`, `.mp3`, `.wav`,
+`.jpg`, `.png`, `.webp`, `.gif` and `.vtt` files this way, and nothing else
+from the folder. Video and sound files in rounds are kept out of Git by the
+library's `.gitignore`.
+
+In a round that holds video or sound, the page starts every option playing
+silently. The option the pointer is over is heard, and an option shown
+alone starts from its beginning with sound; an option that is off screen
+stops. So leave `autoplay` and `muted` off the element, and give it `loop`
+and `controls`. The [video guide](guides/video.md) has a script that
+writes such an option from a source video.
 
 An option that shows motion or a timed state, such as a transition or a
 loading sequence, starts it when the document loads. The page restarts it by

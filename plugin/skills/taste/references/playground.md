@@ -1,7 +1,8 @@
 # Playground
 
-A profile's `playground/` shows its settled decisions working together in
-two small apps, so the user can judge how they fit and how related controls
+Part of the [interfaces guide](guides/interfaces.md). A profile's
+`playground/` shows its settled decisions working together in two small
+apps, so the user can judge how they fit and how related controls
 behave, rather than one at a time in rounds. The training site shows it on
 its Playground tab, at `/playground`.
 

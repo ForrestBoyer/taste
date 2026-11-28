@@ -1,34 +1,33 @@
-// Reads and writes a taste library. A library holds one person's taste in
-// two layers: ideas/, the reasons that hold whatever the design looks like,
-// and profiles/<name>/, one set of concrete designs built from those ideas
-// (its rounds, notes, preferences and playground). A round is one folder
-// under a profile's rounds/, holding round.json and one HTML file per
-// option, and is pending until round.json carries an answer. The library
-// lives apart from this skill, which holds only the method.
+// Reads and writes a taste library. A library holds one person's taste by
+// area: areas.json maps the areas and which wider areas each is within, and
+// areas/<area>/ holds one area's taste in two layers: ideas.md, the reasons
+// that hold whatever is made, and profiles/<name>/, one set of concrete
+// choices built from those ideas (its rounds, notes, preferences and
+// playground). A round is one folder under a profile's rounds/, holding
+// round.json and one HTML file per option, and is pending until round.json
+// carries an answer. The library lives apart from this skill, which holds
+// only the method.
 
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// What the design is built as. Rounds learned before media existed were all
-// web designs.
-export const MEDIA = ['web', 'ios', 'android', 'macos', 'windows', 'game'];
-export const DEFAULT_MEDIUM = 'web';
-// The device it is used on.
-export const PLATFORMS = ['desktop', 'mobile', 'tablet', 'tv', 'console', 'watch'];
-export const TOPIC_KINDS = ['components', 'combinations', 'concepts', 'layouts', 'patterns'];
+const referencesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../references');
+
+// How each kind of thing is trained: the scopes its rounds record, the kinds
+// of topic it has and the size its options show at. The prose for each is in
+// references/guides/<name>.md.
+export const GUIDES = JSON.parse(readFileSync(path.join(referencesDir, 'guides.json'), 'utf8'));
+// An area that names no guide, and is within none that does, follows only
+// the general method: any kind of topic, and no fixed scopes.
+export const NO_GUIDE = {};
 export const VERDICTS = ['chosen', 'none', 'skipped'];
-export const DEFAULT_VIEWPORTS = {
-  desktop: { width: 1280, height: 800 },
-  mobile: { width: 390, height: 844 },
-  tablet: { width: 820, height: 1180 },
-  tv: { width: 1920, height: 1080 },
-  console: { width: 1920, height: 1080 },
-  watch: { width: 205, height: 251 },
-};
+// The widest area: what holds whatever the thing is.
+export const WIDEST_AREA = 'everything';
 
-const TOPIC_PATTERN = new RegExp(`^(${TOPIC_KINDS.join('|')})/[a-z0-9]+(-[a-z0-9]+)*$`);
+const TOPIC_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*\/[a-z0-9]+(-[a-z0-9]+)*$/;
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const OPTION_ID_PATTERN = /^[a-z]$/;
 
@@ -64,26 +63,141 @@ export function requireLibrary(named) {
   process.exit(2);
 }
 
-const PROFILE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+let namedArea = null;
 let namedProfile = null;
+
+// The map of areas: what each covers, the wider areas it is within and the
+// guide it is trained with.
+export function areasPath(library) {
+  return path.join(library, 'areas.json');
+}
+
+export function areasDir(library) {
+  return path.join(library, 'areas');
+}
+
+export function validateAreas(areas) {
+  const errors = [];
+  if (!Array.isArray(areas)) return ['areas.json must hold a list named areas'];
+  const ids = new Set();
+  for (const area of areas) {
+    if (!NAME_PATTERN.test(area?.id ?? '')) errors.push(`area id "${area?.id}" must be lowercase words joined by hyphens`);
+    if (ids.has(area?.id)) errors.push(`area "${area.id}" is listed twice`);
+    ids.add(area?.id);
+    if (typeof area?.about !== 'string' || !area.about.trim()) errors.push(`area "${area?.id}" needs an about line saying what it covers`);
+    if (area?.guide !== undefined && !GUIDES[area.guide]) errors.push(`area "${area.id}" names the guide "${area.guide}"; there ${Object.keys(GUIDES).length === 1 ? 'is' : 'are'}: ${Object.keys(GUIDES).join(', ')}`);
+  }
+  if (!ids.has(WIDEST_AREA)) errors.push(`the map needs the area "${WIDEST_AREA}", which every other area is within`);
+  for (const area of areas) {
+    const within = area?.within ?? [];
+    if (!Array.isArray(within)) errors.push(`within of "${area.id}" is a list of area ids`);
+    else {
+      if (area.id === WIDEST_AREA && within.length) errors.push(`"${WIDEST_AREA}" is within nothing`);
+      if (area.id !== WIDEST_AREA && !within.length) errors.push(`area "${area.id}" must be within at least one area; "${WIDEST_AREA}" if no other`);
+      for (const wider of within) if (!ids.has(wider)) errors.push(`area "${area.id}" is within "${wider}", which is not in the map`);
+    }
+  }
+  if (!errors.length) {
+    const byId = new Map(areas.map((area) => [area.id, area]));
+    const loops = (id, seen) => seen.has(id) || (byId.get(id).within ?? []).some((wider) => loops(wider, new Set([...seen, id])));
+    for (const area of areas) if (loops(area.id, new Set())) errors.push(`area "${area.id}" is within itself`);
+  }
+  return [...new Set(errors)];
+}
+
+export function readAreas(library) {
+  let text;
+  try {
+    text = readFileSync(areasPath(library), 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error(`${library} has no areas.json, so it is not a taste library this skill can read.`);
+    throw error;
+  }
+  const { areas } = JSON.parse(text);
+  const errors = validateAreas(areas);
+  if (errors.length) throw new Error(`${areasPath(library)} is invalid: ${errors.join('; ')}`);
+  return areas;
+}
+
+// Use this area for the rest of the run, as --area names it.
+export function useArea(name) {
+  if (name && !NAME_PATTERN.test(name)) throw new Error(`The area "${name}" must be lowercase words joined by hyphens.`);
+  namedArea = name || null;
+}
+
+// The file in the library that names the area training works in.
+export function currentAreaPath(library) {
+  return path.join(areasDir(library), 'current');
+}
+
+// The area to use: the one named on the command line, then TASTE_AREA, then
+// the one the library says is current.
+export function areaName(library) {
+  if (namedArea) return namedArea;
+  if (process.env.TASTE_AREA) return process.env.TASTE_AREA;
+  try {
+    const current = readFileSync(currentAreaPath(library), 'utf8').trim();
+    if (current) return current;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  throw new Error(`${library} names no current area. Run: node scripts/library.mjs area use <id>, or pass --area <id>.`);
+}
+
+// An area and every area it is within, nearest first: the area, the areas
+// it is directly within, the ones those are within, and so to the widest.
+// What holds in any of them holds in the area.
+export function areaChain(library, id = areaName(library)) {
+  const areas = new Map(readAreas(library).map((area) => [area.id, area]));
+  if (!areas.has(id)) throw new Error(`No area "${id}" in ${areasPath(library)}. Run: node scripts/library.mjs area list`);
+  const chain = [];
+  let ring = [id];
+  while (ring.length) {
+    const next = [];
+    for (const each of ring) {
+      if (chain.includes(each)) continue;
+      chain.push(each);
+      next.push(...(areas.get(each).within ?? []));
+    }
+    ring = next;
+  }
+  // The widest area closes every chain, however many ways lead to it.
+  return [...chain.filter((each) => each !== WIDEST_AREA), ...(chain.includes(WIDEST_AREA) ? [WIDEST_AREA] : [])];
+}
+
+// The guide an area is trained with: its own, or the nearest one named by
+// an area it is within.
+export function guideName(library, id = areaName(library)) {
+  const areas = new Map(readAreas(library).map((area) => [area.id, area]));
+  return areaChain(library, id).map((each) => areas.get(each).guide).find(Boolean) ?? null;
+}
+
+export function guideOf(library, id = areaName(library)) {
+  return GUIDES[guideName(library, id)] ?? NO_GUIDE;
+}
+
+export function areaDir(library, id = areaName(library)) {
+  return path.join(areasDir(library), id);
+}
 
 // Use this profile for the rest of the run, as --profile names it.
 export function useProfile(name) {
-  if (name && !PROFILE_PATTERN.test(name)) throw new Error(`The profile "${name}" must be lowercase words joined by hyphens.`);
+  if (name && !NAME_PATTERN.test(name)) throw new Error(`The profile "${name}" must be lowercase words joined by hyphens.`);
   namedProfile = name || null;
 }
 
 export function profilesDir(library) {
-  return path.join(library, 'profiles');
+  return path.join(areaDir(library), 'profiles');
 }
 
-// The file in the library that names the profile training works in.
+// The file in an area that names the profile training works in.
 export function currentProfilePath(library) {
   return path.join(profilesDir(library), 'current');
 }
 
 // The profile to use: the one named on the command line, then TASTE_PROFILE,
-// then the one the library says is current.
+// then the one the area says is current.
 export function profileName(library) {
   if (namedProfile) return namedProfile;
   if (process.env.TASTE_PROFILE) return process.env.TASTE_PROFILE;
@@ -93,7 +207,7 @@ export function profileName(library) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  throw new Error(`${library} names no current profile. Run: node scripts/library.mjs profile use <name>, or pass --profile <name>.`);
+  throw new Error(`The area "${areaName(library)}" of ${library} names no current profile. Run: node scripts/library.mjs profile use <name>, or pass --profile <name>.`);
 }
 
 export function profileDir(library) {
@@ -104,8 +218,6 @@ export function roundsDir(library) {
   return path.join(profileDir(library), 'rounds');
 }
 
-// One file per topic, holding what is true everywhere down to what is true
-// only in one medium, platform or context.
 export function playgroundDir(library) {
   return path.join(profileDir(library), 'playground');
 }
@@ -150,16 +262,33 @@ export async function listPlaygroundFeedback(library) {
   return text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
+// One file per topic, holding what is true everywhere in the area down to
+// what is true only in one of its scopes.
 export function preferencePath(library, topic) {
   return path.join(profileDir(library), 'preferences', `${topic}.md`);
 }
 
-// The ideas: why the user likes what they like. They hold in every profile.
-export function whyPath(library) {
-  return path.join(library, 'ideas', 'why.md');
+// An area's ideas: why the user likes what they like there. They hold in
+// every profile of the area, and in every area within it.
+export function ideasPath(library, id = areaName(library)) {
+  return path.join(areaDir(library, id), 'ideas.md');
 }
 
-// What one profile settled on: its components, values, icons and distances.
+// The area's own map of the ground to cover, when it keeps one.
+export function areaTopicsPath(library, id = areaName(library)) {
+  return path.join(areaDir(library, id), 'topics.json');
+}
+
+// The map of topics an area is trained through: its own, or else its
+// guide's. Null when there is neither.
+export async function topicMap(library, id = areaName(library)) {
+  const own = await fs.readFile(areaTopicsPath(library, id), 'utf8').catch(() => null);
+  if (own) return JSON.parse(own);
+  const shared = guideOf(library, id).topics;
+  return shared ? JSON.parse(await fs.readFile(path.join(referencesDir, shared), 'utf8')) : null;
+}
+
+// What one profile settled on: the concrete choices and their values.
 export function specificsPath(library) {
   return path.join(profileDir(library), 'specifics.md');
 }
@@ -168,18 +297,23 @@ export function notesDir(library) {
   return path.join(profileDir(library), 'notes');
 }
 
-export function validateRound(round, folderName) {
+// A round is checked against its area's guide, which says which scopes it
+// records and which kinds of topic it has.
+export function validateRound(round, folderName, guide = NO_GUIDE) {
   const errors = [];
   if (!round || typeof round !== 'object') return ['round.json is not an object'];
   if (round.id !== folderName) errors.push(`id "${round.id}" does not match folder "${folderName}"`);
   if (!ID_PATTERN.test(round.id ?? '')) errors.push('id must be lowercase words joined by hyphens');
-  if (!MEDIA.includes(round.medium)) errors.push(`medium must be one of ${MEDIA.join(', ')}`);
-  if (!PLATFORMS.includes(round.platform)) errors.push(`platform must be one of ${PLATFORMS.join(', ')}`);
+  for (const [field, allowed] of [['medium', guide.media], ['platform', guide.platforms]]) {
+    if (allowed && !allowed.includes(round[field])) errors.push(`${field} must be one of ${allowed.join(', ')}`);
+    if (!allowed && round[field] !== undefined) errors.push(`${field} is not a scope of this area; leave it out`);
+  }
   if (!Array.isArray(round.topics) || round.topics.length === 0) {
     errors.push('topics must list at least one topic');
   } else {
     for (const topic of round.topics) {
-      if (!TOPIC_PATTERN.test(topic)) errors.push(`topic "${topic}" must look like components/toggle`);
+      if (!TOPIC_PATTERN.test(topic)) errors.push(`topic "${topic}" must look like <kind>/<name>, in lowercase words joined by hyphens`);
+      else if (guide.topicKinds && !guide.topicKinds.includes(topic.split('/')[0])) errors.push(`topic "${topic}" must be one of the kinds ${guide.topicKinds.join(', ')}`);
     }
   }
   if (!ID_PATTERN.test(round.context ?? '')) {
@@ -195,6 +329,8 @@ export function validateRound(round, folderName) {
   if (round.viewport !== undefined) {
     const { width, height } = round.viewport ?? {};
     if (!(width > 0 && height > 0)) errors.push('viewport needs positive width and height');
+  } else if (!guide.viewports && !guide.viewport) {
+    errors.push('viewport is required: this area has no size its options show at by default');
   }
   if (round.timelineMs !== undefined && !(Number.isFinite(round.timelineMs) && round.timelineMs > 0)) {
     errors.push('timelineMs must be a positive number of milliseconds');
@@ -296,12 +432,13 @@ function chosenList(chosen) {
   return typeof chosen === 'string' ? [chosen] : chosen;
 }
 
-async function readRound(library, folderName) {
+async function readRound(library, folderName, guide) {
   const file = path.join(roundsDir(library), folderName, 'round.json');
   const round = JSON.parse(await fs.readFile(file, 'utf8'));
-  round.medium ??= DEFAULT_MEDIUM;
+  // Rounds learned before media existed were all of the guide's first one.
+  if (guide.defaultMedium) round.medium ??= guide.defaultMedium;
   if (round.answer) round.answer.chosen = chosenList(round.answer.chosen);
-  const errors = validateRound(round, folderName);
+  const errors = validateRound(round, folderName, guide);
   if (errors.length) throw new Error(`Round ${folderName} is invalid: ${errors.join('; ')}`);
   return round;
 }
@@ -315,7 +452,8 @@ export async function listRounds(library) {
     throw error;
   }
   const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  return Promise.all(folders.map((name) => readRound(library, name)));
+  const guide = guideOf(library);
+  return Promise.all(folders.map((name) => readRound(library, name, guide)));
 }
 
 export function isPending(round) {
@@ -370,8 +508,32 @@ export async function loadSketchStrokes(library, round) {
   return strokes;
 }
 
-export function viewportOf(round) {
-  return round.viewport ?? DEFAULT_VIEWPORTS[round.platform];
+// The size a round's options show at: its own, or else the guide's for
+// its platform or for every round.
+export function viewportOf(round, guide = NO_GUIDE) {
+  return round.viewport ?? guide.viewports?.[round.platform] ?? guide.viewport ?? null;
+}
+
+// Pictures, video and sound an option can use by name from its round's
+// folder. Options are otherwise complete in themselves.
+export const MEDIA_TYPES = {
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm',
+  '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.vtt': 'text/vtt',
+};
+const MEDIA_FILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+// The path of a media file in one of the current profile's rounds, or null
+// when the name is not one a round may serve.
+export function roundMediaPath(library, roundId, file) {
+  if (!ID_PATTERN.test(roundId) || !MEDIA_FILE_PATTERN.test(file) || !MEDIA_TYPES[path.extname(file).toLowerCase()]) return null;
+  return path.join(roundsDir(library), roundId, file);
+}
+
+async function hasMedia(folder) {
+  const files = await fs.readdir(folder).catch(() => []);
+  return files.some((file) => MEDIA_TYPES[path.extname(file).toLowerCase()] && !file.startsWith('sketch-'));
 }
 
 export async function loadRoundWithHtml(library, round) {
@@ -383,7 +545,7 @@ export async function loadRoundWithHtml(library, round) {
     })),
   );
   const tester = round.tester && { ...round.tester, html: await fs.readFile(path.join(folder, round.tester.file), 'utf8') };
-  return { ...round, viewport: viewportOf(round), options, ...(tester ? { tester } : {}) };
+  return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
 export async function saveAnswer(library, id, answer) {
@@ -409,7 +571,7 @@ export async function saveAnswer(library, id, answer) {
   const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   const folder = path.join(roundsDir(library), id);
-  const viewport = viewportOf(round);
+  const viewport = viewportOf(round, guideOf(library));
   if (Object.keys(sketches).length) clean.feedback.sketches = {};
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);

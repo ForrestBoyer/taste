@@ -1,6 +1,6 @@
 {
   "name": "{{name}}",
   "version": "1.0.0",
-  "description": "A taste library: one person's visual and interaction taste, for the taste skill to train and design from.",
+  "description": "A taste library: one person's taste, sorted by the areas it applies to, for the taste skill to train and make things from.",
   "author": { "name": "{{owner}}" }
 }
