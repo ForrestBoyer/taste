@@ -79,8 +79,9 @@ else.
   like, as kinds of thing rather than one profile's components. The bad
   examples matter as much as the good: they are what to check a new design
   against. No value, colour, picture or measurement is given as the thing
-  to build; those are in each profile's `specifics.md`. How a thing moves
-  is the exception: timings, curves and resistance are part of the idea.
+  to build; those are in each profile's `specifics.md`. That includes
+  motion: the idea says what a movement must do, and the timings, distances
+  and curves that do it are specifics.
 - **Held in** lists, profile by profile, the choices the reason accounts
   for, by topic and round, and any profile where it failed. A reason that
   has held in two profiles with different specifics is proven; one seen in

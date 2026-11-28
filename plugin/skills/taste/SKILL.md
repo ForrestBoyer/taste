@@ -71,8 +71,9 @@ one way of building it.
 Ask of anything learned: would it still be true if every component were
 redrawn? If yes, it is an idea. If it names a value, a shape, a picture or
 a particular component, it is a specific and belongs to the profile it was
-chosen in. How a thing moves and responds (its timing, easing, resistance
-and order) is an idea, and is carried into every profile.
+chosen in. Motion follows the same rule: what a movement must do, such as
+follow the hand in proportion or carry on in one direction, is an idea;
+its durations, distances and curves are specifics.
 
 A library starts with one profile. A later profile is a second, separate
 answer to the same ideas: new components and new specifics, with none
