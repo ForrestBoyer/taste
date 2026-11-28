@@ -22,8 +22,10 @@ claude plugin install taste@taste
 
 Ask Claude to run a taste training session in the area you name. With no
 library yet, the skill starts an empty one where you choose
-(`library.mjs init <folder>`), adds the area, then serves the training site on a local port of its own and gives you the address. Training needs that
-local site, so it runs on a machine you sit at.
+(`library.mjs init <folder>`), adds the area, then opens a tab for the work
+on the training site, one local address shared by every agent that is
+training, and gives you the tab's address. Training needs that local site,
+so it runs on a machine you sit at.
 
 ## Use your taste elsewhere
 

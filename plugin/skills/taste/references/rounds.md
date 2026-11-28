@@ -41,7 +41,7 @@ The example below is a round of an area that uses the
 | Field | Meaning |
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
-| `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the training run of the agent that wrote it. Only that instance's page shows it. |
+| `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the training run of the agent that wrote it. Only that instance's tab on the training site shows it. |
 | `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
 | `context` | The setting the options appear in, or the kind of thing they are, such as `settings-list`, `checkout-form`, `birthday-letter` or `product-demo`. Reuse an existing context name when it means the same. |
@@ -50,7 +50,7 @@ The example below is a round of an area that uses the
 | `varies` | Optional. A record of what differed between the options, for history. The page does not show it. |
 | `viewport` | The size each option renders at. Optional where the guide has a default: by platform for interfaces (1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch), 360×640 for video. Required in an area with no guide. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
-| `subject` | A few words naming what the round is about, such as `Motion bar`, shown first in the page's top bar. Without it the page uses the last part of the first topic. |
+| `subject` | A few words naming what the round is about, such as `Motion bar`, shown in the bar under the page's tabs. Without it the page uses the last part of the first topic. |
 | `tester` | Optional. `{ "file": "tester.html", "viewport": { "width", "height" } }`: one working copy of the whole component, shown to the left of the options when they show only a part of it. The page sets `data-option` on the tester's `<html>` to the id of the option the user picks, so style each variant under `[data-option="a"]` and so on. |
 | `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom. With `2` the parts are light above dark: the page shows one at a time and the user switches with the button at its top right, or Tab. Give it on every round whose options stack light above dark. With 3 or 4, an option shown alone has its parts side by side. The parts must be exactly equal in height, so add no border or gap between them. |
 | `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |

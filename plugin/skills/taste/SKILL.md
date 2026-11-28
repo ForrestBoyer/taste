@@ -74,8 +74,8 @@ all work in one area and read its whole chain.
 
 A script works in the area of the [instance](#instances) it names, or
 else the library's current area; `--area <id>` names another for one run.
-The user also switches area on the training page, from the area name at
-the left of its top bar.
+The user also switches area on the training site, from the area name at
+the left of the bar under the tabs.
 
 ### What applies to what
 
@@ -197,7 +197,8 @@ does every area within it.
 
 Every script works in the current profile of its area; `--profile <name>`
 names another for one run. Start a new profile only when the user asks for
-one. The training page names the area and then the profile in its top bar.
+one. The training site names the area and then the profile in the bar under
+the tabs.
 
 ## Library
 
@@ -246,8 +247,8 @@ it. Paths below are inside the library:
 it. When there is no library, ask the user whether to start one or where
 theirs is; do not guess.
 
-An [instance](#instances) keeps its own area and profile: switching on its
-page changes that instance and nothing else. `library.mjs area use` and
+An [instance](#instances) keeps its own area and profile: switching in its
+tab changes that instance and nothing else. `library.mjs area use` and
 `profile use` set `areas/current` and the area's `profiles/current`, which
 a command uses when it names no instance, area or profile.
 
@@ -310,32 +311,41 @@ session; a cloud session only makes things from an installed library.
 
 ## Instances
 
-Each agent that trains runs an instance of its own: its own training page
-on its own port, showing its own rounds and no other agent's. Any number
-run at once on one library, in one area or in several, and share nothing
-but what has been learned.
+The training site is one address on this machine, with a tab for each
+agent that is training. Each agent's training is an instance: its own tab,
+showing its own rounds and no other agent's. Any number are open at once
+on one library, in one area or in several, and share nothing but what has
+been learned.
 
 Name the instance after the work, in lowercase words joined by hyphens,
 such as `wedding-invitations`. Then:
 
 | To | Run |
 | --- | --- |
-| Start the instance's page | `node scripts/server.mjs --instance <name> --area <id>` |
-| See every instance on this machine and where its page is | `node scripts/library.mjs instance list` |
+| Open your tab, or move it to another area or profile | `node scripts/site.mjs open <name> --area <id> [--profile <name>]` |
+| See the site's address and every open tab | `node scripts/site.mjs list` |
+| Close your tab when your training ends | `node scripts/site.mjs close <name>` |
 
-The server takes a free port and prints the page's address; started again,
-it takes the same port when that is free, so a page the user left open
-still works. Every other script takes `--instance <name>` and works in that
-instance's library, area and profile.
+`open` prints your tab's address, `http://127.0.0.1:<port>/<name>/`. Every
+other script takes `--instance <name>` and works in that instance's
+library, area and profile.
+
+No agent owns the site. `open` and `wait.mjs` start it when it is not
+running, and replace it when it runs older code than this skill has; it
+keeps running after the session that started it ends. Replacing it loses
+nothing: every answer is in the library, and open pages reload themselves.
+So never start `server.mjs` yourself, and run `node scripts/site.mjs stop`
+only when the user asks, since it takes every agent's tab away until one
+of them opens again.
 
 - **Every round names its instance.** A round belongs to the instance in
-  its `round.json`. The page shows only its own instance's rounds, the wait
+  its `round.json`. A tab shows only its own instance's rounds, the wait
   script wakes only for them, and `processed.mjs` marks only them. A round
-  that names none shows only on a server started without `--instance`.
-- **Drive only your own.** Never stop or restart another instance's server
-  or wait script, use its port, or answer, change, mark or delete its
-  rounds. When the user's answer to one of your rounds bears on another
-  agent's work, tell that agent; do not act in its instance.
+  that names none shows in no tab.
+- **Drive only your own.** Never close or move another instance's tab,
+  stop its wait script, or answer, change, mark or delete its rounds. When
+  the user's answer to one of your rounds bears on another agent's work,
+  tell that agent; do not act in its instance.
 - **Everything learned is shared.** Every instance's answered rounds and
   notes are evidence for all of them: `history.mjs` reads them all.
 - **Commit only what you wrote, by path.** Other agents have unfinished
@@ -350,9 +360,8 @@ instance's library, area and profile.
 1. Choose the area with the user's words: the one they named, otherwise the
    current one. Add it first if the map has none that fits. Read its guide.
 
-2. Start your [instance](#instances) in the background from this skill's
-   folder and give the user the address it prints. It serves the library
-   described in
+2. Open your [instance](#instances)'s tab from this skill's folder and
+   give the user the address it prints. It shows the library described in
    [Where training runs](#where-training-runs). The site is the only place
    the user answers; never open round pages in a browser pane they can see.
    Anything you need from the user goes on the site as a round, including
@@ -363,12 +372,15 @@ instance's library, area and profile.
    off screen with headless browser screenshots.
 
    ```bash
-   node scripts/server.mjs --instance <name> --area <id>
+   node scripts/site.mjs open <name> --area <id>
    ```
 
-   `--host 0.0.0.0` makes it reachable from a phone on the same network, for
-   judging on a real device. Use it only when the user asks, since anyone on
-   that network can then answer rounds.
+   The site answers only on this machine. When the user asks to judge on a
+   real phone, run `node scripts/site.mjs stop`, then
+   `node scripts/server.mjs --host 0.0.0.0` in the background, which makes
+   every tab reachable from the same network. Do it only when they ask,
+   since anyone on that network can then answer rounds, and stop it again
+   when they are done.
 
 3. Run `node scripts/history.mjs` to see what is already covered, and choose
    where to work from the [topic map](#topics) or the part the user named.
@@ -380,11 +392,12 @@ instance's library, area and profile.
 
 4. Write a batch of three to five rounds as described in
    [Rounds](references/rounds.md), [Designing rounds](#designing-rounds)
-   and the area's guide, each naming your instance. The page shows the
+   and the area's guide, each naming your instance. Your tab shows the
    first pending round as soon as its folder exists.
 
 5. Start the wait script in the background. It exits when one round or fewer
-   is left, so the next batch is ready before the user runs out:
+   is left, so the next batch is ready before the user runs out, and it
+   starts the site again if it has stopped:
 
    ```bash
    node scripts/wait.mjs --instance <name> --pending-at-most 1
@@ -413,14 +426,14 @@ instance's library, area and profile.
 
    Once an answer is recorded and acted on, mark it with
    `node scripts/processed.mjs <round-id> --instance <name>`. Until then the user can step
-   back to the round and change it; after, it is gone from the page, so
+   back to the round and change it; after, it is gone from your tab, so
    never mark an answer you have not yet dealt with.
 
 7. Write the next batch from what the answers show, then repeat from step 5
    until the user stops.
 
 8. When the session ends, [condense](#condense) every topic the session
-   touched, stop your server, and commit and push the library. Pushing is
+   touched, close your tab, and commit and push the library. Pushing is
    what publishes it: Claude Code, including cloud sessions given access to
    the library's repository, installs the library from there. Build a zip
    with `node scripts/library.mjs bundle` only when the user asks for one
@@ -536,7 +549,7 @@ needs.
   belongs to, in surroundings as full as real ones: judged bare, it gets a
   different answer.
 - **Say what the round is about in a few words.** Give the round a
-  `subject`; the page shows it first in the top bar. The page shows no
+  `subject`; the page shows it in the bar under the tabs. The page shows no
   line under the question, so anything the user must know goes in the
   question itself, plainly. Never write a hint, tip or aside to the user;
   `varies` is kept only as a record of what differed.

@@ -6,7 +6,7 @@
   <title>Playground · Taste</title>
   <link rel="stylesheet" href="/app.css">
   <style>
-    .pg { height: calc(100vh - var(--tabs-h)); display: flex; flex-direction: column; }
+    .pg { height: calc(100vh - var(--tabs-h) - var(--instances-h)); display: flex; flex-direction: column; }
     .pg-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 16px; }
     .pg-seg { display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--text) 7%, transparent); }
     .pg-seg button { min-height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -23,7 +23,9 @@
   </style>
 </head>
 <body>
-  <nav class="site-tabs" aria-label="Sections"><a href="/">Training</a><a href="/playground" aria-current="page">Playground</a></nav>
+  <nav id="instances" class="instance-tabs" aria-label="Training tabs" hidden></nav>
+  <script src="/site-tabs.js"></script>
+  <nav class="site-tabs" aria-label="Sections"><a href="./">Training</a><a href="playground" aria-current="page">Playground</a></nav>
   <main class="pg">
     <div class="pg-bar">
       <div class="pg-seg" role="group" aria-label="Device">
@@ -58,7 +60,7 @@
       if (!frames[view.device]) {
         const frame = document.createElement('iframe');
         frame.title = view.device === 'mobile' ? 'Mobile playground' : 'Desktop playground';
-        frame.src = `/playground/${view.device}.html?theme=${view.theme}`;
+        frame.src = `playground/${view.device}.html?theme=${view.theme}`;
         frames[view.device] = frame;
         if (view.device === 'mobile') {
           const phone = document.createElement('div');

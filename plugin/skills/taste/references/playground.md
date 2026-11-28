@@ -3,8 +3,8 @@
 Part of the [interfaces guide](guides/interfaces.md). A profile's
 `playground/` shows its settled decisions working together in two small
 apps, so the user can judge how they fit and how related controls
-behave, rather than one at a time in rounds. The training site shows it on
-its Playground tab, at `/playground`.
+behave, rather than one at a time in rounds. The training site shows it
+under Playground in each instance's tab, at `/<instance>/playground`.
 
 The playground is taste, so it lives in the library and starts empty. Build
 it once enough is settled to make a believable screen, and grow it from
@@ -18,15 +18,19 @@ there.
 | `README.md` | Which decision and rounds each part follows |
 
 The site serves any `.html`, `.css`, `.js` or `.svg` file in the folder, at
-`/playground/<file>`. Its frame offers Desktop or Mobile and Light or Dark.
+`/<instance>/playground/<file>`. A playground file names another by its
+file name alone, as it would opened from disk: `href="kit.css"` and
+`from './kit.js'`, never an address that starts with `/`, which belongs to
+no tab. Its frame offers Desktop or Mobile and Light or Dark.
 It opens the app with `?theme=light` or `?theme=dark`, and posts
 `{ theme }` to the app's window when the user switches, so the app can
 change theme without losing its state. Switching device or theme in
 dark never shows a light frame: the site sets the theme on each playground
 page before anything is drawn and colours the empty frame to match, so a
 page must take its theme from `data-theme` on the root element and must not
-paint a light background of its own first. `/playground?device=mobile&theme=dark`
-opens the frame in that state.
+paint a light background of its own first.
+`/<instance>/playground?device=mobile&theme=dark` opens the frame in that
+state.
 
 Give each app a realistic subject and enough working screens that every
 settled decision has a natural place. Everything in it works: it is where

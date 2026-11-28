@@ -2,12 +2,14 @@
 // Waits until few enough rounds are pending, then lists the rounds answered
 // while it waited. Run it in the background so the agent is woken in time to
 // prepare the next rounds.
-// It waits on the rounds and playground feedback of its own instance only.
-// Usage: node wait.mjs [--instance <name>] [--pending-at-most 1] [--timeout-minutes 120] [--library <dir>] [--area <id>] [--profile <name>]
+// It waits on the rounds and playground feedback of its own instance only,
+// and first makes sure the site that shows them is running.
+// Usage: node wait.mjs --instance <name> [--pending-at-most 1] [--timeout-minutes 120] [--library <dir>] [--area <id>] [--profile <name>]
 
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { instanceName, isOwn, isPending, listPlaygroundFeedback, listOwnRounds, listRounds, useNamed } from './lib/store.mjs';
+import { instanceName, isOwn, isPending, listPlaygroundFeedback, listOwnRounds, listRounds, useOwn } from './lib/store.mjs';
+import { ensureSite } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -19,18 +21,18 @@ const { values: args } = parseArgs({
     profile: { type: 'string' },
   },
 });
-const library = useNamed(args);
+const library = useOwn(args);
+// Nobody can answer on a site that is not there.
+await ensureSite();
 const threshold = Number(args['pending-at-most']);
 const deadline = Date.now() + Number(args['timeout-minutes']) * 60_000;
 
 const answeredBefore = new Set((await listOwnRounds(library)).filter((round) => !isPending(round)).map((round) => round.id));
 const ownFeedback = async () => (await listPlaygroundFeedback(library)).filter(isOwn);
 
-// A round that names no instance shows on no instance's page.
-if (instanceName()) {
-  const unowned = (await listRounds(library)).filter((round) => isPending(round) && !round.instance);
-  if (unowned.length) console.log(`These pending rounds name no instance, so no instance shows them: ${unowned.map((round) => round.id).join(', ')}. Add "instance": "${instanceName()}" to the ones that are yours.`);
-}
+// A round that names no instance shows in no tab.
+const unowned = (await listRounds(library)).filter((round) => isPending(round) && !round.instance);
+if (unowned.length) console.log(`These pending rounds name no instance, so no tab shows them: ${unowned.map((round) => round.id).join(', ')}. Add "instance": "${instanceName()}" to the ones that are yours.`);
 
 const feedbackBefore = (await ownFeedback()).length;
 

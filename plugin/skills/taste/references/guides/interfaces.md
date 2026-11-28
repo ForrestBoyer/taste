@@ -149,7 +149,7 @@ medium. Read history for one scope with `node scripts/history.mjs <topic>
 
 A profile of an interface area has a playground: a desktop app and a phone
 app built from every settled decision, so the user can try them together.
-The training site shows it on its Playground tab, at `/playground`. See
+The training site shows it under Playground in each instance's tab. See
 [Playground](../playground.md).
 
 Whenever an answer settles a decision or changes a settled one, update the
@@ -160,8 +160,8 @@ Feedback also comes straight from the playground. Right-clicking anything
 there opens a menu with a score from 1 to 10 and Provide feedback, which
 opens a box to type in. Each use is appended to the profile's
 `playground/feedback.jsonl` with the page, the element (name, path, a
-slice of its HTML), the colour scheme and the instance whose page it was
-given on, and that instance's `wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a score is evidence for that
+slice of its HTML), the colour scheme and the instance whose tab it was
+given in, and that instance's `wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a score is evidence for that
 part's topics, and a low one is a reason to ask rounds on that part;
 typed feedback is acted on in the playground before asking more. Find
 the reason as for any answer. Set `handled` to `true` on an entry once it

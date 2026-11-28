@@ -8,6 +8,7 @@
 // carries an answer. The library lives apart from this skill, which holds
 // only the method.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -64,13 +65,22 @@ export function requireLibrary(named) {
 }
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-let namedArea = null;
-let namedProfile = null;
-let namedInstance = null;
+// What is named: the instance, area and profile to work in. A command names
+// them once for its whole run. The site serves every instance at once, so
+// it names them again for each request.
+const forRun = { instance: null, area: null, profile: null };
+const forRequest = new AsyncLocalStorage();
+const named = () => forRequest.getStore() ?? forRun;
 
-// An instance is one agent's training: its own page on its own port, and
-// its own rounds. Its record, kept on this machine and outside the library,
-// says where it trains and where its page is.
+// Does the work with its own instance, area and profile named, whatever is
+// named outside it.
+export function withNamed({ instance, area, profile }, work) {
+  return forRequest.run({ instance: instance ?? null, area: area ?? null, profile: profile ?? null }, work);
+}
+
+// An instance is one agent's training: its own tab on the training site,
+// and its own rounds. Its record, kept on this machine and outside the
+// library, says which library, area and profile it trains in.
 export function instancesDir() {
   return path.join(path.dirname(pointerPath()), 'instances');
 }
@@ -93,47 +103,57 @@ export async function writeInstance(record) {
   await fs.writeFile(instancePath(record.name), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-export async function listInstances() {
-  const files = await fs.readdir(instancesDir()).catch(() => []);
-  return files.filter((file) => file.endsWith('.json')).sort().map((file) => readInstance(file.slice(0, -5)));
+export async function removeInstance(name) {
+  await fs.rm(instancePath(name), { force: true });
 }
 
-// Whether the server of an instance is still running.
-export function isRunning(record) {
-  if (!record?.pid) return false;
-  try {
-    process.kill(record.pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
+// Every instance open on this machine, in the order they were opened, so a
+// tab keeps its place as others come and go.
+export async function listInstances() {
+  const files = await fs.readdir(instancesDir()).catch(() => []);
+  return files.filter((file) => file.endsWith('.json')).map((file) => readInstance(file.slice(0, -5)))
+    .sort((a, b) => (a.openedAt ?? '').localeCompare(b.openedAt ?? '') || a.name.localeCompare(b.name));
 }
 
 // Use this instance for the rest of the run, as --instance names it.
 export function useInstance(name) {
   if (name && !NAME_PATTERN.test(name)) throw new Error(`The instance "${name}" must be lowercase words joined by hyphens.`);
-  namedInstance = name || null;
+  named().instance = name || null;
 }
 
 export function instanceName() {
-  return namedInstance;
+  return named().instance;
 }
 
-// Whether a round or a piece of playground feedback belongs to this run:
-// to the instance it names, or with none named, to no instance.
+// Whether a round or a piece of playground feedback belongs to the
+// instance that is named.
 export function isOwn(item) {
-  return (item.instance ?? null) === namedInstance;
+  return (item.instance ?? null) === named().instance;
 }
 
 // Takes the instance, area, profile and library a command names, and
-// returns the library. What the command leaves out comes from where the
-// instance was last started.
+// returns the library. What the command leaves out comes from the
+// instance's record: where its tab is open.
 export function useNamed(args) {
   useInstance(args.instance);
-  const started = args.instance ? readInstance(args.instance) : null;
-  useArea(args.area ?? started?.area);
-  useProfile(args.profile ?? started?.profile);
-  return requireLibrary(args.library ?? started?.library);
+  const opened = args.instance ? readInstance(args.instance) : null;
+  useArea(args.area ?? opened?.area);
+  useProfile(args.profile ?? opened?.profile);
+  return requireLibrary(args.library ?? opened?.library);
+}
+
+// The same for a command that acts on one instance's rounds, which must
+// name an instance whose tab is open.
+export function useOwn(args) {
+  if (!args.instance) {
+    console.error('Name your instance: --instance <name>. Open its tab first with: node scripts/site.mjs open <name> --area <id>');
+    process.exit(2);
+  }
+  if (!readInstance(args.instance)) {
+    console.error(`No instance "${args.instance}" is open. Open its tab with: node scripts/site.mjs open ${args.instance} --area <id>`);
+    process.exit(2);
+  }
+  return useNamed(args);
 }
 
 // The map of areas: what each covers, the wider areas it is within and the
@@ -192,7 +212,7 @@ export function readAreas(library) {
 // Use this area for the rest of the run, as --area names it.
 export function useArea(name) {
   if (name && !NAME_PATTERN.test(name)) throw new Error(`The area "${name}" must be lowercase words joined by hyphens.`);
-  namedArea = name || null;
+  named().area = name || null;
 }
 
 // The file in the library that names the area training works in.
@@ -203,7 +223,7 @@ export function currentAreaPath(library) {
 // The area to use: the one named on the command line, then TASTE_AREA, then
 // the one the library says is current.
 export function areaName(library) {
-  if (namedArea) return namedArea;
+  if (named().area) return named().area;
   if (process.env.TASTE_AREA) return process.env.TASTE_AREA;
   try {
     const current = readFileSync(currentAreaPath(library), 'utf8').trim();
@@ -253,7 +273,7 @@ export function areaDir(library, id = areaName(library)) {
 // Use this profile for the rest of the run, as --profile names it.
 export function useProfile(name) {
   if (name && !NAME_PATTERN.test(name)) throw new Error(`The profile "${name}" must be lowercase words joined by hyphens.`);
-  namedProfile = name || null;
+  named().profile = name || null;
 }
 
 export function profilesDir(library) {
@@ -268,7 +288,7 @@ export function currentProfilePath(library) {
 // The profile to use: the one named on the command line, then TASTE_PROFILE,
 // then the one the area says is current.
 export function profileName(library) {
-  if (namedProfile) return namedProfile;
+  if (named().profile) return named().profile;
   if (process.env.TASTE_PROFILE) return process.env.TASTE_PROFILE;
   try {
     const current = readFileSync(currentProfilePath(library), 'utf8').trim();
@@ -319,7 +339,7 @@ export async function savePlaygroundFeedback(library, feedback) {
     },
     viewport: Array.isArray(feedback.viewport) ? feedback.viewport.slice(0, 2).map(Number) : [],
     scheme: feedback.scheme === 'dark' ? 'dark' : 'light',
-    ...(namedInstance ? { instance: namedInstance } : {}),
+    ...(named().instance ? { instance: named().instance } : {}),
     handled: false,
   };
   await fs.mkdir(playgroundDir(library), { recursive: true });
@@ -527,8 +547,9 @@ export async function listRounds(library) {
   return Promise.all(folders.map((name) => readRound(library, name, guide)));
 }
 
-// The rounds of this run's instance: the only ones it shows, waits on and
-// marks. Every round is still evidence, so history reads them all.
+// The rounds of the named instance: the only ones its tab shows and its
+// agent waits on and marks. Every round is still evidence, so history
+// reads them all.
 export async function listOwnRounds(library) {
   return (await listRounds(library)).filter(isOwn);
 }
@@ -556,7 +577,7 @@ function firstAnsweredAt(round) {
 }
 
 // Marks answered rounds as processed: recorded and acted on. With no ids,
-// every answered round of this run's instance. Returns the ids it marked.
+// every answered round of the named instance. Returns the ids it marked.
 export async function markProcessed(library, ids = []) {
   const marked = [];
   for (const round of await listOwnRounds(library)) {

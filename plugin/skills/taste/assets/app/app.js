@@ -1,6 +1,10 @@
 const MEDIUM_NAMES = { web: 'Web', ios: 'iOS', android: 'Android', macos: 'macOS', windows: 'Windows', game: 'Game' };
 const POLL_MS = 2000;
 const el = (id) => document.getElementById(id);
+// The instance whose tab this page is, and the address of its own part of
+// the site: its rounds and answers are no other tab's.
+const HERE = window.site.here;
+const api = (rest) => `/${HERE}/api/${rest}`;
 
 let round = null;
 let shown = [];
@@ -15,8 +19,11 @@ let sketches = {};
 let sketchAt = {};
 let viewerIndex = 0;
 // What the user has entered on rounds they stepped away from without
-// submitting, by round id, so it is all there when they come back.
-const DRAFTS_KEY = 'taste-drafts';
+// submitting, by round id, so it is all there when they come back: from
+// another round, or from another tab of the site.
+const DRAFTS_KEY = `taste-drafts:${HERE}`;
+// The round on screen, so coming back from another tab shows it again.
+const AT_KEY = `taste-at:${HERE}`;
 const drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]'));
 
 function entered() {
@@ -613,7 +620,7 @@ function updateSelection() {
 const THUMB_WIDTH = 120;
 const THUMB_MAX_HEIGHT = 150;
 async function showRevisit() {
-  const rounds = await (await fetch('/api/answered')).json().catch(() => []);
+  const rounds = await (await fetch(api('answered'))).json().catch(() => []);
   el('revisit').replaceChildren(...rounds.map((seen) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -677,8 +684,9 @@ function staleVersion(state) {
 }
 
 async function checkVersion() {
+  if (!HERE) return;
   try {
-    const state = await (await fetch(`/api/position?at=${round?.id ?? ''}`)).json();
+    const state = await (await fetch(api(`position?at=${round?.id ?? ''}`))).json();
     if (staleVersion(state) && (!round || untouched())) location.reload();
     // Rounds added since may have put one after this.
     else if (round) updateProgress(state);
@@ -693,8 +701,7 @@ const titleOf = (id) => id.replaceAll('-', ' ').replace(/^./, (first) => first.t
 // The area being trained, with the others to switch to in a list.
 function showArea(state) {
   if (!state?.area) return;
-  // Each agent's page says whose it is, so several open tabs can be told apart.
-  document.title = state.instance ? `${titleOf(state.instance)} · Taste` : 'Taste';
+  document.title = `${titleOf(state.instance)} · Taste`;
   const pick = el('area-pick');
   pick.hidden = false;
   pick.textContent = titleOf(state.area);
@@ -707,7 +714,7 @@ function showArea(state) {
     button.addEventListener('click', async () => {
       showAreas(false);
       if (area.id === state.area) return;
-      await fetch('/api/area', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: area.id }) });
+      await fetch(api('area'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: area.id }) });
       location.reload();
     });
     return button;
@@ -733,7 +740,7 @@ function showProfile(state) {
     button.addEventListener('click', async () => {
       showProfiles(false);
       if (name === state.profile) return;
-      await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+      await fetch(api('profile'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
       location.reload();
     });
     return button;
@@ -752,8 +759,28 @@ function apply(state) {
     location.reload();
     return;
   }
-  if (state.next) renderRound(state.next, state);
-  else showWaiting(state);
+  if (state.next) {
+    renderRound(state.next, state);
+    sessionStorage.setItem(AT_KEY, state.next.id);
+  } else {
+    showWaiting(state);
+    sessionStorage.removeItem(AT_KEY);
+  }
+}
+
+// The page opens on the round it last showed, when that round is still
+// there, and otherwise on the first one waiting. With no tab open there is
+// nothing to ask for: the tab row takes the page to the first that opens.
+async function start() {
+  if (!HERE) {
+    el('waiting').hidden = false;
+    el('waiting-text').textContent = 'No training is open.';
+    el('waiting-detail').textContent = 'A tab appears here as soon as Claude opens one.';
+    return;
+  }
+  const last = sessionStorage.getItem(AT_KEY);
+  if (last) await visit(0, last);
+  if (!round) poll();
 }
 
 let polling = false;
@@ -761,7 +788,7 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
-    const state = await (await fetch('/api/state')).json();
+    const state = await (await fetch(api('state'))).json();
     if (!round) apply(state);
   } finally {
     polling = false;
@@ -781,7 +808,7 @@ async function submit(verdict) {
     feedback: { overall: el('overall-feedback').value, options, sketches, sketchAt },
   };
   el('submit').disabled = true;
-  const response = await fetch(`/api/rounds/${round.id}/answer`, {
+  const response = await fetch(api(`rounds/${round.id}/answer`), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -797,6 +824,8 @@ async function submit(verdict) {
   dropDraft(round.id);
   round = null;
   apply(result);
+  // The tab's count of waiting rounds is one fewer now.
+  window.site.refresh();
   if (!round) poll();
 }
 
@@ -808,7 +837,7 @@ async function visit(step, from = round?.id ?? '') {
   visiting = true;
   try {
     keepDraft();
-    const response = await fetch(`/api/visit?from=${from}&step=${step}`);
+    const response = await fetch(api(`visit?from=${from}&step=${step}`));
     const result = await response.json();
     if (!response.ok) return;
     const waiting = !round;
@@ -1122,4 +1151,4 @@ document.addEventListener('keydown', (event) => {
 
 Promise.all(['/motion-clock.js', '/option-media.js'].map((file) => fetch(file).then((response) => response.text())))
   .then(([clock, media]) => { clockSource = clock; mediaSource = media; })
-  .finally(poll);
+  .finally(start);

@@ -1,0 +1,105 @@
+// The training site: one server on this machine that shows every open
+// instance, each in a tab of its own. Its record, kept beside the
+// instances' records, says where it is. No agent owns it: whoever needs it
+// starts it, and it keeps running after that agent's session ends.
+
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { openSync, readFileSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { pointerPath } from './store.mjs';
+
+const scriptsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Everything the server runs from. The page's own files are read fresh for
+// each request, so a change to them needs no restart.
+const SERVER_FILES = ['server.mjs', 'lib/store.mjs', 'lib/site.mjs', '../references/guides.json'];
+const START_TRIES = 80;
+const TRY_MS = 100;
+
+export function sitePath() {
+  return path.join(path.dirname(pointerPath()), 'site.json');
+}
+
+// What the server prints, since nobody's terminal is attached to it.
+export function siteLogPath() {
+  return path.join(path.dirname(pointerPath()), 'site.log');
+}
+
+export function readSite() {
+  try {
+    return JSON.parse(readFileSync(sitePath(), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export async function writeSite(record) {
+  await fs.mkdir(path.dirname(sitePath()), { recursive: true });
+  await fs.writeFile(sitePath(), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+// A mark of the server's code as it is on disk. A site running older code
+// carries an older mark.
+export function serverCode() {
+  const hash = createHash('sha1');
+  for (const file of SERVER_FILES) hash.update(readFileSync(path.join(scriptsDir, file)));
+  return hash.digest('hex').slice(0, 12);
+}
+
+// What the training site at an address says of itself, or null when there
+// is none there.
+export async function askSite(host, port) {
+  try {
+    const response = await fetch(`http://${host}:${port}/api/site`, { signal: AbortSignal.timeout(1500) });
+    const said = await response.json();
+    return said.taste ? said : null;
+  } catch {
+    return null;
+  }
+}
+
+// The record of the site, when it is running. A process id alone is not
+// trusted: after a restart of the machine another process may have it.
+export async function runningSite() {
+  const record = readSite();
+  if (!record) return null;
+  const said = await askSite(record.host, record.port);
+  return said?.pid === record.pid ? record : null;
+}
+
+// The address of the site, or of one instance's tab on it.
+export function siteAddress(site, instance) {
+  return `http://${site.host}:${site.port}/${instance ? `${instance}/` : ''}`;
+}
+
+export async function stopSite() {
+  const site = await runningSite();
+  if (!site) return false;
+  process.kill(site.pid);
+  for (let tries = 0; tries < START_TRIES && await askSite(site.host, site.port); tries += 1) await sleep(TRY_MS);
+  return true;
+}
+
+// Makes sure the site is running, on the code that is here: starts it when
+// it is not running, and replaces it when it runs older code. Nothing is
+// lost by replacing it, since every answer is in the library and open pages
+// reload themselves. Returns its record.
+export async function ensureSite() {
+  const code = serverCode();
+  let site = await runningSite();
+  if (site?.code === code) return site;
+  if (site) await stopSite();
+  await fs.mkdir(path.dirname(sitePath()), { recursive: true });
+  const log = openSync(siteLogPath(), 'a');
+  spawn(process.execPath, [path.join(scriptsDir, 'server.mjs')], { detached: true, stdio: ['ignore', log, log] }).unref();
+  for (let tries = 0; tries < START_TRIES; tries += 1) {
+    await sleep(TRY_MS);
+    site = await runningSite();
+    if (site?.code === code) return site;
+  }
+  throw new Error(`The training site did not start. See ${siteLogPath()}.`);
+}

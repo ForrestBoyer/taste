@@ -62,7 +62,7 @@
       viewport: [innerWidth, innerHeight],
       scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
     };
-    const response = await fetch('/api/playground/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const response = await fetch(`/${location.pathname.split('/')[1]}/api/playground/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     menu.innerHTML = `<div class="done">${response && response.ok ? 'Sent' : 'Could not send'}</div>`;
     setTimeout(close, response && response.ok ? 700 : 1800);
   }

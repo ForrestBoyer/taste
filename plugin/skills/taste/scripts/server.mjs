@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Serves the taste trial page and records answers into the library.
-// Usage: node server.mjs [--instance <name>] [--port <n>] [--host 127.0.0.1] [--library <dir>] [--area <id>] [--profile <name>]
-// Started with --instance, it is that agent's own page: it shows only that
-// instance's rounds, keeps its own area and profile whatever the library's
-// current pointers say, and takes a port of its own, the one it had last
-// time when that is free. Several run side by side without sharing.
+// The training site: serves every open instance, each in a tab of its own
+// at /<instance>/, and records answers into each one's library.
+// Usage: node server.mjs [--port <n>] [--host 127.0.0.1]
+// Agents do not run this themselves: `site.mjs open` starts it when it is
+// not running. It takes the port it had last time when that is free, so a
+// page left open still works, and otherwise the first free one.
 
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
@@ -13,51 +13,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
-  visitOrder, loadSketchStrokes,
-  savePlaygroundFeedback, useProfile, profileName, profilesDir, currentProfilePath,
-  useArea, areaName, areaChain, readAreas, currentAreaPath, guideName, roundMediaPath, MEDIA_TYPES,
-  useNamed, instanceName, isOwn, readInstance, writeInstance, isRunning } from './lib/store.mjs';
+  visitOrder, loadSketchStrokes, isPending, roundsDir,
+  savePlaygroundFeedback, profileName, profilesDir,
+  areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
+  withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances } from './lib/store.mjs';
+import { askSite, readSite, serverCode, writeSite } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    instance: { type: 'string' },
     port: { type: 'string' },
     host: { type: 'string', default: '127.0.0.1' },
-    library: { type: 'string' },
-    area: { type: 'string' },
-    profile: { type: 'string' },
   },
 });
 const FIRST_PORT = 4747;
 const PORTS_TO_TRY = 50;
-const lastRun = args.instance ? readInstance(args.instance) : null;
-if (isRunning(lastRun)) {
-  console.error(`The instance "${args.instance}" is already running at http://${lastRun.host}:${lastRun.port} (process ${lastRun.pid}). Use that page, stop it first, or name another instance.`);
-  process.exit(2);
-}
-const library = useNamed(args);
-// Fail at the start, not on the first request, when the area is unknown.
-areaChain(library);
-// An instance, or a server started on one area or profile, keeps its own
-// place and never moves the library's current pointers.
-const keepsOwnArea = Boolean(args.instance || args.area);
-const keepsOwnProfile = Boolean(keepsOwnArea || args.profile);
 const shownHost = args.host === '0.0.0.0' ? 'localhost' : args.host;
-
-async function recordInstance(port) {
-  if (!args.instance) return;
-  await writeInstance({ name: args.instance, library, area: areaName(library), profile: profileName(library), host: shownHost, port, pid: process.pid, startedAt: new Date().toISOString() });
-}
+// The mark of the code this server was started from.
+const CODE = serverCode();
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/app');
 const staticFiles = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/site-tabs.js': ['site-tabs.js', 'text/javascript; charset=utf-8'],
   '/motion-clock.js': ['motion-clock.js', 'text/javascript; charset=utf-8'],
   '/option-media.js': ['option-media.js', 'text/javascript; charset=utf-8'],
-  '/playground': ['playground.html', 'text/html; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
+// The two pages every tab has, by what follows the instance in the address.
+const pages = { '/': 'index.html', '/playground': 'playground.html' };
 // The playground: every settled decision used together in one desktop and
 // one mobile app. It is built from the taste, so it lives in the library.
 const NO_PLAYGROUND = '<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px system-ui;color:#8e8e93;background:Canvas">Nothing here yet. It fills in as decisions settle.';
@@ -74,21 +57,21 @@ const VERSION = String(Date.now());
 // An option that uses media from its round's folder names each file alone,
 // as it would opened from disk. A base address makes those names resolve
 // here; options without media get none, so their own links are untouched.
-function withMediaBase(html, roundId) {
-  const base = `<base href="/media/${areaName(library)}/${profileName(library)}/${roundId}/">`;
+function withMediaBase(library, html, roundId) {
+  const base = `<base href="/${instanceName()}/media/${areaName(library)}/${profileName(library)}/${roundId}/">`;
   const head = html.match(/<head[^>]*>/i);
   if (!head) return base + html;
   const at = head.index + head[0].length;
   return html.slice(0, at) + base + html.slice(at);
 }
 
-async function roundForPage(round) {
+async function roundForPage(library, round) {
   const full = await loadRoundWithHtml(library, round);
   if (!full.media) return full;
   return {
     ...full,
-    options: full.options.map((option) => ({ ...option, html: withMediaBase(option.html, round.id) })),
-    ...(full.tester ? { tester: { ...full.tester, html: withMediaBase(full.tester.html, round.id) } } : {}),
+    options: full.options.map((option) => ({ ...option, html: withMediaBase(library, option.html, round.id) })),
+    ...(full.tester ? { tester: { ...full.tester, html: withMediaBase(library, full.tester.html, round.id) } } : {}),
   };
 }
 
@@ -125,13 +108,49 @@ async function sendMedia(request, response, file) {
   return createReadStream(file, { start, end }).pipe(response);
 }
 
-// The rounds this server shows: its own instance's and no other's.
-async function ownRounds() {
+// The rounds a tab shows: its own instance's and no other's.
+async function ownRounds(library) {
   return (await listRounds(library)).filter(isOwn);
 }
 
-async function state(id, step = 0, withRound = true) {
-  const rounds = await ownRounds();
+// Every open tab asks how many rounds wait in every tab, every few
+// seconds, and two instances may train in one profile. The rounds of a
+// profile are read once for all who ask within a second.
+const KEEP_MS = 1000;
+const recentRounds = new Map();
+function roundsLately(library) {
+  const key = roundsDir(library);
+  const kept = recentRounds.get(key);
+  if (kept && Date.now() - kept.at < KEEP_MS) return kept.rounds;
+  const rounds = listRounds(library);
+  recentRounds.set(key, { at: Date.now(), rounds });
+  return rounds;
+}
+
+const namesOf = (record) => ({ instance: record.name, area: record.area, profile: record.profile });
+
+// The tabs of the site: every open instance, with how many of its rounds
+// wait. A tab whose rounds cannot be read has no count; its own page says
+// what is wrong.
+async function tabs() {
+  return Promise.all((await listInstances()).map(async (record) => ({
+    name: record.name,
+    area: record.area,
+    profile: record.profile,
+    pending: await withNamed(namesOf(record), async () => (await roundsLately(record.library)).filter((round) => isOwn(round) && isPending(round)).length).catch(() => null),
+  })));
+}
+
+// A page of the site, carrying the tabs as they are now so the row is
+// drawn with the page and not a moment after it.
+async function sitePage(file) {
+  const html = await fs.readFile(path.join(appDir, file), 'utf8');
+  const open = JSON.stringify(await tabs()).replaceAll('<', '\\u003c');
+  return html.replace('<head>', `<head>\n  <script>window.siteTabs = ${open};</script>`);
+}
+
+async function state(library, id, step = 0, withRound = true) {
+  const rounds = await ownRounds(library);
   const pending = pendingQueue(rounds);
   const order = visitOrder(rounds);
   const answered = rounds.length - pending.length;
@@ -148,17 +167,17 @@ async function state(id, step = 0, withRound = true) {
     areas: readAreas(library).map((area) => ({ id: area.id, about: area.about })),
     guide: guideName(library),
     profile: profileName(library),
-    profiles: await profileNames(),
+    profiles: await profileNames(library),
     pending: pending.length,
     answered,
     before: at > 0,
     // After the last answered round comes the wait for new ones.
     after: at < order.length - 1 || at < first,
-    next: round && withRound ? { ...(await roundForPage(round)), strokes: await loadSketchStrokes(library, round) } : null,
+    next: round && withRound ? { ...(await roundForPage(library, round)), strokes: await loadSketchStrokes(library, round) } : null,
   };
 }
 
-async function profileNames() {
+async function profileNames(library) {
   const entries = await fs.readdir(profilesDir(library), { withFileTypes: true }).catch(() => []);
   return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 }
@@ -183,122 +202,155 @@ function send(response, status, body, type = 'application/json; charset=utf-8') 
   response.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
 }
 
+function redirect(response, to) {
+  response.writeHead(302, { location: to, 'cache-control': 'no-store' });
+  response.end();
+}
+
+// What one tab serves, with its instance, area and profile named: `rest`
+// is the address after the instance.
+async function serveInstance(request, response, url, record, rest) {
+  const { library } = record;
+  const get = request.method === 'GET';
+  if (get && pages[rest]) return send(response, 200, await sitePage(pages[rest]), 'text/html; charset=utf-8');
+  const playgroundMatch = rest.match(/^\/playground\/([a-z0-9-]+\.(html|css|js|svg))$/);
+  if (get && playgroundMatch) {
+    const file = await fs.readFile(path.join(playgroundDir(library), playgroundMatch[1])).catch((error) => {
+      if (error.code === 'ENOENT' && playgroundMatch[2] === 'html') return NO_PLAYGROUND;
+      throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
+    });
+    // Every playground page takes feedback: right-click anything on it.
+    // The theme is set before anything is drawn, so a dark page never
+    // shows a light frame first.
+    const page = playgroundMatch[2] === 'html' ? `${String(file).replace(/<head>/i, `<head>${THEME_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
+    return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
+  }
+  // A round's own pictures, video and sound, for its options to use. The
+  // address names the area and profile the round is in, so it still works
+  // after the tab moves to another.
+  const mediaMatch = rest.match(/^\/media\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([^/]+)$/);
+  if ((get || request.method === 'HEAD') && mediaMatch) {
+    const [, area, profile, roundId, name] = mediaMatch;
+    const file = withNamed({ instance: record.name, area, profile }, () => roundMediaPath(library, roundId, decodeURIComponent(name)));
+    if (!file) return send(response, 404, { error: 'Not found' });
+    return sendMedia(request, response, file);
+  }
+  if (get && rest === '/api/state') return send(response, 200, await state(library));
+  // The rounds the user can still go back to, each with one option to
+  // picture it by: the one they chose, or else the first they were shown.
+  if (get && rest === '/api/answered') {
+    const rounds = visitOrder(await ownRounds(library)).filter((round) => round.answer);
+    return send(response, 200, await Promise.all(rounds.map(async (round) => {
+      const full = await roundForPage(library, round);
+      const picked = round.answer.chosen?.[0] ?? round.answer.shownOrder?.[0];
+      const option = full.options.find((candidate) => candidate.id === picked) ?? full.options[0];
+      return {
+        id: round.id,
+        subject: round.subject ?? round.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '',
+        answered: round.answer.verdict === 'chosen' ? round.answer.chosen.map((id) => full.options.find((o) => o.id === id)?.label ?? id).join(', ') : round.answer.verdict === 'none' ? 'None' : 'Skipped',
+        viewport: full.viewport,
+        stacked: round.stacked ?? 1,
+        html: option.html,
+      };
+    })));
+  }
+  // Where a round stands, without the round itself: the page asks often.
+  if (get && rest === '/api/position') return send(response, 200, await state(library, url.searchParams.get('at') || null, 0, false));
+  // The round before or after the one on screen, or with a step of 0 that
+  // round again. Nothing is changed.
+  if (get && rest === '/api/visit') {
+    const step = { '-1': -1, 0: 0 }[url.searchParams.get('step')] ?? 1;
+    return send(response, 200, await state(library, url.searchParams.get('from') || null, step));
+  }
+  const answerMatch = rest.match(/^\/api\/rounds\/([a-z0-9-]+)\/answer$/);
+  if (request.method === 'POST' && answerMatch) {
+    // A tab answers only its own instance's rounds.
+    if (!(await ownRounds(library)).some((round) => round.id === answerMatch[1])) throw Object.assign(new Error(`No round "${answerMatch[1]}"`), { status: 404 });
+    const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
+    recentRounds.clear();
+    console.log(`${record.name}: answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
+    // On to the round after this one, which for a new answer is the next
+    // one waiting.
+    return send(response, 200, await state(library, answerMatch[1], 1));
+  }
+  // Train in another area, or another profile of the area. It moves this
+  // instance and nothing else: its record changes, so its agent's scripts
+  // follow, and the library's own current area and profile stay as they
+  // are.
+  if (request.method === 'POST' && rest === '/api/area') {
+    const { name } = await readBody(request);
+    if (!readAreas(library).some((area) => area.id === name)) throw Object.assign(new Error(`No area "${name}"`), { status: 404 });
+    // The profile is the new area's own current one.
+    const profile = withNamed({ instance: record.name, area: name }, () => profileName(library));
+    await writeInstance({ ...record, area: name, profile });
+    console.log(`${record.name}: area ${name}`);
+    return send(response, 200, { ok: true });
+  }
+  if (request.method === 'POST' && rest === '/api/profile') {
+    const { name } = await readBody(request);
+    if (!(await profileNames(library)).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
+    await writeInstance({ ...record, profile: name });
+    console.log(`${record.name}: profile ${name}`);
+    return send(response, 200, { ok: true });
+  }
+  if (request.method === 'POST' && rest === '/api/playground/feedback') {
+    const entry = await savePlaygroundFeedback(library, await readBody(request));
+    console.log(`${record.name}: playground feedback (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
+    return send(response, 200, { ok: true });
+  }
+  return send(response, 404, { error: 'Not found' });
+}
+
 const server = http.createServer(async (request, response) => {
-  const { pathname } = new URL(request.url, 'http://localhost');
+  const url = new URL(request.url, 'http://localhost');
+  const { pathname } = url;
+  const get = request.method === 'GET';
   try {
-    if (request.method === 'GET' && staticFiles[pathname]) {
+    if (get && staticFiles[pathname]) {
       const [file, type] = staticFiles[pathname];
       return send(response, 200, await fs.readFile(path.join(appDir, file)), type);
     }
-    const playgroundMatch = pathname.match(/^\/playground\/([a-z0-9-]+\.(html|css|js|svg))$/);
-    if (request.method === 'GET' && playgroundMatch) {
-      const file = await fs.readFile(path.join(playgroundDir(library), playgroundMatch[1])).catch((error) => {
-        if (error.code === 'ENOENT' && playgroundMatch[2] === 'html') return NO_PLAYGROUND;
-        throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
-      });
-      // Every playground page takes feedback: right-click anything on it.
-      // The theme is set before anything is drawn, so a dark page never
-      // shows a light frame first.
-      const page = playgroundMatch[2] === 'html' ? `${String(file).replace(/<head>/i, `<head>${THEME_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
-      return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
+    // What the site says of itself: that it is the training site, which
+    // process it is, and its tabs.
+    if (get && pathname === '/api/site') return send(response, 200, { taste: true, pid: process.pid, version: VERSION, tabs: await tabs() });
+    // The site's own address leads to a tab: the first with rounds
+    // waiting, or else the first. With no tab open, the page says so.
+    if (get && pathname === '/') {
+      const open = await tabs();
+      const first = open.find((tab) => tab.pending) ?? open[0];
+      if (first) return redirect(response, `/${first.name}/`);
+      return send(response, 200, await sitePage('index.html'), 'text/html; charset=utf-8');
     }
-    // A round's own pictures, video and sound, for its options to use.
-    const mediaMatch = pathname.match(/^\/media\/([a-z0-9-]+)\/([a-z0-9-]+)\/([a-z0-9-]+)\/([^/]+)$/);
-    if ((request.method === 'GET' || request.method === 'HEAD') && mediaMatch) {
-      const [, area, profile, roundId, name] = mediaMatch;
-      const file = area === areaName(library) && profile === profileName(library) ? roundMediaPath(library, roundId, decodeURIComponent(name)) : null;
-      if (!file) return send(response, 404, { error: 'Not found' });
-      return await sendMedia(request, response, file);
+    const [, name, rest] = pathname.match(/^\/([a-z0-9-]+)(\/.*)?$/) ?? [];
+    const record = name ? readInstance(name) : null;
+    if (!record) {
+      // A page of a tab that has closed leads back to the ones that are open.
+      if (get && name && pages[rest ?? '/']) return redirect(response, '/');
+      return send(response, 404, { error: 'Not found' });
     }
-    if (request.method === 'GET' && pathname === '/api/state') {
-      return send(response, 200, await state());
-    }
-    // The rounds the user can still go back to, each with one option to
-    // picture it by: the one they chose, or else the first they were shown.
-    if (request.method === 'GET' && pathname === '/api/answered') {
-      const rounds = visitOrder(await ownRounds()).filter((round) => round.answer);
-      return send(response, 200, await Promise.all(rounds.map(async (round) => {
-        const full = await roundForPage(round);
-        const picked = round.answer.chosen?.[0] ?? round.answer.shownOrder?.[0];
-        const option = full.options.find((candidate) => candidate.id === picked) ?? full.options[0];
-        return {
-          id: round.id,
-          subject: round.subject ?? round.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '',
-          answered: round.answer.verdict === 'chosen' ? round.answer.chosen.map((id) => full.options.find((o) => o.id === id)?.label ?? id).join(', ') : round.answer.verdict === 'none' ? 'None' : 'Skipped',
-          viewport: full.viewport,
-          stacked: round.stacked ?? 1,
-          html: option.html,
-        };
-      })));
-    }
-    // Where a round stands, without the round itself: the page asks often.
-    if (request.method === 'GET' && pathname === '/api/position') {
-      const at = new URL(request.url, 'http://localhost').searchParams.get('at');
-      return send(response, 200, await state(at || null, 0, false));
-    }
-    // The round before or after the one on screen. Nothing is changed.
-    if (request.method === 'GET' && pathname === '/api/visit') {
-      const query = new URL(request.url, 'http://localhost').searchParams;
-      const step = { '-1': -1, 0: 0 }[query.get('step')] ?? 1;
-      return send(response, 200, await state(query.get('from') || null, step));
-    }
-    const answerMatch = pathname.match(/^\/api\/rounds\/([a-z0-9-]+)\/answer$/);
-    if (request.method === 'POST' && answerMatch) {
-      const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
-      console.log(`answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
-      // On to the round after this one, which for a new answer is the next
-      // one waiting.
-      return send(response, 200, await state(answerMatch[1], 1));
-    }
-    // Train in another area. A server that keeps its own place switches
-    // only itself; otherwise the choice is kept in the library, so the
-    // scripts follow it too.
-    if (request.method === 'POST' && pathname === '/api/area') {
-      const { name } = await readBody(request);
-      if (!readAreas(library).some((area) => area.id === name)) throw Object.assign(new Error(`No area "${name}"`), { status: 404 });
-      if (keepsOwnArea) useArea(name);
-      else await fs.writeFile(currentAreaPath(library), `${name}\n`);
-      // The profile is the new area's own.
-      useProfile(null);
-      await recordInstance(server.address().port);
-      console.log(`area ${name}`);
-      return send(response, 200, await state());
-    }
-    // Train in another profile of the area, kept in the library likewise.
-    if (request.method === 'POST' && pathname === '/api/profile') {
-      const { name } = await readBody(request);
-      if (!(await profileNames()).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
-      if (keepsOwnProfile) useProfile(name);
-      else {
-        await fs.writeFile(currentProfilePath(library), `${name}\n`);
-        useProfile(null);
-      }
-      await recordInstance(server.address().port);
-      console.log(`profile ${name}`);
-      return send(response, 200, await state());
-    }
-    if (request.method === 'POST' && pathname === '/api/playground/feedback') {
-      const entry = await savePlaygroundFeedback(library, await readBody(request));
-      console.log(`playground feedback (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
-      return send(response, 200, { ok: true });
-    }
-    send(response, 404, { error: 'Not found' });
+    if (!rest) return redirect(response, `/${name}/`);
+    return await withNamed(namesOf(record), () => serveInstance(request, response, url, record, rest));
   } catch (error) {
     if (!error.status) console.error(error);
     send(response, error.status ?? 500, { error: error.message });
   }
 });
 
-// The port asked for, or else the first free one: the port this instance
-// had last time, so a page left open still works, then upward from the
-// first.
+// The port asked for, or else the first free one: the port the site had
+// last time, so a page left open still works, then upward from the first.
 const candidates = args.port
   ? [Number(args.port)]
-  : [...new Set([lastRun?.port, ...Array.from({ length: PORTS_TO_TRY }, (_, index) => FIRST_PORT + index)].filter(Boolean))];
+  : [...new Set([readSite()?.port, ...Array.from({ length: PORTS_TO_TRY }, (_, index) => FIRST_PORT + index)].filter(Boolean))];
 
 function listen(at = 0) {
-  server.once('error', (error) => {
+  server.once('error', async (error) => {
     if (error.code !== 'EADDRINUSE') throw error;
+    // Two agents may start the site at the same moment. The one that finds
+    // the other already there leaves it to serve.
+    if (await askSite(shownHost, candidates[at])) {
+      console.log(`The training site is already running at http://${shownHost}:${candidates[at]}`);
+      process.exit(0);
+    }
     if (at + 1 < candidates.length) return listen(at + 1);
     console.error(args.port ? `Port ${args.port} is in use. Leave --port out to take a free one.` : `No free port from ${FIRST_PORT} to ${FIRST_PORT + PORTS_TO_TRY - 1}.`);
     process.exit(2);
@@ -308,11 +360,7 @@ function listen(at = 0) {
 server.once('listening', async () => {
   server.removeAllListeners('error');
   const { port } = server.address();
-  await recordInstance(port);
+  await writeSite({ host: shownHost, port, pid: process.pid, code: CODE, startedAt: new Date().toISOString() });
   console.log(`Taste training at http://${shownHost}:${port}`);
-  if (args.instance) console.log(`Instance: ${args.instance}`);
-  console.log(`Library: ${library}`);
-  console.log(`Area: ${areaName(library)}`);
-  console.log(`Profile: ${profileName(library)}`);
 });
 listen();

@@ -37,7 +37,6 @@ import { parseArgs } from 'node:util';
 import {
   areaChain, areaDir, areaName, areasDir, areasPath, currentAreaPath, currentProfilePath, findLibrary, GUIDES, guideName,
   pointerPath, profilesDir, readAreas, requireLibrary, useArea, validateAreas, WIDEST_AREA,
-  listInstances, isRunning,
 } from './lib/store.mjs';
 
 const PARTS = ['rounds', 'notes', 'preferences', 'playground'];
@@ -298,12 +297,6 @@ if (command === 'where') {
   } else {
     fail('Usage: node library.mjs profile list | new <name> | use <name> [--area <id>]');
   }
-} else if (command === 'instance') {
-  if (target !== 'list') fail('Usage: node library.mjs instance list');
-  const records = await listInstances();
-  console.log(records.length
-    ? records.map((record) => `${isRunning(record) ? '*' : ' '} ${record.name} — ${isRunning(record) ? `http://${record.host}:${record.port}` : 'stopped'}, area ${record.area}, profile ${record.profile}, ${record.library}`).join('\n')
-    : 'No instance has been started on this machine.');
 } else if (command === 'sync') {
   const library = requireLibrary(args.library);
   await writeSkill(library, await nameOf(library));
@@ -325,5 +318,5 @@ if (command === 'where') {
   execFileSync('zip', ['-qr', `${name}.zip`, name], { cwd: dist });
   console.log(`Built ${path.join(dist, `${name}.zip`)}`);
 } else {
-  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | area list|new|use | profile list|new|use | instance list | reset --confirm <name> | sync | bundle');
+  fail('Usage: node library.mjs where | init <folder> [--name <name>] | use <library> | area list|new|use | profile list|new|use | reset --confirm <name> | sync | bundle');
 }

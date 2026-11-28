@@ -15,6 +15,7 @@
   --well-strong: rgba(24, 24, 27, .12);
   --radius: 8px;
   --tabs-h: 38px;
+  --instances-h: 34px;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -47,7 +48,7 @@ textarea, input { user-select: text; -webkit-user-select: text; }
 
 /* A round fills the window: a slim bar above and below, and the options
    given all the space between them. */
-.round { height: calc(100vh - var(--tabs-h)); display: flex; flex-direction: column; }
+.round { height: calc(100vh - var(--tabs-h) - var(--instances-h)); display: flex; flex-direction: column; }
 .round[hidden] { display: none; }
 
 .top { padding: 14px 20px 10px; text-align: center; }
@@ -242,6 +243,18 @@ button.icon:disabled { opacity: .3; pointer-events: none; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* One tab for each agent's training: fitted cells between hairlines, the
+   first flush with the left edge and the current one filled edge to edge.
+   More tabs than fit scroll sideways; a tab never shrinks or wraps. */
+.instance-tabs { height: var(--instances-h); display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); background: var(--surface); }
+.instance-tabs[hidden] { display: none; }
+.instance-tabs::-webkit-scrollbar { display: none; }
+.instance-tabs a { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-right: 1px solid var(--line); font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.instance-tabs a:hover { color: var(--text); }
+.instance-tabs a[aria-current="page"] { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* How many rounds wait in a tab. */
+.instance-tabs .count { min-width: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; color: var(--mark); background: var(--mark-tint); }
 
 /* Training and Playground: fitted cells between hairlines, the current one
    filled edge to edge, in the page's neutral colours. */
