@@ -230,6 +230,8 @@ session; a cloud session only designs from an installed library.
 
 2. Run `node scripts/history.mjs` to see what is already covered, and choose
    where to work from the [topic map](#topic-map) or the area the user named.
+   A batch holds both kinds of round: ones about a component, and
+   [idea rounds](#idea-rounds) that isolate one of the ideas.
 
 3. Write a batch of three to five rounds as described in
    [Rounds](references/rounds.md) and [Designing rounds](#designing-rounds).
@@ -306,13 +308,15 @@ building on earlier choices.
 - **Go broad first.** Start with whole screens that show a complete new
   set of specifics together, then the parts, as in the first profile.
 
-### Debriefing with idea rounds
+### Idea rounds
 
 An idea round isolates one idea from `ideas/why.md` instead of one
 component. It checks that the idea is the user's own, and draws out their
-words for it. Run a batch as a debrief when a profile has settled enough
-to have ideas worth checking, before a later profile is started, and now
-and then during ordinary training.
+words for it. Idea rounds are an ordinary part of training, not a separate
+activity: once a profile has ideas in `why.md`, every batch mixes some idea
+rounds in among the component rounds. Favour ideas that are read rather
+than said, that rest on few choices, or that the latest answers bear on.
+Before a later profile is started, run a fuller batch as a debrief.
 
 - **Make the idea the only variable.** Show a board of several things
   that differ a lot from each other, such as a list, a chart, a form and a
