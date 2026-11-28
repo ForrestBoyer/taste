@@ -215,6 +215,11 @@ session; a cloud session only designs from an installed library.
    give the user `http://127.0.0.1:4747`. It serves the library described in
    [Where training runs](#where-training-runs). The site is the only place
    the user answers; never open round pages in a browser pane they can see.
+   Anything you need from the user goes on the site as a round, including
+   "should I ask about this too?": make the round instead of asking. Chat
+   is for telling them what the answers showed and may repeat a question,
+   but the work never waits on a reply in chat. If nothing is pending on
+   the site, you have left them with nothing to do.
    Check your own pages off screen with headless browser screenshots. Its
    Playground tab, at `/playground`, shows the library's playground: a
    desktop app and a phone app built from every settled decision, so the
@@ -250,9 +255,10 @@ session; a cloud session only designs from an installed library.
    so they can correct a misreading in chat. For each answer, work out the
    reason: what made the chosen option good and the others bad. If a reason
    in `why.md` explains it, the answer is more evidence for that reason. If
-   none does and the user gave no reason, ask them in chat in one short
-   question, offering your best guess for them to confirm or correct; a
-   corrected guess is the most valuable thing a session produces. Don't ask
+   none does and the user gave no reason, say your best guess in chat in
+   one short line for them to confirm or correct, and go on with it marked
+   as read; a corrected guess is the most valuable thing a session
+   produces. If the work depends on the reason, put it to them as a round. Don't ask
    about every round: ask when the reason is new or the choice surprised
    you. Write the reason in the note, marked as said by the user or read
    from the choice.
