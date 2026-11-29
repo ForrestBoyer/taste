@@ -7,6 +7,7 @@ import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
   useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, withNamed, areaName, profileName,
+  consolidatedAt, stampConsolidated, sinceConsolidated,
 } from '../lib/store.mjs';
 
 const interfaces = GUIDES.interfaces;
@@ -325,4 +326,36 @@ test('the site names an instance for each request without disturbing the others'
   assert.deepEqual(await Promise.all([own('kitchen'), own('garden')]), [['2026-01-01-001-toggle'], ['2026-01-01-002-garden']]);
   // Outside a request nothing is named.
   assert.deepEqual((await listOwnRounds(library)).map((round) => round.id), []);
+});
+
+test('an ideas file remembers when it was consolidated', () => {
+  const ideas = '---\nevidence:\n  - one/2026-01-01-001-toggle\n---\n\n# Ideas\n';
+  assert.equal(consolidatedAt(ideas), null);
+  const first = stampConsolidated(ideas, '2026-02-01T10:00:00.000Z');
+  assert.equal(consolidatedAt(first), '2026-02-01T10:00:00.000Z');
+  assert.match(first, /evidence:\n  - one\/2026-01-01-001-toggle/);
+  const second = stampConsolidated(first, '2026-03-01T10:00:00.000Z');
+  assert.equal(consolidatedAt(second), '2026-03-01T10:00:00.000Z');
+  assert.equal(second.match(/consolidated:/g).length, 1);
+  assert.equal(consolidatedAt(stampConsolidated('# Ideas\n', '2026-02-01T10:00:00.000Z')), '2026-02-01T10:00:00.000Z');
+  assert.equal(consolidatedAt('# Ideas\n\nconsolidated: never\n'), null);
+});
+
+test('an area counts what it has gained since it was consolidated, in every profile', async () => {
+  const answered = (at) => ({ answeredAt: at, verdict: 'skipped', chosen: [], scores: {}, feedback: { overall: '', options: {} } });
+  const library = await libraryWith(sampleRound({ answer: answered('2026-01-02T09:00:00.000Z') }));
+  const area = path.join(library, 'areas', 'interfaces');
+  const later = path.join(area, 'profiles', 'two', 'rounds', '2026-02-10-001-toggle');
+  await fs.mkdir(later, { recursive: true });
+  await fs.writeFile(path.join(later, 'round.json'), JSON.stringify(sampleRound({ id: '2026-02-10-001-toggle', answer: answered('2026-02-10T09:00:00.000Z') })));
+  const waiting = path.join(area, 'profiles', 'two', 'rounds', '2026-02-11-002-toggle');
+  await fs.mkdir(waiting, { recursive: true });
+  await fs.writeFile(path.join(waiting, 'round.json'), JSON.stringify(sampleRound({ id: '2026-02-11-002-toggle' })));
+  await fs.mkdir(path.join(area, 'profiles', 'one', 'notes'), { recursive: true });
+  await fs.writeFile(path.join(area, 'profiles', 'one', 'notes', '2026-01-05-early.md'), '---\ndate: 2026-01-05\n---\n\n> Early.\n');
+  await fs.writeFile(path.join(area, 'profiles', 'one', 'notes', '2026-02-12-late.md'), '---\ndate: 2026-02-12\n---\n\n> Late.\n');
+  assert.deepEqual(await sinceConsolidated(library, 'interfaces'), { consolidated: null, rounds: 2, notes: 2 });
+  await fs.writeFile(path.join(area, 'ideas.md'), stampConsolidated('# Ideas\n', '2026-02-01T10:00:00.000Z'));
+  assert.deepEqual(await sinceConsolidated(library, 'interfaces'), { consolidated: '2026-02-01T10:00:00.000Z', rounds: 1, notes: 1 });
+  assert.deepEqual(await sinceConsolidated(library, 'recipes'), { consolidated: null, rounds: 0, notes: 0 });
 });

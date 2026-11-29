@@ -48,6 +48,7 @@ predicts what they will choose for something no round has shown.
 
 ```markdown
 ---
+consolidated: 2026-01-05T09:30:00.000Z
 evidence:
   - one/notes/2026-01-04-map-labels
   - one/2026-01-03-012-legend-place
@@ -86,6 +87,9 @@ else.
 - ...
 ```
 
+- `consolidated` is when the area was last
+  [consolidated](../SKILL.md#consolidate). `consolidate.mjs` writes it;
+  an area never consolidated has none.
 - `evidence` cites rounds and notes of the area's own profiles as
   `<profile>/<round>` and `<profile>/notes/<name>`, and those of a
   narrower area with the area first, as `<area>/<profile>/<round>`.

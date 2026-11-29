@@ -27,6 +27,15 @@ on the training site, one local address shared by every agent that is
 training, and gives you the tab's address. Training needs that local site,
 so it runs on a machine you sit at.
 
+## See what it has learned
+
+Ask for a taste report. It shows the ideas that decide the most of what
+gets made, each with a working example beside what it rules out, and how
+much evidence each area has. As rounds and notes add up, the skill
+consolidates each area: it reads all of the evidence again and rewrites
+what it learned as one current understanding, then asks about what it
+could not settle and makes a new report.
+
 ## Use your taste elsewhere
 
 A library is itself an installable plugin and skill. Push it to its own

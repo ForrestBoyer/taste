@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   areaChain, areaDir, areaName, areasDir, areasPath, currentAreaPath, currentProfilePath, findLibrary, GUIDES, guideName,
-  pointerPath, profilesDir, readAreas, requireLibrary, useArea, validateAreas, WIDEST_AREA,
+  pointerPath, profilesDir, readAreas, reportDir, requireLibrary, useArea, validateAreas, WIDEST_AREA,
 } from './lib/store.mjs';
 
 const PARTS = ['rounds', 'notes', 'preferences', 'playground'];
@@ -146,6 +146,7 @@ async function emptyArea(library, id) {
 // An empty library: the widest area alone, with nothing learned in it.
 async function emptyParts(library) {
   await fs.rm(areasDir(library), { recursive: true, force: true });
+  await fs.rm(reportDir(library), { recursive: true, force: true });
   await writeAreas(library, [{ id: WIDEST_AREA, about: WIDEST_ABOUT }]);
   await emptyArea(library, WIDEST_AREA);
   await fs.writeFile(currentAreaPath(library), `${WIDEST_AREA}\n`);
@@ -266,7 +267,7 @@ if (command === 'where') {
   const rounds = await countAcross(library, 'rounds', (entry) => !entry.startsWith('.'));
   const notes = await countAcross(library, 'notes', (entry) => entry.endsWith('.md'));
   if (args.confirm !== name) {
-    fail(`This would empty the taste library "${name}" at ${library}:\n  ${areas.length} area(s) (${areas.join(', ')}), with every idea and every profile in them: ${rounds} rounds, ${notes} notes, every preference and playground.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
+    fail(`This would empty the taste library "${name}" at ${library}:\n  ${areas.length} area(s) (${areas.join(', ')}), with every idea and every profile in them: ${rounds} rounds, ${notes} notes, every preference and playground, and the report.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
   }
   const tag = `before-reset-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
   await emptyParts(library);

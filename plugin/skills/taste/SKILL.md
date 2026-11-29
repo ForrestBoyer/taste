@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to improve existing work by putting each of its parts up against alternatives, to condense what the sessions show, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
+description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to improve existing work by putting each of its parts up against alternatives, to condense what the sessions show, to consolidate everything an area has learned into one current understanding, to report what a library has learned with an example of each idea, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
 ---
 
 # Taste
@@ -22,7 +22,8 @@ those ideas first.
 ## The skill and the taste
 
 This skill is the method: how rounds are made and shown, how answers are
-read, how they are sorted and condensed, and how things are made from them.
+read, how they are sorted, condensed and consolidated, how what was learned
+is reported, and how things are made from them.
 It holds nothing about any one person. Everything about a person's taste
 lives in their taste library, a separate folder with its own Git repository.
 
@@ -230,6 +231,8 @@ it. Paths below are inside the library:
   context. See [Condensed preferences](references/preferences.md).
 - `areas/<area>/profiles/<name>/playground/` — where the area's guide has
   one, everything settled in that profile working together.
+- `report/` — the report of what the library has learned, and where it
+  was last published. See [Report](#report).
 - `SKILL.md` — makes the library a skill of its own, so it can be installed
   where the taste should apply. It is written from this skill's template
   and names the library's areas; `node scripts/library.mjs sync` rewrites
@@ -433,7 +436,8 @@ of them opens again.
    until the user stops.
 
 8. When the session ends, [condense](#condense) every topic the session
-   touched, close your tab, and commit and push the library. Pushing is
+   touched, [consolidate](#consolidate) any area that is due, close your
+   tab, and commit and push the library. Pushing is
    what publishes it: Claude Code, including cloud sessions given access to
    the library's repository, installs the library from there. Build a zip
    with `node scripts/library.mjs bundle` only when the user asks for one
@@ -729,6 +733,40 @@ Then go up the chain, one area at a time, following
 
 Tell the user what moved and what was listed as a candidate, in a line
 each, so they can say which ones really do hold more widely.
+
+## Consolidate
+
+Condensing adds each session's evidence to files that already exist. Over
+many sessions those files drift from what all of the evidence shows
+together: an idea keeps a limit that a later round removed, two ideas give
+one reason, a value sits among the reasons, and a question stays listed as
+open after it was answered. Consolidating reads the whole of an area's
+evidence again and rewrites what was learned from it as one current
+understanding. It gathers nothing new. It is to the library what sleep is
+to a day's memories: what was taken in settles into what is known.
+
+Consolidate an area when the user asks, and when it is due.
+`node scripts/consolidate.mjs` lists every area with the answered rounds
+and notes it has gained since it was last consolidated, and marks the ones
+that are due. Run it when a training session ends. Consolidate a due area
+without waiting to be asked, once the session's condensing is done, and
+tell the user in a line that you are doing it.
+
+Follow [Consolidating](references/consolidate.md). It ends by putting what
+could not be settled to the user as rounds, and by making a new
+[report](#report).
+
+## Report
+
+A report shows the user what their library has learned: the ideas that
+decide the most of what gets made, each with an example, and how much
+stands behind them. A taste is recognised more easily than it is read, so
+the report shows each idea at work instead of describing it. It lets the
+user check the library without opening its files, and what they say about
+it is evidence like any other.
+
+Make a report after every consolidation and whenever the user asks,
+following [Reporting](references/report.md).
 
 ## Apply
 

@@ -364,6 +364,61 @@ export function ideasPath(library, id = areaName(library)) {
   return path.join(areaDir(library, id), 'ideas.md');
 }
 
+// When an area's ideas were last consolidated: the `consolidated` line at
+// the top of its ideas file, or null when they never were.
+export function consolidatedAt(ideasText) {
+  const block = ideasText?.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  return block.match(/^consolidated:\s*(\S+)\s*$/m)?.[1] ?? null;
+}
+
+// The text of an ideas file, saying it was consolidated at this moment.
+export function stampConsolidated(ideasText, at) {
+  const line = `consolidated: ${at}`;
+  if (!/^---\n[\s\S]*?\n---/.test(ideasText)) return `---\n${line}\n---\n\n${ideasText}`;
+  if (consolidatedAt(ideasText)) return ideasText.replace(/^consolidated:.*$/m, line);
+  return ideasText.replace(/^---\n/, `---\n${line}\n`);
+}
+
+async function namesIn(folder, keep) {
+  const entries = await fs.readdir(folder, { withFileTypes: true }).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  return entries.filter(keep).map((entry) => entry.name).sort();
+}
+
+// What an area has gained since its ideas were last consolidated, in every
+// profile: the rounds answered after that moment and the notes dated after
+// that day. An area never consolidated counts all it has. A note written
+// later on the day of a consolidation is not counted, since a note carries
+// only its date.
+export async function sinceConsolidated(library, id) {
+  const ideas = await fs.readFile(ideasPath(library, id), 'utf8').catch(() => null);
+  const consolidated = consolidatedAt(ideas);
+  const profiles = path.join(areaDir(library, id), 'profiles');
+  let rounds = 0;
+  let notes = 0;
+  for (const profile of await namesIn(profiles, (entry) => entry.isDirectory())) {
+    const roundsFolder = path.join(profiles, profile, 'rounds');
+    for (const round of await namesIn(roundsFolder, (entry) => entry.isDirectory())) {
+      const text = await fs.readFile(path.join(roundsFolder, round, 'round.json'), 'utf8').catch(() => null);
+      const answeredAt = text ? JSON.parse(text).answer?.answeredAt : null;
+      if (answeredAt && (!consolidated || answeredAt > consolidated)) rounds += 1;
+    }
+    const notesFolder = path.join(profiles, profile, 'notes');
+    for (const note of await namesIn(notesFolder, (entry) => entry.name.endsWith('.md'))) {
+      const date = (await fs.readFile(path.join(notesFolder, note), 'utf8')).match(/^date:\s*(\S+)/m)?.[1];
+      if (!consolidated || (date && date > consolidated.slice(0, 10))) notes += 1;
+    }
+  }
+  return { consolidated, rounds, notes };
+}
+
+// Where the library keeps the report of what it has learned.
+export function reportDir(library) {
+  return path.join(library, 'report');
+}
+
 // The area's own map of the ground to cover, when it keeps one.
 export function areaTopicsPath(library, id = areaName(library)) {
   return path.join(areaDir(library, id), 'topics.json');
