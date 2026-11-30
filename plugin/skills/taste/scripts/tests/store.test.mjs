@@ -7,7 +7,7 @@ import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
   useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, withNamed, areaName, profileName,
-  consolidatedAt, stampConsolidated, sinceConsolidated,
+  consolidatedAt, stampConsolidated, sinceConsolidated, answeredAs,
 } from '../lib/store.mjs';
 
 const interfaces = GUIDES.interfaces;
@@ -358,4 +358,27 @@ test('an area counts what it has gained since it was consolidated, in every prof
   await fs.writeFile(path.join(area, 'ideas.md'), stampConsolidated('# Ideas\n', '2026-02-01T10:00:00.000Z'));
   assert.deepEqual(await sinceConsolidated(library, 'interfaces'), { consolidated: '2026-02-01T10:00:00.000Z', rounds: 1, notes: 1 });
   assert.deepEqual(await sinceConsolidated(library, 'recipes'), { consolidated: null, rounds: 0, notes: 0 });
+});
+
+test('a rating round shows one thing and is answered with its score', async () => {
+  const rating = sampleRound({ kind: 'rating', options: [{ id: 'a', file: 'a.html', label: 'Fern' }] });
+  assert.deepEqual(valid(rating), []);
+  assert.match(valid(sampleRound({ kind: 'rating' })).join(), /one option/);
+  assert.match(valid(sampleRound({ kind: 'ranking' })).join(), /kind, when given, is rating/);
+
+  const library = await libraryWith(rating);
+  const shown = { shownOrder: ['a'] };
+  // The score is the answer, so a rating without one is refused.
+  await assert.rejects(saveAnswer(library, rating.id, { verdict: 'rated', ...shown }), /gives the thing a score/);
+  await assert.rejects(saveAnswer(library, rating.id, { verdict: 'chosen', chosen: ['a'], ...shown }), /rated, unknown or skipped/);
+  const answer = await saveAnswer(library, rating.id, { verdict: 'rated', scores: { a: 8 }, ...shown });
+  assert.deepEqual([answer.verdict, answer.chosen, answer.scores], ['rated', [], { a: 8 }]);
+  assert.equal(answeredAs((await listRounds(library))[0]), '8 out of 10');
+  // Not knowing the thing is an answer too, and replaces the score.
+  await saveAnswer(library, rating.id, { verdict: 'unknown', ...shown });
+  assert.equal(answeredAs((await listRounds(library))[0]), 'Don\'t know it');
+
+  // A round of options is never answered as a rating.
+  const choice = await libraryWith(sampleRound());
+  await assert.rejects(saveAnswer(choice, '2026-01-01-001-toggle', { verdict: 'unknown', shownOrder: ['a', 'b', 'c'] }), /only a rating round/);
 });

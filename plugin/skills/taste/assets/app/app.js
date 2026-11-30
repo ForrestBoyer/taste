@@ -60,7 +60,7 @@ function enteredBefore(next) {
   if (!answer) return null;
   return {
     chosen: [answer.chosen ?? []].flat(),
-    rejectAll: answer.verdict === 'none',
+    rejectAll: answer.verdict === 'none' || answer.verdict === 'unknown',
     scores: answer.scores ?? {},
     sketches: next.strokes ?? {},
     sketchAt: answer.feedback?.sketchAt ?? {},
@@ -330,8 +330,12 @@ function renderRound(next, counts) {
   el('error').textContent = '';
   el('options').className = `options ${next.platform ?? ''}`.trim();
   // A round of one asks the user to confirm a settled design: Yes or No.
+  // A rating round shows one thing and asks only for its score.
   const single = shown.length === 1;
-  el('none').textContent = single ? 'No' : 'None of these';
+  const rating = isRating();
+  el('options').classList.toggle('rating', rating);
+  el('none').textContent = rating ? 'Don\'t know it' : single ? 'No' : 'None of these';
+  el('overall-feedback').placeholder = rating ? 'Why? (optional)' : WHY_PLACEHOLDER;
   el('options').replaceChildren(
     ...shown.map((option, index) => {
       const card = document.createElement('article');
@@ -339,7 +343,7 @@ function renderRound(next, counts) {
       card.dataset.option = option.id;
       card.innerHTML = `
         <div class="card-head">
-          <button type="button" class="choose filled secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}">${single ? 'Yes' : index + 1}</button>
+          <button type="button" class="choose filled secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}"${rating ? ' hidden' : ''}>${single ? 'Yes' : index + 1}</button>
           ${option.label ? `<span class="option-label" title="${escapeHtml(option.label)}">${escapeHtml(option.label)}</span>` : ''}
           ${option.current ? '<span class="option-current">Current</span>' : ''}
         </div>
@@ -615,14 +619,19 @@ function toggleNote(card, button) {
   layout();
 }
 
-// Pressing the current score again clears it; scores are optional.
+// Pressing the current score again clears it; scores are optional, except
+// in a rating round, where the score is the answer.
 function setScore(card, optionId, score) {
   if (scores[optionId] === score) delete scores[optionId];
   else scores[optionId] = score;
   card.querySelectorAll('.score-value').forEach((button) => {
     button.setAttribute('aria-pressed', String(Number(button.dataset.score) === scores[optionId]));
   });
+  if (isRating() && rejectAll) toggleRejectAll();
 }
+
+// A rating round shows one thing the user is asked to score.
+const isRating = () => round?.kind === 'rating';
 
 function select(optionId) {
   if (selection.has(optionId)) selection.delete(optionId);
@@ -634,11 +643,17 @@ function select(optionId) {
 function toggleRejectAll() {
   rejectAll = !rejectAll;
   if (rejectAll) selection.clear();
+  // A thing the user does not know has no score.
+  if (rejectAll && isRating()) {
+    scores = {};
+    el('options').querySelectorAll('.score-value').forEach((button) => button.setAttribute('aria-pressed', 'false'));
+  }
   updateSelection();
 }
 
 // Submitting with nothing chosen keeps the feedback without a pick.
 function verdict() {
+  if (isRating()) return rejectAll ? 'unknown' : Object.keys(scores).length ? 'rated' : 'skipped';
   if (rejectAll) return 'none';
   return selection.size > 0 ? 'chosen' : 'skipped';
 }
@@ -705,6 +720,7 @@ async function showRevisit() {
 }
 
 const WAITING_DETAIL = el('waiting-detail').textContent;
+const WHY_PLACEHOLDER = el('overall-feedback').placeholder;
 let troubled = false;
 
 function showWaiting(counts) {
@@ -1218,6 +1234,13 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'r' || event.key === 'R') {
     replayAll();
+    return;
+  }
+  // In a rating round the number keys give the score, 0 for ten, and Enter
+  // sends it.
+  if (isRating()) {
+    if (/^[0-9]$/.test(event.key)) setScore(el('options').firstElementChild, shown[0].id, Number(event.key) || 10);
+    if (event.key === 'Enter') submit(verdict());
     return;
   }
   const number = Number(event.key);

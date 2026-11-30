@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { MEDIA_TYPES, inTab, isOwn, isPending, listRounds } from './store.mjs';
+import { MEDIA_TYPES, answeredAs, inTab, isOwn, isPending, listRounds } from './store.mjs';
 
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const FILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -97,12 +97,6 @@ export async function markRequestsHandled(folder) {
   if (open) await fs.writeFile(requestsPath(folder), requests.map((request) => `${JSON.stringify({ ...request, handled: true })}\n`).join(''));
   return open;
 }
-
-const answeredAs = (round) => {
-  if (round.answer.verdict === 'none') return 'None of these';
-  if (round.answer.verdict === 'skipped') return 'Skipped';
-  return round.answer.chosen.map((id) => round.options.find((option) => option.id === id)?.label ?? id).join(', ');
-};
 
 // The work as its page shows it: each part with its outcome, the rounds
 // that wait on the user, what was asked about it and how it was answered,

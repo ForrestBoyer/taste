@@ -120,6 +120,12 @@ button.primary kbd { border-color: currentColor; }
 .score-value:hover { color: var(--text); background: var(--well-strong); }
 .score-value[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .card-line .icon { min-height: 28px; width: 30px; }
+/* In a rating round the score is the answer, so it is the one control
+   under the thing, at a size to press without aiming. */
+.options.rating .card-line { justify-content: center; }
+.options.rating .card-line .icon { display: none; }
+.options.rating .score { flex: 0 1 440px; max-width: 440px; margin: 0; padding: 3px; border-radius: 9px; }
+.options.rating .score-value { min-height: 38px; font-size: 15px; font-weight: 600; border-radius: 7px; }
 .card-line .icon svg { width: 15px; height: 15px; }
 .card textarea { width: 100%; }
 
@@ -209,6 +215,8 @@ button.icon[aria-pressed="true"] { color: var(--mark); background: var(--mark-ti
 .revisit .name, .revisit .picked { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .revisit .picked { color: var(--muted); }
 button.icon:disabled { opacity: .3; pointer-events: none; }
+/* A control that has nothing to act on is not shown. */
+button[hidden], .focus-pick[hidden] { display: none; }
 
 .viewer {
   width: 100vw;

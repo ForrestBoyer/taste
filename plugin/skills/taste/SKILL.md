@@ -512,6 +512,44 @@ profile is started, run a fuller set of them as a debrief.
   holds here too; turned down, this area records the exception, or the
   candidate stays where it came from.
 
+### Rating rounds
+
+A rating round puts one thing in front of the user and asks what they
+think of it, from 1 to 10. It is the quickest answer the user can give and
+needs nothing made for comparison, so it works on things that already
+exist and cannot be varied: a game, a song, a film, a place, a product.
+
+- **Open a new area with them.** Before anything is known, a run of
+  ratings on well-known things shows where the user's taste lies faster
+  than any comparison. Spread the first ones widely across the area, so
+  the scores can differ.
+- **Show things the user knows, and things they may not.** A thing can come
+  from the user, such as what they name, list or already own, or from you.
+  Where the thing can be judged on the spot, such as a song from a clip,
+  show it whether or not they know it. Where it cannot, such as a game
+  that takes hours, show what they are likely to know, and treat "Don't
+  know it" as an answer: it is a thing to come back to, not a low score.
+- **Show the thing as it is met**, with its name: its cover, a clip with
+  sound, its screen, the thing itself. Give the round `"kind": "rating"`
+  and one option, with the traits that describe the thing, named the same
+  way from round to round so they can be compared.
+- **Follow the scores.** After a high score, show things that share
+  something with it, changing one trait at a time to find which one
+  mattered. After a low score, move away, or keep one trait to learn
+  whether it was the cause. This is also how the taste finds new things
+  for the user: show what the ideas say they would like, note the score
+  you expect before they answer, and read theirs as a test of the idea.
+- **Read many together.** One score says little. What the high ones share
+  and the low ones lack is a reason, marked as read until the user says
+  it. Ask why only when a score surprises you; most ratings should cost
+  the user one press.
+- **The thing is a specific, the reason is an idea.** The things rated and
+  their scores belong to the profile. Only what explains them goes in the
+  ideas.
+
+Ratings do not rest on each other the way follow-ups do, so many can be
+made ahead, and they mix with other rounds in one tab.
+
 ### Designing rounds
 
 These hold in every area. The area's guide adds what its kind of thing
@@ -601,8 +639,9 @@ needs.
   it once more as a round of one option, so the user can confirm they like
   the whole of it or reject it with feedback, even with no decision left.
 - **Show as many options as the question needs.** One to confirm something
-  settled; two when it is a plain either-or; three to compare distinct
-  approaches. When each option is a whole thing, three is the most: split
+  settled, or to be [rated](#rating-rounds); two when it is a plain
+  either-or; three to compare distinct approaches. When each option is a
+  whole thing, three is the most: split
   a wider choice into rounds. Only small things that are steps along one
   scale may run up to eight. More options take longer to judge, so add
   them only when each teaches something the others do not.

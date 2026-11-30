@@ -163,9 +163,10 @@ function describeRound(round) {
   if (round.improves) lines.push(`Improves: ${round.improves.part} of ${round.improves.app}`);
   if (round.topics.length > 1) lines.push(`Topics: ${round.topics.join(', ')}`);
   const { verdict, chosen, feedback, scores = {} } = round.answer;
-  lines.push(`Verdict: ${verdict === 'chosen' ? `chose ${chosen.join(' and ')}` : verdict}`);
+  const said = { chosen: `chose ${chosen.join(' and ')}`, rated: `rated ${scores[round.options[0].id]} out of 10`, unknown: 'does not know it' };
+  lines.push(`Verdict: ${said[verdict] ?? verdict}`);
   for (const option of round.options) {
-    const mark = `${chosen.includes(option.id) ? 'CHOSEN' : 'left'}${option.current ? ', as it is now' : ''}`;
+    const mark = round.kind === 'rating' ? 'the thing rated' : `${chosen.includes(option.id) ? 'CHOSEN' : 'left'}${option.current ? ', as it is now' : ''}`;
     const traits = Object.entries(option.traits ?? {}).map(([key, value]) => `${key}=${value}`).join(', ');
     const score = scores[option.id] ? ` ${scores[option.id]}/10` : '';
     const position = round.answer.shownOrder.indexOf(option.id) + 1;

@@ -96,8 +96,9 @@ rounds waiting. Follow [Designing rounds](../SKILL.md#designing-rounds),
   many rounds wait in each tab and how many more it wants. Work first on
   the tab with the fewest waiting.
 - **Make ahead what does not rest on the last answer.** The next topics on
-  the map, [idea rounds](../SKILL.md#idea-rounds), candidates from other
-  areas, rechecks and tests of the reasons can all be made before the user
+  the map, [idea rounds](../SKILL.md#idea-rounds),
+  [rating rounds](../SKILL.md#rating-rounds), candidates from other areas,
+  rechecks and tests of the reasons can all be made before the user
   answers anything else. These are what the backlog is made of.
 - **A follow-up goes to the front.** A round that rests on an answer is
   made as soon as that answer reaches you, before anything made ahead, and

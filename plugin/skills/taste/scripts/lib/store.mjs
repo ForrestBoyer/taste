@@ -24,7 +24,11 @@ export const GUIDES = JSON.parse(readFileSync(path.join(referencesDir, 'guides.j
 // An area that names no guide, and is within none that does, follows only
 // the general method: any kind of topic, and no fixed scopes.
 export const NO_GUIDE = {};
-export const VERDICTS = ['chosen', 'none', 'skipped'];
+// A round asks the user to choose among options, or, as a rating round, to
+// score one thing.
+export const VERDICTS = ['chosen', 'none', 'skipped', 'rated', 'unknown'];
+const RATING_VERDICTS = ['rated', 'unknown', 'skipped'];
+export const isRating = (round) => round?.kind === 'rating';
 // The widest area: what holds whatever the thing is.
 export const WIDEST_AREA = 'everything';
 
@@ -466,6 +470,8 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
     errors.push('context must name the setting in lowercase words joined by hyphens, such as settings-list');
   }
   if (typeof round.question !== 'string' || !round.question.trim()) errors.push('question is required');
+  if (round.kind !== undefined && round.kind !== 'rating') errors.push('kind, when given, is rating');
+  if (isRating(round) && round.options?.length !== 1) errors.push('a rating round shows one thing, so it has one option');
   if (round.isolates !== undefined && !ID_PATTERN.test(round.isolates ?? '')) {
     errors.push('isolates must name the one idea the round isolates, in lowercase words joined by hyphens');
   }
@@ -520,6 +526,10 @@ export function validateAnswer(round, answer) {
   const errors = [];
   const optionIds = (round.options ?? []).map((option) => option.id);
   if (!VERDICTS.includes(answer?.verdict)) errors.push(`verdict must be one of ${VERDICTS.join(', ')}`);
+  else if (isRating(round) !== RATING_VERDICTS.includes(answer.verdict) && answer.verdict !== 'skipped') {
+    errors.push(isRating(round) ? 'a rating round is answered rated, unknown or skipped' : 'only a rating round is answered rated or unknown');
+  }
+  if (answer?.verdict === 'rated' && answer.scores?.[optionIds[0]] == null) errors.push('a rated verdict gives the thing a score');
   const chosen = answer?.chosen ?? [];
   if (!Array.isArray(chosen)) errors.push('chosen is a list of option ids');
   else {
@@ -655,6 +665,16 @@ export async function markProcessed(library, ids = []) {
     marked.push(round.id);
   }
   return marked;
+}
+
+// How a round was answered, in a few words, as the user would say it.
+export function answeredAs(round) {
+  const { answer } = round;
+  if (answer.verdict === 'rated') return `${answer.scores[round.options[0].id]} out of 10`;
+  if (answer.verdict === 'unknown') return 'Don\'t know it';
+  if (answer.verdict === 'none') return 'None of these';
+  if (answer.verdict === 'skipped') return 'Skipped';
+  return answer.chosen.map((id) => round.options.find((option) => option.id === id)?.label ?? id).join(', ');
 }
 
 export function visitOrder(rounds) {

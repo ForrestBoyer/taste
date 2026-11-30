@@ -85,7 +85,9 @@ export function describeAnswer(round) {
   };
   const left = order.filter((id) => !answer.chosen.includes(id)).map(named).join(', ');
   const lines = [`Answered ${round.id}: ${round.question}`];
-  if (answer.verdict === 'chosen') lines.push(`  Chose ${answer.chosen.map(named).join(' and ')}${left ? `; left ${left}` : ''}`);
+  if (answer.verdict === 'rated') lines.push(`  Rated it ${answer.scores[order[0]]} out of 10`);
+  else if (answer.verdict === 'unknown') lines.push('  Does not know it');
+  else if (answer.verdict === 'chosen') lines.push(`  Chose ${answer.chosen.map(named).join(' and ')}${left ? `; left ${left}` : ''}`);
   else lines.push(`  ${answer.verdict === 'none' ? 'None of these' : 'Skipped'}: ${left}`);
   if (answer.feedback?.overall) lines.push(`  Said: "${answer.feedback.overall}"`);
   for (const [id, text] of Object.entries(answer.feedback?.options ?? {})) lines.push(`  On ${order.indexOf(id) + 1} (${id}): "${text}"`);

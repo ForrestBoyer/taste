@@ -2,7 +2,9 @@
 
 A round is one taste question: one to eight options, of which the user picks
 the best or rejects all, with optional feedback. A round of one option asks
-the user to confirm something settled. Each round is a folder in the
+the user to confirm something settled. A [rating round](../SKILL.md#rating-rounds)
+shows one thing and asks only what the user thinks of it, from 1 to 10.
+Each round is a folder in the
 `rounds/` of the current area's current profile, named by its id, holding
 `round.json` and one HTML file per option. `scripts/lib/store.mjs` validates
 every round when it is read, against the guide of its area, and the server
@@ -45,6 +47,7 @@ The example below is a round of an area that uses the
 | Field | Meaning |
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
+| `kind` | Optional. `"rating"` makes this a [rating round](../SKILL.md#rating-rounds): it has one option, and the answer is that option's score. Leave it out for a round of options to choose between. |
 | `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the tab it is made for. Only that tab on the training site shows it. |
 | `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
@@ -146,8 +149,14 @@ The server writes the answer when the user submits:
 }
 ```
 
-`verdict` is `chosen`, `none` (no option is acceptable) or `skipped` (no
-judgment; the user submitted without choosing, so read the feedback). `chosen` lists the options the user chose: one or more for a
+A rating round is answered `rated`, with the thing's score in `scores`,
+`unknown` (the user does not know the thing) or `skipped`, and `chosen` is
+empty. On the page its score row is the one control under the thing, the
+number keys give the score, and Enter sends it.
+
+For a round of options, `verdict` is `chosen`, `none` (no option is
+acceptable) or `skipped` (no judgment; the user submitted without choosing,
+so read the feedback). `chosen` lists the options the user chose: one or more for a
 `chosen` verdict, and empty otherwise. Several chosen options are joint
 favorites. `shownOrder` is the left-to-right order the page displayed, which
 it shuffles for each round unless the round is `ordered`. The page numbers options by position, so when

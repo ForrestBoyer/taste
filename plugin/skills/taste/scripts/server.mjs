@@ -16,7 +16,7 @@ import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes, isPending, roundsDir,
   savePlaygroundFeedback, profileName, profilesDir,
   areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
-  withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances } from './lib/store.mjs';
+  withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances, answeredAs } from './lib/store.mjs';
 import { askSite, liveListener, readSite, serverCode, waitsPath, writeSite } from './lib/site.mjs';
 import { saveRequest, workFilePath, workView } from './lib/work.mjs';
 
@@ -320,7 +320,7 @@ async function serveInstance(request, response, url, record, rest) {
       return {
         id: round.id,
         subject: round.subject ?? round.topics?.[0]?.split('/').pop().replaceAll('-', ' ') ?? '',
-        answered: round.answer.verdict === 'chosen' ? round.answer.chosen.map((id) => full.options.find((o) => o.id === id)?.label ?? id).join(', ') : round.answer.verdict === 'none' ? 'None' : 'Skipped',
+        answered: answeredAs(round),
         viewport: full.viewport,
         stacked: round.stacked ?? 1,
         html: option.html,
