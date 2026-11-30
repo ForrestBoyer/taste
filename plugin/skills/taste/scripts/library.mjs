@@ -221,8 +221,9 @@ if (command === 'where') {
   await fs.writeFile(path.join(root, 'plugin', '.claude-plugin', 'plugin.json'), await fill('plugin.json', values));
   await fs.writeFile(path.join(root, 'README.md'), await fill('README.md', values));
   await fs.writeFile(path.join(root, '.gitignore'), `${IGNORED.join('\n')}\n`);
-  await writeSkill(library, name);
+  // The skill names the library's areas, so the map is written first.
   await emptyParts(library);
+  await writeSkill(library, name);
   git(root, 'init', '-q');
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'Start an empty taste library');
