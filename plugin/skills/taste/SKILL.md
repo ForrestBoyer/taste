@@ -515,10 +515,20 @@ profile is started, run a fuller set of them as a debrief.
 ### Rating rounds
 
 A rating round puts one thing in front of the user and asks what they
-think of it, from 1 to 10. It is the quickest answer the user can give and
-needs nothing made for comparison, so it works on things that already
-exist and cannot be varied: a game, a song, a film, a place, a product.
+think of it, from 1 to 10. It is the quickest answer the user can give, and
+it needs nothing made for comparison. Rating rounds are an ordinary part of
+training, like idea rounds: the rounds waiting in a tab mix them in among
+the comparisons, a few comparisons, then a rating, then comparisons again.
 
+- **Use one to check what you are thinking.** When the answers have led
+  you to a reading, such as an idea, a guess at a reason or a direction,
+  make one thing from it and ask for its score. Write the score you expect
+  in the option's `note` before the user answers. A score as high as you
+  expected says the reading holds. A lower one says something is missing
+  or wrong, and the next comparison is made to find what.
+- **Use them for things that cannot be varied.** A game, a song, a film, a
+  place or a product already exists as it is, so it is rated, not
+  compared with versions of itself.
 - **Open a new area with them.** Before anything is known, a run of
   ratings on well-known things shows where the user's taste lies faster
   than any comparison. Spread the first ones widely across the area, so
@@ -537,8 +547,8 @@ exist and cannot be varied: a game, a song, a film, a place, a product.
   something with it, changing one trait at a time to find which one
   mattered. After a low score, move away, or keep one trait to learn
   whether it was the cause. This is also how the taste finds new things
-  for the user: show what the ideas say they would like, note the score
-  you expect before they answer, and read theirs as a test of the idea.
+  for the user: show what the ideas say they would like, and read the
+  score against the one you expected.
 - **Read many together.** One score says little. What the high ones share
   and the low ones lack is a reason, marked as read until the user says
   it. Ask why only when a score surprises you; most ratings should cost
@@ -547,14 +557,19 @@ exist and cannot be varied: a game, a song, a film, a place, a product.
   their scores belong to the profile. Only what explains them goes in the
   ideas.
 
-Ratings do not rest on each other the way follow-ups do, so many can be
-made ahead, and they mix with other rounds in one tab.
+Ratings of things that already exist do not rest on each other the way
+follow-ups do, so many can be made ahead.
 
 ### Designing rounds
 
 These hold in every area. The area's guide adds what its kind of thing
 needs.
 
+- **Ask every round to learn something.** Before making a round, know what
+  it is for: which idea, preference or guess its answer would confirm,
+  sharpen or overturn, and what you would do differently after each
+  answer it could get. A round whose answer would change nothing is not
+  asked, however easy it is to make.
 - **Show it the way it is met.** Each option is the thing itself, as the
   person or their audience would come across it: at the size, in the
   setting and with the sound, motion or working parts it really has. A
