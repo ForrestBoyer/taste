@@ -740,7 +740,9 @@ function staleVersion(state) {
 async function checkVersion() {
   if (!HERE) return;
   try {
-    const response = await fetch(api(`position?at=${round?.id ?? ''}`));
+    // The page also says whether it is in view, so the site knows when the
+    // user is sitting with nothing to answer.
+    const response = await fetch(api(`position?at=${round?.id ?? ''}&seen=${document.visibilityState === 'visible' ? 1 : 0}`));
     // A reply that is not the state says nothing new: the round on screen
     // stays, with what is entered on it.
     if (!response.ok) return;

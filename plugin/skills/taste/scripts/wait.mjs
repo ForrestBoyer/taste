@@ -1,59 +1,112 @@
 #!/usr/bin/env node
-// Waits until few enough rounds are pending, then lists the rounds answered
-// while it waited. Run it in the background so the agent is woken in time to
-// prepare the next rounds.
-// It waits on the rounds and playground feedback of its own instance only,
-// and first makes sure the site that shows them is running.
-// Usage: node wait.mjs --instance <name> [--pending-at-most 1] [--timeout-minutes 120] [--library <dir>] [--area <id>] [--profile <name>]
+// Listens to the whole training site for its coordinator. Run it in the
+// background: it ends as soon as the user answers a round or gives
+// playground feedback in any open tab, and prints each answer in a few
+// lines with how many rounds wait in every tab. It also ends when the user
+// has sat at a tab with nothing to answer, so that tab's rounds can be
+// chased. Each answer is printed once; one the user changes is printed
+// again.
+//
+// One agent listens at a time. A second wait is refused while the first is
+// running, so two sessions never act on the same answers.
+//
+// Usage: node wait.mjs [--timeout-minutes 120] [--take-over]
+//   --take-over  Listen from here instead of the session that is listening
+//                now, whose wait is ended and told why.
 
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { instanceName, isOwn, isPending, listPlaygroundFeedback, listOwnRounds, listRounds, useOwn } from './lib/store.mjs';
-import { ensureSite } from './lib/site.mjs';
+import { listInstances } from './lib/store.mjs';
+import { describeAnswer, describeFeedback, readHeard, siteNews, writeHeard } from './lib/listen.mjs';
+import { BACKLOG, askSite, ensureSite, keepListening, liveListener, readListener, stopListening } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    'pending-at-most': { type: 'string', default: '1' },
     'timeout-minutes': { type: 'string', default: '120' },
-    instance: { type: 'string' },
-    library: { type: 'string' },
-    area: { type: 'string' },
-    profile: { type: 'string' },
+    'take-over': { type: 'boolean' },
   },
 });
-const library = useOwn(args);
+const CHECK_MS = 2000;
+// Answers given close together are told together.
+const SETTLE_MS = 5000;
+// How long the user sits at a tab with nothing to answer before that ends
+// the wait.
+const IDLE_SECONDS = 90;
+
+const other = liveListener();
+if (other && !args['take-over']) {
+  console.error([
+    `Another session has been listening to the training site since ${other.since}. It is the coordinator, and the site has one.`,
+    'Do not train from this session: tell the user their training is coordinated from that session, and that they can ask for this work there.',
+    'Only if the user says this session should coordinate instead: node scripts/wait.mjs --take-over',
+  ].join('\n'));
+  process.exit(3);
+}
+const since = new Date().toISOString();
+await keepListening(since);
+if (other) {
+  // The record now names this process, which tells the other why it ends.
+  process.kill(other.pid, 'SIGTERM');
+  const there = () => {
+    try {
+      return process.kill(other.pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  while (there()) await sleep(200);
+}
+process.on('SIGTERM', () => {
+  if (readListener()?.pid === process.pid) stopListening();
+  else console.log('Another session has taken over listening to the training site, at the user\'s word. Stop coordinating here: end the agents you started once they have recorded what they hold, and tell the user in a line.');
+  process.exit(0);
+});
 // Nobody can answer on a site that is not there.
-await ensureSite();
-const threshold = Number(args['pending-at-most']);
+const site = await ensureSite();
 const deadline = Date.now() + Number(args['timeout-minutes']) * 60_000;
+const heard = await readHeard();
 
-const answeredBefore = new Set((await listOwnRounds(library)).filter((round) => !isPending(round)).map((round) => round.id));
-const ownFeedback = async () => (await listPlaygroundFeedback(library)).filter(isOwn);
+// The tabs the user has sat at with nothing to answer for long enough,
+// each told once for each such stretch.
+async function idleTabs() {
+  const said = await askSite(site.host, site.port);
+  return (said?.tabs ?? []).filter((tab) => tab.waitingSince && Date.now() - Date.parse(tab.waitingSince) >= IDLE_SECONDS * 1000 && !heard[`idle|${tab.name}|${tab.waitingSince}`]);
+}
 
-// A round that names no instance shows in no tab.
-const unowned = (await listRounds(library)).filter((round) => isPending(round) && !round.instance);
-if (unowned.length) console.log(`These pending rounds name no instance, so no tab shows them: ${unowned.map((round) => round.id).join(', ')}. Add "instance": "${instanceName()}" to the ones that are yours.`);
+async function look() {
+  const news = await siteNews(await listInstances(), heard);
+  return { ...news, idle: await idleTabs() };
+}
 
-const feedbackBefore = (await ownFeedback()).length;
+const somethingNew = ({ tabs, idle }) => idle.length > 0 || tabs.some((tab) => tab.answers.length || tab.feedback.length);
 
+let now;
 for (;;) {
-  const rounds = await listOwnRounds(library);
-  const pending = rounds.filter(isPending);
-  const timedOut = Date.now() >= deadline;
-  // Feedback given on the playground ends the wait too, so it is acted on
-  // while the user is still there.
-  const said = (await ownFeedback()).slice(feedbackBefore);
-  if (said.length) {
-    await sleep(8000);
-    const all = (await ownFeedback()).slice(feedbackBefore);
-    console.log(`Playground feedback (${all.length}):`);
-    for (const entry of all) console.log(`- ${entry.kind}${entry.score ? ` ${entry.score}/10` : ''} | ${entry.page} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`);
+  now = await look();
+  if (!now.tabs.length) {
+    stopListening();
+    console.error('No tab is open, so there is nothing to listen to. Open one: node scripts/site.mjs open <name> --area <id>');
+    process.exit(2);
   }
-  if (said.length || pending.length <= threshold || timedOut) {
-    const fresh = rounds.filter((round) => !isPending(round) && !answeredBefore.has(round.id));
-    console.log(timedOut ? 'Timed out waiting.' : `${pending.length} round(s) pending.`);
-    console.log(fresh.length ? `Answered while waiting: ${fresh.map((round) => round.id).join(', ')}` : 'No new answers.');
+  if (somethingNew(now)) {
+    await sleep(SETTLE_MS);
+    now = await look();
     break;
   }
-  await sleep(2000);
+  if (Date.now() >= deadline) break;
+  await keepListening(since);
+  await sleep(CHECK_MS);
 }
+
+if (!somethingNew(now)) console.log('Timed out waiting: nothing new in any tab.');
+for (const tab of now.tabs) {
+  const { record } = tab;
+  const short = tab.pending !== null && tab.pending < BACKLOG ? `, wants ${BACKLOG - tab.pending} more` : '';
+  console.log(`${record.name} — area ${record.area}, profile ${record.profile} — ${tab.error ? `cannot be read: ${tab.error}` : `${tab.pending} waiting${short}`}`);
+  for (const round of tab.answers) for (const line of describeAnswer(round)) console.log(`  ${line}`);
+  for (const entry of tab.feedback) console.log(`  ${describeFeedback(entry)}`);
+  const idle = now.idle.find((each) => each.name === record.name);
+  if (idle) console.log(`  The user has been at this tab with nothing to answer for ${Math.round((Date.now() - Date.parse(idle.waitingSince)) / 1000)} seconds.`);
+}
+await writeHeard({ ...now.heard, ...Object.fromEntries(now.idle.map((tab) => [`idle|${tab.name}|${tab.waitingSince}`, true])) });
+stopListening();

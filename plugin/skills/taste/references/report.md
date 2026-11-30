@@ -81,8 +81,8 @@ is kept.
   same page each time: `report/address` holds the address it was last
   published at. Otherwise open the file for them. Never publish it where
   others can see it.
-- Commit and push `report/` with the rest of the library, following
-  [Instances](../SKILL.md#instances).
+- Commit and push `report/` by its path, leaving other agents' unfinished
+  files in the library alone.
 
 Give the user the address in one line. Do not describe the report in chat.
 

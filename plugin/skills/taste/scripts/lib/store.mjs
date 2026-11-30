@@ -78,7 +78,7 @@ export function withNamed({ instance, area, profile }, work) {
   return forRequest.run({ instance: instance ?? null, area: area ?? null, profile: profile ?? null }, work);
 }
 
-// An instance is one agent's training: its own tab on the training site,
+// An instance is one piece of training: its own tab on the training site,
 // and its own rounds. Its record, kept on this machine and outside the
 // library, says which library, area and profile it trains in.
 export function instancesDir() {
@@ -610,11 +610,16 @@ export async function listRounds(library) {
   return (await Promise.all(folders.map((name) => readRound(library, name, guide)))).filter(Boolean);
 }
 
-// The rounds of the named instance: the only ones its tab shows and its
-// agent waits on and marks. Every round is still evidence, so history
-// reads them all.
+// The rounds of the named instance: the only ones its tab shows. Every
+// round is still evidence, so history reads them all.
 export async function listOwnRounds(library) {
   return (await listRounds(library)).filter(isOwn);
+}
+
+// Does the work with an open instance named as its record says: its
+// library, area and profile.
+export function inTab(record, work) {
+  return withNamed({ instance: record.name, area: record.area, profile: record.profile }, () => work(record.library));
 }
 
 export function isPending(round) {

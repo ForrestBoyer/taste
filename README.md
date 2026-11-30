@@ -23,9 +23,14 @@ claude plugin install taste@taste
 Ask Claude to run a taste training session in the area you name. With no
 library yet, the skill starts an empty one where you choose
 (`library.mjs init <folder>`), adds the area, then opens a tab for the work
-on the training site, one local address shared by every agent that is
+on the training site, one local address with a tab for each piece of
 training, and gives you the tab's address. Training needs that local site,
 so it runs on a machine you sit at.
+
+The agent you ask coordinates the training. It listens to every tab and
+starts other agents to make the rounds, to record what each area learns and
+to change the site, so new rounds keep arriving while your last answers are
+being recorded. Ask for all of your training in that one session.
 
 ## See what it has learned
 

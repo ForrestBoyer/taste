@@ -10,24 +10,31 @@
 //   node site.mjs close <instance>
 //     Close an instance's tab. Its rounds stay in the library.
 //   node site.mjs list
-//     Print the site's address and every open tab.
+//     Print the site's address, whether an agent is listening to it, and
+//     every open tab with how many rounds wait in it.
+//   node site.mjs start
+//     Start the site when it is not running, and replace it when it runs
+//     older code than is here.
 //   node site.mjs stop
 //     Stop the site. Every tab stays open and shows when it next starts.
+//   node site.mjs waits [--days <n>]
+//     Print how long the user sat with nothing to answer, by day and tab.
 
 import fs from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import {
-  areaChain, areaName, isOwn, isPending, listInstances, listRounds, profileDir, profileName, readInstance, removeInstance,
-  requireLibrary, useArea, useInstance, useProfile, withNamed, writeInstance,
+  areaChain, areaName, listInstances, profileDir, profileName, readInstance, removeInstance,
+  requireLibrary, useArea, useInstance, useProfile, writeInstance,
 } from './lib/store.mjs';
-import { ensureSite, runningSite, siteAddress, stopSite } from './lib/site.mjs';
+import { siteNews } from './lib/listen.mjs';
+import { BACKLOG, ensureSite, liveListener, readWaits, runningSite, siteAddress, stopSite } from './lib/site.mjs';
 
 // The site's own addresses begin with this, so no tab can have it as a name.
 const RESERVED = ['api'];
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' } },
+  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' }, days: { type: 'string', default: '7' } },
 });
 const [command = 'list', name] = positionals;
 
@@ -69,14 +76,35 @@ if (command === 'open') {
 } else if (command === 'list') {
   const site = await runningSite();
   console.log(site ? `Site: ${siteAddress(site)}` : 'The site is not running. `node scripts/site.mjs open <instance>` starts it.');
-  const records = await listInstances();
-  if (!records.length) console.log('No tab is open.');
-  for (const record of records) {
-    const pending = await withNamed({ instance: record.name, area: record.area, profile: record.profile }, async () => (await listRounds(record.library)).filter((round) => isOwn(round) && isPending(round)).length).catch(() => '?');
-    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}area ${record.area}, profile ${record.profile}, ${pending} waiting, ${record.library}`);
+  const listener = liveListener();
+  console.log(listener ? `Listening: an agent has been listening since ${listener.since}.` : 'Listening: nobody is listening now.');
+  const { tabs } = await siteNews(await listInstances());
+  if (!tabs.length) console.log('No tab is open.');
+  for (const { record, pending, first, error } of tabs) {
+    const waiting = error ? 'rounds cannot be read' : `${pending} waiting${pending < BACKLOG ? `, wants ${BACKLOG - pending} more` : ''}${first ? `, first ${first}` : ''}`;
+    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}area ${record.area}, profile ${record.profile}, ${waiting}, ${record.library}`);
   }
+} else if (command === 'start') {
+  const site = await ensureSite().catch((error) => fail(error.message));
+  console.log(`Site: ${siteAddress(site)}`);
 } else if (command === 'stop') {
   console.log(await stopSite() ? 'Stopped the site. Its tabs stay open and show when it next starts.' : 'The site is not running.');
+} else if (command === 'waits') {
+  const from = new Date(Date.now() - Number(args.days) * 86_400_000).toISOString();
+  const waits = (await readWaits()).filter((wait) => wait.from >= from);
+  if (!waits.length) console.log(`The user was not kept waiting in the last ${args.days} days.`);
+  const minutes = (seconds) => `${(seconds / 60).toFixed(1)} min`;
+  const times = (count) => `${count} ${count === 1 ? 'time' : 'times'}`;
+  const total = (list) => list.reduce((sum, wait) => sum + wait.seconds, 0);
+  const longest = (list) => Math.max(...list.map((wait) => wait.seconds));
+  for (const day of [...new Set(waits.map((wait) => wait.from.slice(0, 10)))].sort()) {
+    const ofDay = waits.filter((wait) => wait.from.startsWith(day));
+    console.log(`${day}: kept waiting ${times(ofDay.length)}, ${minutes(total(ofDay))} in all, longest ${minutes(longest(ofDay))}`);
+    for (const tab of [...new Set(ofDay.map((wait) => wait.tab))].sort()) {
+      const ofTab = ofDay.filter((wait) => wait.tab === tab);
+      console.log(`- ${tab}: ${times(ofTab.length)}, ${minutes(total(ofTab))} in all, longest ${minutes(longest(ofTab))}`);
+    }
+  }
 } else {
-  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] | close <instance> | list | stop');
+  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] | close <instance> | list | start | stop | waits [--days <n>]');
 }

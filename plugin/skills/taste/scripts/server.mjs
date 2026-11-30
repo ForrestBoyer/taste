@@ -17,7 +17,7 @@ import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   savePlaygroundFeedback, profileName, profilesDir,
   areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
   withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances } from './lib/store.mjs';
-import { askSite, readSite, serverCode, writeSite } from './lib/site.mjs';
+import { askSite, liveListener, readSite, serverCode, waitsPath, writeSite } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -129,6 +129,43 @@ function roundsLately(library) {
 
 const namesOf = (record) => ({ instance: record.name, area: record.area, profile: record.profile });
 
+// How long the user sits at a tab with nothing to answer while an agent is
+// listening: the time the rounds kept them waiting. A page says every few
+// seconds whether it is in view with no round to show. Each stretch is
+// written to the waits file when it ends, and the one going on is told to
+// whoever asks for the tabs.
+const GONE_MS = 30_000;
+const SHORTEST_WAIT_MS = 5000;
+const waiting = new Map();
+
+async function endWait(name, to) {
+  const stretch = waiting.get(name);
+  waiting.delete(name);
+  if (to - stretch.from < SHORTEST_WAIT_MS) return;
+  const line = { tab: name, area: stretch.area, profile: stretch.profile, from: new Date(stretch.from).toISOString(), to: new Date(to).toISOString(), seconds: Math.round((to - stretch.from) / 1000) };
+  await fs.appendFile(waitsPath(), `${JSON.stringify(line)}\n`);
+}
+
+async function noteWaiting(record, isWaiting) {
+  const now = Date.now();
+  const stretch = waiting.get(record.name);
+  // A page that stopped saying so was closed or put away: the wait ended
+  // when it was last heard from.
+  if (stretch && now - stretch.last > GONE_MS) await endWait(record.name, stretch.last);
+  else if (stretch && !isWaiting) await endWait(record.name, now);
+  if (!isWaiting) return;
+  const open = waiting.get(record.name);
+  if (open) open.last = now;
+  else waiting.set(record.name, { area: record.area, profile: record.profile, from: now, last: now });
+}
+
+// When the wait going on at a tab began, or null when nobody is waiting
+// there.
+function waitingSince(name) {
+  const stretch = waiting.get(name);
+  return stretch && Date.now() - stretch.last <= GONE_MS ? new Date(stretch.from).toISOString() : null;
+}
+
 // The tabs of the site: every open instance, with how many of its rounds
 // wait. A tab whose rounds cannot be read has no count; its own page says
 // what is wrong.
@@ -138,6 +175,7 @@ async function tabs() {
     area: record.area,
     profile: record.profile,
     pending: await withNamed(namesOf(record), async () => (await roundsLately(record.library)).filter((round) => isOwn(round) && isPending(round)).length).catch(() => null),
+    waitingSince: waitingSince(record.name),
   })));
 }
 
@@ -255,7 +293,12 @@ async function serveInstance(request, response, url, record, rest) {
     })));
   }
   // Where a round stands, without the round itself: the page asks often.
-  if (get && rest === '/api/position') return send(response, 200, await state(library, url.searchParams.get('at') || null, 0, false));
+  if (get && rest === '/api/position') {
+    const at = url.searchParams.get('at') || null;
+    const position = await state(library, at, 0, false);
+    await noteWaiting(record, !at && position.pending === 0 && url.searchParams.get('seen') === '1' && Boolean(liveListener()));
+    return send(response, 200, position);
+  }
   // The round before or after the one on screen, or with a step of 0 that
   // round again. Nothing is changed.
   if (get && rest === '/api/visit') {
