@@ -24,6 +24,13 @@ let viewerIndex = 0;
 const DRAFTS_KEY = `taste-drafts:${HERE}`;
 // The round on screen, so coming back from another tab shows it again.
 const AT_KEY = `taste-at:${HERE}`;
+// Another page of the tab may lead to one round: ./?round=<id>. The page
+// then opens on that round, and the address goes back to the tab's own.
+const asked = new URLSearchParams(location.search).get('round');
+if (asked) {
+  sessionStorage.setItem(AT_KEY, asked);
+  history.replaceState(null, '', location.pathname);
+}
 const drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]'));
 
 function entered() {

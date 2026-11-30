@@ -167,20 +167,11 @@ typed feedback is acted on in the playground before asking more. Find
 the reason as for any answer. Set `handled` to `true` on an entry once it
 is recorded and acted on.
 
-## Improving an existing app
+## Existing apps
 
-[Improve existing work](../../SKILL.md#improve-existing-work), for an app:
-
-- List the app's parts by looking at it running: every bar, control, row,
-  state and motion a person meets, in the order they meet them.
-- Rebuild the current part faithfully, with its real content and
-  behaviour. One part per round, the rest of the screen held as it is,
-  working controls, light above dark.
-- The round's `context` names the kind of app, so what is learned carries
-  to other apps of that kind. Update the playground when a decision
-  settles or changes.
-- When the app is the training site itself, the answers are taste for a
-  `comparison-tool`.
+A round about an existing app names the kind of app in `context`, so what
+is learned carries to other apps of that kind. When the app is the
+training site itself, the context is `comparison-tool`.
 
 ## Applying
 

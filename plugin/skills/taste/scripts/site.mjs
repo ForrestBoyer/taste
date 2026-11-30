@@ -3,10 +3,12 @@
 // site is one server on this machine that shows every open instance, each
 // in a tab of its own.
 //
-//   node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>]
+//   node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>]
 //     Open a tab for an instance, or move the tab it has, and print the
 //     tab's address. Starts the site when it is not running, and replaces
-//     it when it runs older code than is here.
+//     it when it runs older code than is here. --work names the record of
+//     the existing work the tab's rounds improve, which gives the tab its
+//     Work page.
 //   node site.mjs close <instance>
 //     Close an instance's tab. Its rounds stay in the library.
 //   node site.mjs list
@@ -21,12 +23,14 @@
 //     Print how long the user sat with nothing to answer, by day and tab.
 
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   areaChain, areaName, listInstances, profileDir, profileName, readInstance, removeInstance,
   requireLibrary, useArea, useInstance, useProfile, writeInstance,
 } from './lib/store.mjs';
 import { siteNews } from './lib/listen.mjs';
+import { readWork } from './lib/work.mjs';
 import { BACKLOG, ensureSite, liveListener, readWaits, runningSite, siteAddress, stopSite } from './lib/site.mjs';
 
 // The site's own addresses begin with this, so no tab can have it as a name.
@@ -34,7 +38,7 @@ const RESERVED = ['api'];
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' }, days: { type: 'string', default: '7' } },
+  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' }, work: { type: 'string' }, days: { type: 'string', default: '7' } },
 });
 const [command = 'list', name] = positionals;
 
@@ -44,7 +48,7 @@ function fail(message) {
 }
 
 if (command === 'open') {
-  if (!name) fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>]');
+  if (!name) fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>]');
   if (RESERVED.includes(name)) fail(`"${name}" is an address of the site itself. Give the instance another name.`);
   const opened = readInstance(name);
   let record;
@@ -58,7 +62,9 @@ if (command === 'open') {
     useProfile(args.profile ?? (moved ? null : opened?.profile));
     areaChain(library);
     if (!(await fs.stat(profileDir(library)).catch(() => null))?.isDirectory()) throw new Error(`The area "${areaName(library)}" has no profile "${profileName(library)}". Run: node scripts/library.mjs profile list --area ${areaName(library)}`);
-    record = { name, library, area: areaName(library), profile: profileName(library), openedAt: opened?.openedAt ?? new Date().toISOString() };
+    const work = args.work ? path.resolve(args.work) : opened?.work;
+    if (work) readWork(work);
+    record = { name, library, area: areaName(library), profile: profileName(library), ...(work ? { work } : {}), openedAt: opened?.openedAt ?? new Date().toISOString() };
   } catch (error) {
     fail(error.message);
   }
@@ -68,6 +74,7 @@ if (command === 'open') {
   console.log(`Library: ${record.library}`);
   console.log(`Area: ${record.area}`);
   console.log(`Profile: ${record.profile}`);
+  if (record.work) console.log(`Work: ${record.work}`);
 } else if (command === 'close') {
   if (!name) fail('Usage: node site.mjs close <instance>');
   if (!readInstance(name)) fail(`No instance "${name}" is open.`);
@@ -106,5 +113,5 @@ if (command === 'open') {
     }
   }
 } else {
-  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] | close <instance> | list | start | stop | waits [--days <n>]');
+  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>] | close <instance> | list | start | stop | waits [--days <n>]');
 }

@@ -32,6 +32,15 @@ starts other agents to make the rounds, to record what each area learns and
 to change the site, so new rounds keep arriving while your last answers are
 being recorded. Ask for all of your training in that one session.
 
+## Improve something that exists
+
+Changing existing work to match your taste, such as an app or a template,
+is done by a sister skill, `improve-this`, which is not part of this
+plugin. It uses this plugin's site, where a tab for the work shows every
+part of it and what has been decided for each, and it makes its options
+from your library. Your answers there are recorded as taste like any
+others.
+
 ## See what it has learned
 
 Ask for a taste report. It shows the ideas that decide the most of what

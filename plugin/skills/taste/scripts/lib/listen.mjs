@@ -1,10 +1,12 @@
 // What the coordinator has not yet been told: the answers and playground
-// feedback given in any open tab since it last listened. Each is told once,
-// and an answer the user changes is told again.
+// feedback given in any open tab since it last listened, and what the user
+// asked for on a tab's Work page. Each is told once, and an answer the user
+// changes is told again.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
+import { listRequests, readWork } from './work.mjs';
 
 // What has been told already, kept on this machine between one wait and
 // the next.
@@ -52,10 +54,19 @@ export async function siteNews(records, heard = {}) {
         if (!heard[key]) feedback.push(entry);
         next[key] = true;
       }
+      const requests = [];
+      if (record.work) {
+        const names = new Map(readWork(record.work).parts.map((part) => [part.id, part.name]));
+        for (const request of (await listRequests(record.work)).filter((each) => !each.handled)) {
+          const key = keyOf(record, 'request', request.at);
+          if (!heard[key]) requests.push({ ...request, name: names.get(request.part) ?? request.part });
+          next[key] = true;
+        }
+      }
       const pending = pendingQueue(rounds);
-      tabs.push({ record, pending: pending.length, first: pending[0]?.id ?? null, answers, feedback });
+      tabs.push({ record, pending: pending.length, first: pending[0]?.id ?? null, answers, feedback, requests });
     } catch (error) {
-      tabs.push({ record, pending: null, first: null, answers: [], feedback: [], error: error.message });
+      tabs.push({ record, pending: null, first: null, answers: [], feedback: [], requests: [], error: error.message });
     }
   }
   return { tabs, heard: next };
@@ -82,6 +93,14 @@ export function describeAnswer(round) {
   if (sketches.length) lines.push(`  Drew: ${sketches.map((key) => (key === 'overall' ? 'sketch-overall.svg' : `sketch-${key}.html`)).join(', ')}`);
   if (round.earlier?.length) lines.push('  This replaces an answer they gave before, kept under earlier.');
   return lines;
+}
+
+// What the user asked for on the Work page, about one part of the work.
+export function describeRequest(request) {
+  const asked = request.next === true ? 'asked for this part next'
+    : request.next === false ? 'no longer asks for this part next'
+      : request.out ? 'wants this part left out' : 'wants this part brought back';
+  return `On the Work page: ${asked}: ${request.name} (${request.part})`;
 }
 
 export function describeFeedback(entry) {

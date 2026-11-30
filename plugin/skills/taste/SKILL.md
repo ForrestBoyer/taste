@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to improve existing work by putting each of its parts up against alternatives, to condense what the sessions show, to consolidate everything an area has learned into one current understanding, to report what a library has learned with an example of each idea, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
+description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to condense what the sessions show, to consolidate everything an area has learned into one current understanding, to report what a library has learned with an example of each idea, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
 ---
 
 # Taste
@@ -325,7 +325,7 @@ such as `wedding-invitations`. Then:
 
 | To | Run |
 | --- | --- |
-| Open a tab, or move it to another area or profile | `node scripts/site.mjs open <name> --area <id> [--profile <name>]` |
+| Open a tab, or move it to another area or profile | `node scripts/site.mjs open <name> --area <id> [--profile <name>] [--work <folder>]` |
 | See the site's address, whether an agent is listening to it, and every open tab with the rounds waiting in it | `node scripts/site.mjs list` |
 | Close a tab when its training ends | `node scripts/site.mjs close <name>` |
 | See how long the user was kept waiting for rounds | `node scripts/site.mjs waits` |
@@ -363,7 +363,9 @@ last answers are being recorded.
 | Site agent | One | Changes the training site and the method when the user says how either should work | This skill |
 
 [The team](references/team.md) says how each of them works and what the
-coordinator passes to whom.
+coordinator passes to whom. A skill that uses this site for work of its
+own, as `improve-this` does for [existing work](#existing-work), adds
+agents of its own to the team and says what is passed to them.
 
 The site has one coordinator. `wait.mjs` is how it listens, and a second
 one is refused while the first is running. When it is refused, or
@@ -419,10 +421,10 @@ the part of each agent it starts.
    node scripts/wait.mjs
    ```
 
-   It ends as soon as the user answers a round or gives playground feedback
-   in any tab, and prints each answer in a few lines with the rounds
-   waiting in every tab. It also ends when the user has sat at a tab with
-   nothing to answer.
+   It ends as soon as the user answers a round, gives playground feedback
+   or asks for something on a Work page in any tab, and prints each answer
+   in a few lines with the rounds waiting in every tab. It also ends when
+   the user has sat at a tab with nothing to answer.
 
 6. When it ends, pass on what it printed, as
    [Passing things on](references/team.md#passing-things-on) says, and
@@ -610,48 +612,32 @@ needs.
 - **Keep the pace.** Ask one question per round, and make it as quick to
   judge as the thing allows.
 
-## Improve existing work
+## Existing work
 
-A quicker activity than open training: take something that already exists
-and put each of its parts up against other options. The user picks, the
-work changes to match, and the answers are ordinary training data. Use it
-when the user asks to improve, tune or go through something, whether their
-own work or a well-known example they want to measure their taste against.
+This skill learns a taste and says how to make things from it. Going
+through something that already exists and changing it to match, such as an
+app, a template or a document, is the work of the `improve-this` skill,
+this skill's sister. Use that skill when the user asks to improve, tune or
+go through existing work. The two meet in three places:
 
-1. List its parts by going through it the way its audience does, in the
-   order they meet them. Tell the user the list, most met first, so they
-   can reorder or drop parts.
-2. Have one round made per part, as in [Train](#train), in a tab of its
-   own. One option is the part exactly as it is now; mark it
-   `"current": true` and name the work and the part in the round's
-   `improves` (see [Rounds](references/rounds.md)). The others are one or
-   two alternatives made from the chain's ideas, each a real improvement a
-   capable maker would argue for, not a variation for its own sake. Show
-   the current part faithfully, with its real content and behaviour, so
-   the comparison is fair.
-3. Follow [Designing rounds](#designing-rounds) and the guide: one part
-   per round, the rest held as it is. The page puts the current option
-   first and marks it "Current", so the user always knows which one they
-   already have and reads the others against it.
-4. When an answer comes in:
-   - **A new option won.** If the work is the user's to change, the area
-     agent changes it now to match, checks it, and says in a line what
-     changed. Where the
-     work is made from instructions, such as a template or a set of rules,
-     change those, so the next thing made from them comes out that way. If
-     it is someone else's work, there is nothing to change; the answer is
-     taste.
-   - **The current one won.** Leave it. That is evidence it is right, and
-     as strong as any other choice.
-   - **None, or a low score.** Read the feedback and try that part again
-     with different alternatives before moving on.
-5. Record every answer as in training: work out the why, write notes for
-   what the user says, and condense at the end. The round's `context` names
-   the kind of work, so what is learned carries to other work of that kind.
+- **The site.** A tab opened with `--work` shows the parts of the work and
+  what is decided for each on its Work page, in the format
+  [Work records](references/work.md) gives. Its rounds are ordinary rounds
+  that name the work and the part in `improves`, and mark the option that
+  is the part as it is now `current`. The page puts that option first and
+  marks it "Current".
+- **The taste.** The options put against the current part are made as
+  [Apply](#apply) says.
+- **The evidence.** An answer about existing work is evidence of taste like
+  any other, and its area's agent records it. What happened to the work,
+  such as what was changed and what is left to do, is not taste: it stays
+  in the work's record and never enters the library.
 
-When the work is the training site itself, the change lands in this skill,
-since the site is part of the method, and the site agent makes it; the
-answers still go to the user's library as taste.
+Putting the parts of a well-known example against alternatives, to measure
+the user's taste against it, changes nothing and is training: its rounds
+use `improves` and `current` the same way. When the existing work is the
+training site itself, the change lands in this skill and the site agent
+makes it.
 
 ## Notes
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Listens to the whole training site for its coordinator. Run it in the
-// background: it ends as soon as the user answers a round or gives
-// playground feedback in any open tab, and prints each answer in a few
-// lines with how many rounds wait in every tab. It also ends when the user
+// background: it ends as soon as the user answers a round, gives playground
+// feedback or asks for something on a Work page in any open tab, and prints
+// each answer in a few lines with how many rounds wait in every tab. It also ends when the user
 // has sat at a tab with nothing to answer, so that tab's rounds can be
 // chased. Each answer is printed once; one the user changes is printed
 // again.
@@ -17,7 +17,7 @@
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { listInstances } from './lib/store.mjs';
-import { describeAnswer, describeFeedback, readHeard, siteNews, writeHeard } from './lib/listen.mjs';
+import { describeAnswer, describeFeedback, describeRequest, readHeard, siteNews, writeHeard } from './lib/listen.mjs';
 import { BACKLOG, askSite, ensureSite, keepListening, liveListener, readListener, stopListening } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
@@ -78,7 +78,7 @@ async function look() {
   return { ...news, idle: await idleTabs() };
 }
 
-const somethingNew = ({ tabs, idle }) => idle.length > 0 || tabs.some((tab) => tab.answers.length || tab.feedback.length);
+const somethingNew = ({ tabs, idle }) => idle.length > 0 || tabs.some((tab) => tab.answers.length || tab.feedback.length || tab.requests.length);
 
 let now;
 for (;;) {
@@ -105,6 +105,7 @@ for (const tab of now.tabs) {
   console.log(`${record.name} — area ${record.area}, profile ${record.profile} — ${tab.error ? `cannot be read: ${tab.error}` : `${tab.pending} waiting${short}`}`);
   for (const round of tab.answers) for (const line of describeAnswer(round)) console.log(`  ${line}`);
   for (const entry of tab.feedback) console.log(`  ${describeFeedback(entry)}`);
+  for (const request of tab.requests) console.log(`  ${describeRequest(request)}`);
   const idle = now.idle.find((each) => each.name === record.name);
   if (idle) console.log(`  The user has been at this tab with nothing to answer for ${Math.round((Date.now() - Date.parse(idle.waitingSince)) / 1000)} seconds.`);
 }

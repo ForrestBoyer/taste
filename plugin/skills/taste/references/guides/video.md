@@ -97,11 +97,10 @@ Say in the `question` what to watch for, never how to work the page.
   caption is text, shown as they appear where the video is posted.
 - **Order steps along a scale.** Lengths, speeds, counts and loudness are
   shown `ordered`, shortest or least first.
-- **Existing work goes in as the current option.** When the video is made
-  from a template or a set of rules, a round that tests one of them marks
-  the option made the present way `current` and names the template and
-  the part in `improves`. When another option wins, change the template or
-  rule, so the next video comes out that way.
+- **Existing work goes in as the current option.** When a round tests
+  something a template or a set of rules already does, the option made the
+  present way is marked `current`, and the round names the template and
+  the part in `improves`.
 - **Check before showing.** Look at each option's strip, and confirm the
   copy has sound when the source does, before the user sees the round.
 

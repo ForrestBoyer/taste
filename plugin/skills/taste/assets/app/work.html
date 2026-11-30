@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Work · Taste</title>
+  <link rel="stylesheet" href="/app.css">
+  <style>
+    /* The work a tab improves: every part in a list at the left, and the
+       part picked there shown beside it, before and after. The bar along
+       the bottom stays, as on a round. */
+    .wk { height: calc(100vh - var(--tabs-h) - var(--instances-h)); display: flex; }
+    .wk-list { flex: none; width: 320px; overflow-y: auto; padding: 14px 12px 20px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid var(--line); }
+    .wk-group { border-radius: 10px; background: var(--surface); padding: 4px; }
+    .wk-group h2 { margin: 0; padding: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .wk-row { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: 7px; text-align: left; font-size: 14px; }
+    .wk-row:hover { background: var(--well); }
+    /* The part shown beside the list is a place, not a choice to make: its
+       row is filled, in neutral, since what it opened holds the attention. */
+    .wk-row[aria-current="true"] { background: var(--well-strong); font-weight: 600; }
+    .wk-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wk-row .state { flex: none; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .wk-row .state.is-changed { padding: 2px 8px; border-radius: 999px; background: var(--well); color: var(--text); }
+    /* Colour is kept for what waits on the user. */
+    .wk-row .state.is-waiting, .wk-row .state.is-next { min-width: 20px; padding: 0 7px; border-radius: 999px; line-height: 18px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mark); background: var(--mark-tint); }
+    .wk-row.out .name { color: var(--muted); text-decoration: line-through; }
+    .wk-left { padding: 2px 10px 8px; margin: 0; list-style: none; font-size: 13px; }
+    .wk-left li { padding: 4px 0; }
+    .wk-where { margin: 0; padding: 0 14px; font-size: 12px; color: var(--muted); }
+    /* On a narrow page the bar has no room for the counts, so the list opens with them. */
+    .wk-counts { display: none; margin: 0; padding: 0 14px; font-size: 13px; color: var(--muted); }
+
+    .wk-part { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .wk-part h1 { padding: 14px 20px 10px; text-align: center; }
+    .wk-stage { flex: 1; min-height: 0; display: flex; justify-content: center; gap: 24px; padding: 0 20px 8px; }
+    .wk-shot { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .wk-shot[hidden] { display: none; }
+    .wk-shot .label { flex: none; font-size: 14px; font-weight: 600; }
+    .wk-shot .frame { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
+    /* A picture is shown at its real size, and only ever shrunk to fit. */
+    .wk-shot img, .wk-shot video { display: block; max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); background: var(--surface); }
+    .wk-empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; }
+    .wk-empty svg { width: 56px; height: 56px; margin-bottom: 8px; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .wk-empty p { margin: 0; }
+    .wk-empty .line { font-weight: 600; }
+    .wk-empty .detail { color: var(--muted); }
+    .wk-facts { flex: none; max-height: 34%; overflow-y: auto; padding: 4px 20px 12px; display: grid; justify-content: center; gap: 2px; font-size: 14px; }
+    .wk-facts:empty { display: none; }
+    .wk-facts .change { margin: 0 0 4px; text-align: center; font-weight: 600; }
+    .wk-facts .asked { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; }
+    .wk-facts dt { color: var(--muted); }
+    .wk-facts dd { margin: 0; }
+    .wk-bar[hidden], .wk-bar [hidden] { display: none; }
+    .wk-bar .spacer { flex: 1; }
+    .wk-bar #back { display: none; }
+
+    /* On a narrow page the list and the part take turns: the list first,
+       then the part picked from it, with a way back in the bar. */
+    @media (max-width: 760px) {
+      .wk-list { width: auto; flex: 1; border-right: 0; }
+      .wk-counts { display: block; }
+      .site-tabs .site-left, .site-tabs .site-progress { display: none; }
+      .wk-row { min-height: 44px; font-size: 15px; }
+      .wk[data-view="list"] .wk-part, .wk[data-view="part"] .wk-list { display: none; }
+      .wk-bar #back { display: grid; }
+      .wk-facts .asked { grid-template-columns: 1fr; gap: 0; }
+      .wk-facts dd { margin-bottom: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <nav id="instances" class="instance-tabs" aria-label="Training tabs" hidden></nav>
+  <script src="/site-tabs.js"></script>
+  <nav class="site-tabs" aria-label="Sections"><div class="site-left"><span id="meta" class="site-meta"></span></div><!--sections--><span id="progress" class="site-edge site-progress" style="right: 12px"></span></nav>
+  <main class="wk" data-view="list">
+    <aside id="list" class="wk-list" aria-label="Parts of the work"></aside>
+    <section class="wk-part" aria-live="polite">
+      <h1 id="part-name"></h1>
+      <div id="stage" class="wk-stage"></div>
+      <div id="facts" class="wk-facts"></div>
+      <footer class="bottom wk-bar">
+        <button type="button" id="back" class="icon" aria-label="All parts"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg><span class="tip">All parts</span></button>
+        <button type="button" id="prev-part" class="icon" aria-label="Previous part"><svg viewBox="0 0 24 24"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg><span class="tip">Previous part <kbd>[</kbd></span></button>
+        <button type="button" id="next-part" class="icon" aria-label="Next part"><svg viewBox="0 0 24 24"><path d="M9.500 5.500L16 12l-6.500 6.500"/></svg><span class="tip">Next part <kbd>]</kbd></span></button>
+        <div id="show-pick" class="focus-pick" role="group" aria-label="Show both or one at full size" hidden></div>
+        <span class="spacer"></span>
+        <button type="button" id="out" class="filled secondary" aria-pressed="false">Leave out</button>
+        <button type="button" id="ask" class="filled secondary" aria-pressed="false">Ask next</button>
+        <button type="button" id="answer" class="primary" hidden></button>
+        <span id="error" class="error" role="alert"></span>
+      </footer>
+    </section>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id);
+    const HERE = location.pathname.split('/')[1];
+    const AT_KEY = `taste-work-at:${HERE}`;
+    const POLL_MS = 3000;
+    const NARROW = matchMedia('(max-width: 760px)');
+    // The work as the page was served with it, so it is drawn whole in the
+    // first frame; only pictures arrive after.
+    let work = window.work ?? null;
+    let drawn = '';
+    let at = sessionStorage.getItem(AT_KEY);
+    // Which of before and after shows: both, or one alone at its real size.
+    let show = 'both';
+
+    const stateOf = (part) => {
+      if (part.outcome === 'left-out') return ['out', 'Left out'];
+      if (part.waiting.length) return ['waiting', String(part.waiting.length)];
+      if (part.next) return ['next', 'Next'];
+      if (part.outcome === 'changed') return ['changed', 'Changed'];
+      if (part.outcome === 'kept') return ['kept', 'Kept'];
+      return part.asked.length ? ['open', 'Open'] : ['', ''];
+    };
+
+    function make(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    // An empty place keeps a small drawing, a line that says what is
+    // missing and a quieter one that says what fills it.
+    function emptyPlace(line, detail) {
+      const drawing = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      drawing.setAttribute('viewBox', '0 0 24 24');
+      drawing.innerHTML = '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.500 17l4.500-4 3.500 3 2.500-2 4.500 3.500"/>';
+      return make('div', { className: 'wk-empty' }, drawing, make('p', { className: 'line', textContent: line }), make('p', { className: 'detail', textContent: detail }));
+    }
+
+    // The part to open on: the first that waits on the user, else the first
+    // still to decide, else the first.
+    function firstPart() {
+      const live = work.parts.filter((part) => part.outcome !== 'left-out');
+      return (live.find((part) => part.waiting.length) ?? live.find((part) => !part.outcome) ?? work.parts[0])?.id ?? null;
+    }
+
+    function drawList() {
+      const list = el('list');
+      const top = list.scrollTop;
+      const groups = [];
+      for (const part of work.parts) {
+        const last = groups.at(-1);
+        if (last && last.name === (part.group ?? '')) last.parts.push(part);
+        else groups.push({ name: part.group ?? '', parts: [part] });
+      }
+      const cards = groups.map((group) => make('section', { className: 'wk-group' },
+        ...(group.name ? [make('h2', { textContent: group.name })] : []),
+        ...group.parts.map((part) => {
+          const [kind, text] = stateOf(part);
+          const row = make('button', { type: 'button', className: `wk-row${kind === 'out' ? ' out' : ''}` },
+            make('span', { className: 'name', textContent: part.name }),
+            ...(text ? [make('span', { className: `state is-${kind}`, textContent: text, title: kind === 'waiting' ? `${text} waiting for you` : '' })] : []));
+          row.setAttribute('aria-current', String(part.id === at));
+          row.addEventListener('click', () => open(part.id, true));
+          return row;
+        })));
+      if (work.left.length) {
+        cards.push(make('section', { className: 'wk-group' }, make('h2', { textContent: 'Left to do' }),
+          make('ul', { className: 'wk-left' }, ...work.left.map((line) => make('li', { textContent: line })))));
+      }
+      if (work.changes) cards.push(make('p', { className: 'wk-where', textContent: work.changes }));
+      list.replaceChildren(make('p', { className: 'wk-counts', textContent: el('progress').textContent }), ...cards);
+      list.scrollTop = top;
+    }
+
+    function capture(file, label, width) {
+      const video = /\.(mp4|m4v|mov|webm)$/i.test(file);
+      const media = make(video ? 'video' : 'img', { src: `work/file/${encodeURIComponent(file)}` });
+      if (video) Object.assign(media, { controls: true, loop: true, muted: true, playsInline: true });
+      else media.alt = label;
+      if (width) media.style.width = `${width}px`;
+      return make('div', { className: 'wk-shot' }, make('span', { className: 'label', textContent: label }), make('div', { className: 'frame' }, media));
+    }
+
+    function drawPart() {
+      const part = work.parts.find((each) => each.id === at);
+      if (!part) return;
+      el('part-name').textContent = part.name;
+      const shots = [];
+      if (part.before) shots.push(['before', capture(part.before, part.after ? 'Before' : 'Now', part.width)]);
+      if (part.after) shots.push(['after', capture(part.after, 'After', part.width)]);
+      const both = shots.length === 2;
+      if (!both) show = 'both';
+      for (const [kind, shot] of shots) shot.hidden = show !== 'both' && show !== kind;
+      el('stage').replaceChildren(...(shots.length ? shots.map(([, shot]) => shot) : [emptyPlace('No picture of this part yet', 'It shows here once one is taken.')]));
+      const pick = el('show-pick');
+      pick.hidden = !both;
+      pick.replaceChildren(...(both ? [['both', 'Both'], ['before', 'Before'], ['after', 'After']].map(([kind, text]) => {
+        const button = make('button', { type: 'button', textContent: text });
+        button.setAttribute('aria-pressed', String(show === kind));
+        button.addEventListener('click', () => { show = kind; drawPart(); });
+        return button;
+      }) : []));
+      el('facts').replaceChildren(
+        ...(part.change ? [make('p', { className: 'change', textContent: part.change })] : []),
+        ...(part.asked.length ? [make('dl', { className: 'asked' }, ...part.asked.flatMap((round) => [make('dt', { textContent: round.question }), make('dd', { textContent: round.answered })]))] : []));
+      const out = part.outcome === 'left-out';
+      el('out').textContent = out ? 'Left out' : 'Leave out';
+      el('out').setAttribute('aria-pressed', String(out));
+      el('ask').hidden = out || part.waiting.length > 0;
+      el('ask').setAttribute('aria-pressed', String(part.next));
+      el('answer').hidden = part.waiting.length === 0;
+      el('answer').textContent = part.waiting.length > 1 ? `Answer ${part.waiting.length} rounds` : 'Answer';
+      const index = work.parts.indexOf(part);
+      el('prev-part').disabled = index === 0;
+      el('next-part').disabled = index === work.parts.length - 1;
+    }
+
+    function drawCounts() {
+      const count = (keep) => work.parts.filter(keep).length;
+      const live = (part) => part.outcome !== 'left-out';
+      const said = [
+        [count((part) => live(part) && part.outcome === 'changed'), 'changed'],
+        [count((part) => live(part) && part.outcome === 'kept'), 'kept'],
+        [count((part) => live(part) && !part.outcome), 'to go'],
+      ];
+      el('progress').textContent = said.map(([number, word]) => `${number} ${word}`).join(' · ');
+      el('meta').textContent = work.about ? `${work.name} · ${work.about}` : work.name;
+      document.title = `${work.name} · Taste`;
+    }
+
+    function draw() {
+      if (!work.parts.some((part) => part.id === at)) at = firstPart();
+      drawCounts();
+      drawList();
+      drawPart();
+    }
+
+    function open(id, byHand) {
+      at = id;
+      show = NARROW.matches ? 'before' : 'both';
+      sessionStorage.setItem(AT_KEY, id);
+      if (byHand) document.querySelector('.wk').dataset.view = 'part';
+      drawList();
+      drawPart();
+    }
+
+    function step(by) {
+      const index = work.parts.findIndex((part) => part.id === at) + by;
+      if (work.parts[index]) open(work.parts[index].id, false);
+    }
+
+    function take(next) {
+      const text = JSON.stringify(next);
+      if (text === drawn) return;
+      drawn = text;
+      if (next.error) return showTrouble(next.error);
+      work = next;
+      document.querySelector('.wk-bar').hidden = false;
+      draw();
+    }
+
+    // A record that cannot be read: the page says so, and asks again.
+    function showTrouble(reason) {
+      el('list').replaceChildren();
+      el('part-name').textContent = '';
+      el('facts').replaceChildren();
+      el('stage').replaceChildren(emptyPlace('The record of this work cannot be read right now', reason));
+      document.querySelector('.wk').dataset.view = 'part';
+      document.querySelector('.wk-bar').hidden = true;
+    }
+
+    async function ask(request) {
+      el('error').textContent = '';
+      try {
+        const response = await fetch(`/${HERE}/api/work/ask`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ part: at, ...request }) });
+        const result = await response.json();
+        if (response.ok) take(result);
+        else el('error').textContent = result.error ?? 'That did not save.';
+      } catch {
+        el('error').textContent = 'The site is not answering. Try again in a moment.';
+      }
+    }
+
+    el('ask').addEventListener('click', () => ask({ next: el('ask').getAttribute('aria-pressed') !== 'true' }));
+    el('out').addEventListener('click', () => ask({ out: el('out').getAttribute('aria-pressed') !== 'true' }));
+    el('answer').addEventListener('click', () => {
+      const part = work.parts.find((each) => each.id === at);
+      location.href = `./?round=${encodeURIComponent(part.waiting[0])}`;
+    });
+    el('prev-part').addEventListener('click', () => step(-1));
+    el('next-part').addEventListener('click', () => step(1));
+    el('back').addEventListener('click', () => { document.querySelector('.wk').dataset.view = 'list'; });
+    addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === '[') step(-1);
+      if (event.key === ']') step(1);
+    });
+
+    async function refresh() {
+      try {
+        const response = await fetch(`/${HERE}/api/work`);
+        const result = await response.json();
+        take(response.ok ? result : { error: result.error ?? '' });
+      } catch {
+        // The site may be restarting; the next check asks again.
+      }
+    }
+
+    show = NARROW.matches ? 'before' : 'both';
+    if (work) {
+      const served = work;
+      work = null;
+      take(served);
+    } else {
+      refresh();
+    }
+    setInterval(refresh, POLL_MS);
+  </script>
+</body>
+</html>

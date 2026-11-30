@@ -18,6 +18,7 @@ import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
   withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances } from './lib/store.mjs';
 import { askSite, liveListener, readSite, serverCode, waitsPath, writeSite } from './lib/site.mjs';
+import { saveRequest, workFilePath, workView } from './lib/work.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -39,8 +40,14 @@ const staticFiles = {
   '/option-media.js': ['option-media.js', 'text/javascript; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
-// The two pages every tab has, by what follows the instance in the address.
-const pages = { '/': 'index.html', '/playground': 'playground.html' };
+// The pages of a tab, by what follows the instance in the address.
+const pages = { '/': 'index.html', '/playground': 'playground.html', '/work': 'work.html' };
+// The sections a tab has, each a page: a tab that improves a piece of work
+// has its rounds and the work; any other has its training and playground.
+const SECTIONS = {
+  work: [['./', 'Rounds', 'index.html'], ['work', 'Work', 'work.html']],
+  training: [['./', 'Training', 'index.html'], ['playground', 'Playground', 'playground.html']],
+};
 // The playground: every settled decision used together in one desktop and
 // one mobile app. It is built from the taste, so it lives in the library.
 const NO_PLAYGROUND = '<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px system-ui;color:#8e8e93;background:Canvas">Nothing here yet. It fills in as decisions settle.';
@@ -176,15 +183,23 @@ async function tabs() {
     profile: record.profile,
     pending: await withNamed(namesOf(record), async () => (await roundsLately(record.library)).filter((round) => isOwn(round) && isPending(round)).length).catch(() => null),
     waitingSince: waitingSince(record.name),
+    work: Boolean(record.work),
   })));
 }
 
 // A page of the site, carrying the tabs as they are now so the row is
 // drawn with the page and not a moment after it.
-async function sitePage(file) {
+async function sitePage(file, record) {
   const html = await fs.readFile(path.join(appDir, file), 'utf8');
   const open = JSON.stringify(await tabs()).replaceAll('<', '\\u003c');
-  return html.replace('<head>', `<head>\n  <script>window.siteTabs = ${open};</script>`);
+  const sections = SECTIONS[record?.work ? 'work' : 'training']
+    .map(([href, name, page]) => `<a href="${href}"${page === file ? ' aria-current="page"' : ''}>${name}</a>`).join('');
+  // The Work page is served with the work, so it is whole in its first
+  // frame. A record that cannot be read is said on the page.
+  const work = file === 'work.html' && record?.work
+    ? `window.work = ${JSON.stringify(await workView(record).catch((error) => ({ error: error.message }))).replaceAll('<', '\\u003c')};`
+    : '';
+  return html.replace('<head>', `<head>\n  <script>window.siteTabs = ${open};${work}</script>`).replace('<!--sections-->', sections);
 }
 
 async function state(library, id, step = 0, withRound = true) {
@@ -250,7 +265,27 @@ function redirect(response, to) {
 async function serveInstance(request, response, url, record, rest) {
   const { library } = record;
   const get = request.method === 'GET';
-  if (get && pages[rest]) return send(response, 200, await sitePage(pages[rest]), 'text/html; charset=utf-8');
+  if (get && pages[rest]) {
+    // A section the tab does not have leads to its rounds.
+    if ((rest === '/work') !== Boolean(record.work) && rest !== '/') return redirect(response, `/${record.name}/`);
+    return send(response, 200, await sitePage(pages[rest], record), 'text/html; charset=utf-8');
+  }
+  // The work a tab improves: its parts and what is decided for each, the
+  // pictures and video that show them, and what the user asks for there.
+  if (record.work) {
+    if (get && rest === '/api/work') return send(response, 200, await workView(record));
+    const captureMatch = rest.match(/^\/work\/file\/([^/]+)$/);
+    if ((get || request.method === 'HEAD') && captureMatch) {
+      const file = workFilePath(record.work, decodeURIComponent(captureMatch[1]));
+      if (!file) return send(response, 404, { error: 'Not found' });
+      return sendMedia(request, response, file);
+    }
+    if (request.method === 'POST' && rest === '/api/work/ask') {
+      const entry = await saveRequest(record.work, await readBody(request));
+      console.log(`${record.name}: asked ${JSON.stringify(entry)}`);
+      return send(response, 200, await workView(record));
+    }
+  }
   const playgroundMatch = rest.match(/^\/playground\/([a-z0-9-]+\.(html|css|js|svg))$/);
   if (get && playgroundMatch) {
     const file = await fs.readFile(path.join(playgroundDir(library), playgroundMatch[1])).catch((error) => {

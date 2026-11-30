@@ -63,6 +63,7 @@ in its role and tell it so. Everything it recorded is in the library.
 | What an area agent wants asked | The round maker |
 | What an area agent would send to a wider area, or says bears on another area | That area's agent |
 | What the site agent changed | Every agent whose work it changes |
+| What the user asks for on a Work page | The agents named by the skill that opened the tab |
 
 Pass the user's words on exactly, and say which tab and round they were
 about.
@@ -105,8 +106,9 @@ rounds waiting. Follow [Designing rounds](../SKILL.md#designing-rounds),
   delete its folder. Leave the first round of each tab, which
   `site.mjs list` names: the user may be looking at it.
 - **Stop when nothing is worth asking.** A tab whose work is a fixed list,
-  such as the parts of one piece of work, needs no more than its list. A
-  round that teaches nothing costs the user more than a short wait.
+  such as the parts of one piece of existing work, needs no more than its
+  list. A round that teaches nothing costs the user more than a short
+  wait.
 
 Report when every tab is at its backlog or has nothing more worth asking:
 for each tab, what you made in a line, and anything you were unsure how to
@@ -167,8 +169,9 @@ it is due.
 You write your own area only. What you would add to or change in a wider
 area goes in your report, and that area's agent makes the change.
 
-When a round [improves existing work](../SKILL.md#improve-existing-work)
-and a new option wins, you change the work to match.
+You record taste and nothing else. What happened to a piece of
+[existing work](../SKILL.md#existing-work), such as what was changed in it,
+belongs to the work's record, which is not yours.
 
 ## Site agent
 

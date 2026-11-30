@@ -16,7 +16,7 @@ import { pointerPath } from './store.mjs';
 const scriptsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Everything the server runs from. The page's own files are read fresh for
 // each request, so a change to them needs no restart.
-const SERVER_FILES = ['server.mjs', 'lib/store.mjs', 'lib/site.mjs', '../references/guides.json'];
+const SERVER_FILES = ['server.mjs', 'lib/store.mjs', 'lib/site.mjs', 'lib/work.mjs', '../references/guides.json'];
 const START_TRIES = 80;
 const TRY_MS = 100;
 // How many rounds a tab keeps waiting, so the user still has something to

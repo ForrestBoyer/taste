@@ -65,7 +65,7 @@ The example below is a round of an area that uses the
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
 | `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
-| `improves` | Optional. For a round that puts part of existing work up against alternatives: `{ "app": "<the work>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score row" }`. The work may be an app, a template, a document or anything else that exists. |
+| `improves` | Optional. For a round that puts part of existing work up against alternatives: `{ "app": "<the work>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score-row" }`. The work may be an app, a template, a document or anything else that exists. In a tab opened for a [work record](work.md), `part` is the part's id in that record. |
 | `options[].source` | Optional. For an option made from a file, such as a video: where it came from and the part used, as `scripts/video-option.mjs` prints it. |
 | `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page shows it first and marks it "Current". |
 | `answer` | `null` until the user answers. |
