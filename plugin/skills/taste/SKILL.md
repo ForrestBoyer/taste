@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to condense what the sessions show, to consolidate everything an area has learned into one current understanding, to report what a library has learned with an example of each idea, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
+description: Learns a person's taste in any area of life from repeated choices between options, and makes things from it — interfaces, videos, writing, posts, recipes, anything they make, use or judge. It sorts what is learned by what it applies to, so what holds in everything stays apart from what holds only in one area. The taste itself is kept in a separate taste library. Use to run a taste training session in any area, to add an area, to change existing work to match the taste by putting each of its parts up against better options, to condense what the sessions show, to consolidate everything an area has learned into one current understanding, to report what a library has learned with an example of each idea, to start, reset or publish a taste library, and before designing, making, writing or reviewing anything for the user in an area their library covers, so it follows the reasons behind their choices.
 ---
 
 # Taste
@@ -361,11 +361,10 @@ last answers are being recorded.
 | Round maker | One | Makes the rounds of every tab, and keeps rounds waiting in each | Rounds not yet answered |
 | Area agent | One for each area that has a tab, and one for each wider area something is sent up to | Works out why the user answered as they did, records it, keeps the area's taste current, and says what to ask next | Everything else under `areas/<area>/` |
 | Site agent | One | Changes the training site and the method when the user says how either should work | This skill |
+| Work agent | One for each piece of [existing work](#apply-to-existing-work) being changed | Knows the work, lists its parts, and changes it to match what the user picks | The work and its record |
 
 [The team](references/team.md) says how each of them works and what the
-coordinator passes to whom. A skill that uses this site for work of its
-own, as `improve-this` does for [existing work](#existing-work), adds
-agents of its own to the team and says what is passed to them.
+coordinator passes to whom.
 
 The site has one coordinator. `wait.mjs` is how it listens, and a second
 one is refused while the first is running. When it is refused, or
@@ -612,26 +611,27 @@ needs.
 - **Keep the pace.** Ask one question per round, and make it as quick to
   judge as the thing allows.
 
-## Existing work
+## Apply to existing work
 
-This skill learns a taste and says how to make things from it. Going
-through something that already exists and changing it to match, such as an
-app, a template or a document, is the work of the `improve-this` skill,
-this skill's sister. Use that skill when the user asks to improve, tune or
-go through existing work. The two meet in three places:
+Going through something that already exists and changing it to match the
+user's taste, such as an app, a template or a document, is a different
+process from training. Training asks what the user likes. This changes real
+work, part by part, to what they pick, with each improvement shown beside
+the part as it is now. Use it when the user points at something they are
+not happy with, whether or not they can say why, or asks to improve, tune,
+rework or go through existing work.
 
-- **The site.** A tab opened with `--work` shows the parts of the work and
-  what is decided for each on its Work page, in the format
-  [Work records](references/work.md) gives. Its rounds are ordinary rounds
-  that name the work and the part in `improves`, and mark the option that
-  is the part as it is now `current`. The page puts that option first and
-  marks it "Current".
-- **The taste.** The options put against the current part are made as
-  [Apply](#apply) says.
-- **The evidence.** An answer about existing work is evidence of taste like
-  any other, and its area's agent records it. What happened to the work,
-  such as what was changed and what is left to do, is not taste: it stays
-  in the work's record and never enters the library.
+Follow [Existing work](references/existing-work.md). It runs on the same
+site with the same [team](#the-team), and adds a work agent, which knows
+the work and makes every change to it. The work's tab is opened with
+`--work`, and its Work page shows every part of the work and what is
+decided for each.
+
+Keep the two apart in what gets written. Each answer is evidence of taste
+like any other, and its area's agent records it in the library. What
+happened to the work, such as what was changed and what is left to do, is
+not taste: it stays in the work's [record](references/work.md) and never
+enters the library.
 
 Putting the parts of a well-known example against alternatives, to measure
 the user's taste against it, changes nothing and is training: its rounds

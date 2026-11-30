@@ -6,8 +6,8 @@ that says which parts the work is made of and what has been decided for
 each. It is kept outside the library, because it is about the work and not
 about anyone's taste. The site shows it on the tab's Work page.
 
-This file is the record's format. How existing work is improved, and who
-writes the record, is said by the skill doing the improving, not here.
+This file is the record's format. [Existing work](existing-work.md) says
+how the work is improved and who writes the record.
 
 ## Opening a tab for the work
 
@@ -24,7 +24,7 @@ Rounds and Work, in place of Training and Playground.
 {
   "name": "Trail map",
   "about": "The printed map handed out at the gate",
-  "changes": "Branch improve-this of the trail-map repository",
+  "changes": "Branch wider-legend of the trail-map repository",
   "width": 420,
   "parts": [
     {
@@ -91,6 +91,6 @@ added to `requests.jsonl` in the folder and shows on the page at once.
 | See the work as the page shows it, with what the user has asked for | `node scripts/work.mjs --instance <name>` |
 | Mark what they asked for as acted on | `node scripts/work.mjs handled --instance <name>` |
 
-Act on a request before marking it: give a part left out the outcome
-`left-out`, take that outcome off a part brought back, and have the round
-made for a part asked for next.
+Act on a request before marking it, as
+[Existing work](existing-work.md#what-the-user-asks-for-on-the-work-page)
+says.

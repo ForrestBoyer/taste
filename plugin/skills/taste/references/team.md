@@ -45,8 +45,9 @@ lost what the session taught it. Tell it:
 
 Start the round maker and the agent of each area that has a tab when
 training begins. Start the agent of a wider area when something is first
-sent up to it, and the site agent when the user first says something about
-the site or about how training runs.
+sent up to it, the site agent when the user first says something about
+the site or about how training runs, and a work agent when a piece of
+[existing work](existing-work.md) is taken on.
 
 If an agent stops answering or says it has run out of room, start another
 in its role and tell it so. Everything it recorded is in the library.
@@ -63,7 +64,12 @@ in its role and tell it so. Everything it recorded is in the library.
 | What an area agent wants asked | The round maker |
 | What an area agent would send to a wider area, or says bears on another area | That area's agent |
 | What the site agent changed | Every agent whose work it changes |
-| What the user asks for on a Work page | The agents named by the skill that opened the tab |
+| An answer in a work's tab | The work agent, as well as the area's agent and the round maker |
+| A part asked for next on a Work page | The round maker, and the work agent |
+| A part left out or brought back on a Work page | The work agent |
+| What a work agent found that every option must respect | The round maker |
+| What a work agent changed, and where the real result differs from the round | The user, in a line, and the round maker |
+| A part the round maker found already right, or needs built or recorded from the real work | The work agent |
 
 Pass the user's words on exactly, and say which tab and round they were
 about.
@@ -170,8 +176,8 @@ You write your own area only. What you would add to or change in a wider
 area goes in your report, and that area's agent makes the change.
 
 You record taste and nothing else. What happened to a piece of
-[existing work](../SKILL.md#existing-work), such as what was changed in it,
-belongs to the work's record, which is not yours.
+[existing work](existing-work.md), such as what was changed in it, belongs
+to the work's record, which is not yours.
 
 ## Site agent
 
@@ -192,3 +198,8 @@ coordinator.
 
 You record nothing in the library. What the user's words show about their
 taste is recorded by the area's agent.
+
+## Work agent
+
+You know one piece of existing work, keep its record and make every change
+to it. [Existing work](existing-work.md) is your part: read all of it.

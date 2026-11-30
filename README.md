@@ -34,12 +34,13 @@ being recorded. Ask for all of your training in that one session.
 
 ## Improve something that exists
 
-Changing existing work to match your taste, such as an app or a template,
-is done by a sister skill, `improve-this`, which is not part of this
-plugin. It uses this plugin's site, where a tab for the work shows every
-part of it and what has been decided for each, and it makes its options
-from your library. Your answers there are recorded as taste like any
-others.
+Point at something you are not happy with, such as an app, a screen or a
+template, whether or not you can say why, or ask to go through a whole
+piece of work. The skill shows better options beside each part as it is
+now, changes the real work to match what you pick, and shows it before and
+after. The work gets a tab of its own on the site, with a page listing
+every part and what has been decided for each. Your answers there are
+recorded as taste like any others.
 
 ## See what it has learned
 
