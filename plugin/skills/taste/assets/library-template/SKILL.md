@@ -38,6 +38,7 @@ choices built from them.
 | `areas/<area>/profiles/<name>/notes/` | What the person said outside rounds |
 | `areas/<area>/profiles/<name>/rounds/` | Every question asked and how it was answered: the evidence |
 | `areas/<area>/profiles/<name>/playground/` | Where the area has one, everything settled working together |
+| `areas/<area>/profiles/<name>/components/` | Where the area has one, each settled component on a page of its own |
 
 ## Making something from it
 

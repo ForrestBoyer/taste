@@ -2,8 +2,8 @@
 // area: areas.json maps the areas and which wider areas each is within, and
 // areas/<area>/ holds one area's taste in two layers: ideas.md, the reasons
 // that hold whatever is made, and profiles/<name>/, one set of concrete
-// choices built from those ideas (its rounds, notes, preferences and
-// playground). A round is one folder under a profile's rounds/, holding
+// choices built from those ideas (its rounds, notes, preferences,
+// playground and components). A round is one folder under a profile's rounds/, holding
 // round.json and one HTML file per option, and is pending until round.json
 // carries an answer. The library lives apart from this skill, which holds
 // only the method.
@@ -315,7 +315,49 @@ export function playgroundDir(library) {
   return path.join(profileDir(library), 'playground');
 }
 
-// What the user said about the playground itself, one JSON object a line.
+// The component library: one page for each component a profile has worked
+// on. The format is in references/playground.md.
+export function componentsDir(library) {
+  return path.join(profileDir(library), 'components');
+}
+
+export const VOLUMES = ['low', 'medium', 'high'];
+export const DEVICES = ['desktop', 'mobile'];
+
+const metaOf = (html, name) => html.match(new RegExp(`<meta\\s+name="${name}"\\s+content="([^"]*)"`, 'i'))?.[1].trim() ?? '';
+const unescaped = (text) => text.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name]);
+
+// What a component page, or a page of the playground, says of itself.
+export function declaredIn(html, id) {
+  const devices = metaOf(html, 'devices').split(/\s+/).filter((device) => DEVICES.includes(device));
+  return {
+    id,
+    name: unescaped(html.match(/<title>([^<]*)<\/title>/i)?.[1].trim() || id),
+    group: unescaped(metaOf(html, 'group')) || 'Other',
+    devices: devices.length ? DEVICES.filter((device) => devices.includes(device)) : [...DEVICES],
+    volumes: VOLUMES.every((volume) => metaOf(html, 'volumes').split(/\s+/).includes(volume)),
+  };
+}
+
+// Every component of the profile: the groups in the order groups.json
+// gives, then the rest by name, with each group's components by name.
+export async function listComponents(library) {
+  const files = (await fs.readdir(componentsDir(library)).catch(() => [])).filter((file) => /^[a-z0-9-]+\.html$/.test(file));
+  const components = await Promise.all(files.map(async (file) => declaredIn(await fs.readFile(path.join(componentsDir(library), file), 'utf8'), file.slice(0, -'.html'.length))));
+  const text = await fs.readFile(path.join(componentsDir(library), 'groups.json'), 'utf8').catch(() => '[]');
+  let order = [];
+  try {
+    order = JSON.parse(text);
+  } catch {
+    // Half written, or wrong: the groups go by name until it is right.
+  }
+  if (!Array.isArray(order)) order = [];
+  const place = (group) => (order.includes(group) ? order.indexOf(group) : order.length);
+  return components.sort((a, b) => place(a.group) - place(b.group) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+// What the user said about the playground and the component library, one
+// JSON object a line.
 export function playgroundFeedbackPath(library) {
   return path.join(playgroundDir(library), 'feedback.jsonl');
 }
@@ -343,6 +385,9 @@ export async function savePlaygroundFeedback(library, feedback) {
     },
     viewport: Array.isArray(feedback.viewport) ? feedback.viewport.slice(0, 2).map(Number) : [],
     scheme: feedback.scheme === 'dark' ? 'dark' : 'light',
+    ...(/^[a-z0-9-]+$/.test(feedback.component ?? '') ? { component: feedback.component } : {}),
+    ...(DEVICES.includes(feedback.device) ? { device: feedback.device } : {}),
+    ...(VOLUMES.includes(feedback.volume) ? { volume: feedback.volume } : {}),
     ...(named().instance ? { instance: named().instance } : {}),
     handled: false,
   };

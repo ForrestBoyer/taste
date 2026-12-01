@@ -12,6 +12,7 @@
       "console": { "width": 1920, "height": 1080 },
       "watch": { "width": 205, "height": 251 }
     },
+    "playground": true,
     "topicKinds": ["components", "combinations", "concepts", "layouts", "patterns"],
     "topics": "topics/interfaces.json"
   },

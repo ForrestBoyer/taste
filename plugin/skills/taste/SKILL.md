@@ -231,6 +231,9 @@ it. Paths below are inside the library:
   context. See [Condensed preferences](references/preferences.md).
 - `areas/<area>/profiles/<name>/playground/` — where the area's guide has
   one, everything settled in that profile working together.
+- `areas/<area>/profiles/<name>/components/` — where the area's guide has a
+  playground, the component library: each component of that profile on a
+  page of its own. This is not the taste library, which holds it.
 - `report/` — the report of what the library has learned, and where it
   was last published. See [Report](#report).
 - `SKILL.md` — makes the library a skill of its own, so it can be installed
@@ -420,10 +423,11 @@ the part of each agent it starts.
    node scripts/wait.mjs
    ```
 
-   It ends as soon as the user answers a round, gives playground feedback
-   or asks for something on a Work page in any tab, and prints each answer
-   in a few lines with the rounds waiting in every tab. It also ends when
-   the user has sat at a tab with nothing to answer.
+   It ends as soon as the user answers a round, gives feedback on the
+   playground or component library, or asks for something on a Work page in
+   any tab, and prints each answer in a few lines with the rounds waiting in
+   every tab. It also ends when the user has sat at a tab with nothing to
+   answer.
 
 6. When it ends, pass on what it printed, as
    [Passing things on](references/team.md#passing-things-on) says, and

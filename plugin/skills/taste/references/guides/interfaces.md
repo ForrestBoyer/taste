@@ -152,18 +152,28 @@ app built from every settled decision, so the user can try them together.
 The training site shows it under Playground in each instance's tab. See
 [Playground](../playground.md).
 
-Whenever an answer settles a decision or changes a settled one, update the
-playground to match at once, so it always shows every settled decision
-working together.
+It also has a component library: each component the profile has worked on,
+alone on a page of its own. The site shows it under Library. Its pages are
+the parts of the playground judged one at a time, at low, medium and high
+volume where the component holds an amount of content, and the playground
+takes the same volumes. See
+[Component library](../playground.md#component-library).
 
-Feedback also comes straight from the playground. Right-clicking anything
+Whenever an answer settles a decision or changes a settled one, update the
+playground and the component library to match at once, so one always shows
+every settled decision working together and the other every component as
+it stands.
+
+Feedback also comes straight from both. Right-clicking anything
 there opens a menu with a score from 1 to 10 and Provide feedback, which
 opens a box to type in. Each use is appended to the profile's
 `playground/feedback.jsonl` with the page, the element (name, path, a
 slice of its HTML), the colour scheme and the instance whose tab it was
-given in, and `wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a score is evidence for that
-part's topics, and a low one is a reason to ask rounds on that part;
-typed feedback is acted on in the playground before asking more. Find
+given in, with the component, device and volume where they apply, and
+`wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a
+score is evidence for that part's topics, and a low one is a reason to ask rounds on that part;
+typed feedback is acted on in the playground and component library before
+asking more. Find
 the reason as for any answer. Set `handled` to `true` on an entry once it
 is recorded and acted on.
 

@@ -57,7 +57,7 @@ in its role and tell it so. Everything it recorded is in the library.
 | What arrives | Goes to |
 | --- | --- |
 | An answer, as `wait.mjs` prints it | Its area's agent and the round maker, in the same step |
-| Playground feedback | Its area's agent |
+| Playground or Library feedback | Its area's agent |
 | What the user says in chat about a round or about what they like | The area's agent, and the round maker when it changes what to ask |
 | What the user says about the site or about how training runs | The site agent, and the area's agent, since it also shows taste |
 | An area agent's reading of an answer | The user, in a line or two, and the round maker |
@@ -149,7 +149,7 @@ When the coordinator passes you answers:
    said by the user or read from the choice. What the user said in chat
    about a round is feedback on it: add it to that round's
    `answer.feedback.overall`, marked `(chat)`. Set `handled` on playground
-   feedback once it is recorded and acted on.
+   and component feedback once it is recorded and acted on.
 4. Mark each answer with `node scripts/processed.mjs <round-id> --instance
    <tab>` once it is recorded. Until then the user can step back to the
    round and change it; after, it is gone from the tab.
@@ -168,7 +168,8 @@ Your report says, in a line each:
 When the coordinator says nothing is waiting, or the session is ending,
 [condense](../SKILL.md#condense) every topic the session has touched, and
 do what the area's guide asks after an answer settles something, such as
-updating a playground. Condense sooner, before reporting, when an answer
+updating a playground and component library. Condense sooner, before
+reporting, when an answer
 shows an idea was misread, since the next rounds are made from the ideas.
 At the session's end, [consolidate](../SKILL.md#consolidate) the area when
 it is due.

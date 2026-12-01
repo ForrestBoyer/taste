@@ -106,5 +106,6 @@ export function describeRequest(request) {
 }
 
 export function describeFeedback(entry) {
-  return `Playground feedback: ${entry.kind}${entry.score ? ` ${entry.score}/10` : ''} | ${entry.page} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`;
+  const seen = [entry.component && entry.device, entry.volume && `${entry.volume} volume`, entry.scheme].filter(Boolean).join(', ');
+  return `${entry.component ? `Library feedback on ${entry.component}` : 'Playground feedback'}: ${entry.kind}${entry.score ? ` ${entry.score}/10` : ''} | ${entry.component ? '' : `${entry.page}, `}${seen} | ${entry.target.name} | ${entry.target.path}${entry.text ? ` | "${entry.text}"` : ''}`;
 }
