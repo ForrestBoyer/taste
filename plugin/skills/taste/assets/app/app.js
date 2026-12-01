@@ -236,7 +236,10 @@ function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
   stage.classList.toggle('split', parts > 1);
   frames.forEach((part) => setScale(part, scale));
   if (parts === 1) {
-    frame.style.transform = `scale(${scale})`;
+    // At a fraction of a pixel the stage's background shows as a light line
+    // along the frame's edge, so a video reaches a pixel past its stage.
+    const past = round.media ? 1.5 / (width * devicePixelRatio) : 0;
+    frame.style.transform = `scale(${scale + past})`;
     frame.style.clipPath = '';
     return;
   }
