@@ -424,9 +424,10 @@ the part of each agent it starts.
    ```
 
    It ends as soon as the user answers a round, gives feedback on the
-   playground or component library, or asks for something on a Work page in any tab, and prints each answer
-   in a few lines with the rounds waiting in every tab. It also ends when
-   the user has sat at a tab with nothing to answer.
+   playground or component library, or asks for something on a Work page in
+   any tab, and prints each answer in a few lines with the rounds waiting in
+   every tab. It also ends when the user has sat at a tab with nothing to
+   answer.
 
 6. When it ends, pass on what it printed, as
    [Passing things on](references/team.md#passing-things-on) says, and
