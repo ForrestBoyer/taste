@@ -169,8 +169,9 @@ there opens a menu with a score from 1 to 10 and Provide feedback, which
 opens a box to type in. Each use is appended to the profile's
 `playground/feedback.jsonl` with the page, the element (name, path, a
 slice of its HTML), the colour scheme and the instance whose tab it was
-given in, with the component, device and volume where they apply, and `wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a score is evidence for that
-part's topics, and a low one is a reason to ask rounds on that part;
+given in, with the component, device and volume where they apply, and
+`wait.mjs` ends as soon as one arrives. Treat an entry like an answer: a
+score is evidence for that part's topics, and a low one is a reason to ask rounds on that part;
 typed feedback is acted on in the playground and component library before
 asking more. Find
 the reason as for any answer. Set `handled` to `true` on an entry once it

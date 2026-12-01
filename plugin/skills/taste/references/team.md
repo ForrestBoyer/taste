@@ -168,7 +168,8 @@ Your report says, in a line each:
 When the coordinator says nothing is waiting, or the session is ending,
 [condense](../SKILL.md#condense) every topic the session has touched, and
 do what the area's guide asks after an answer settles something, such as
-updating a playground and component library. Condense sooner, before reporting, when an answer
+updating a playground and component library. Condense sooner, before
+reporting, when an answer
 shows an idea was misread, since the next rounds are made from the ideas.
 At the session's end, [consolidate](../SKILL.md#consolidate) the area when
 it is due.
