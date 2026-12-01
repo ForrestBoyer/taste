@@ -7,10 +7,12 @@ behave, rather than one at a time in rounds. The training site shows it
 under Playground in each instance's tab, at `/<instance>/playground`.
 
 Beside it, the profile's [component library](#component-library) in
-`components/` shows each component alone. The site shows it under Library,
-at `/<instance>/library`, in the tabs of areas whose guide has a playground
+`components/` shows each component alone. The site shows it in two
+sections: Library, at `/<instance>/library`, one component at a time, and
+[Kitchen sink](#kitchen-sink), at `/<instance>/kitchen-sink`, all of them on
+one page. Both are in the tabs of areas whose guide has a playground
 (`playground` in [`guides.json`](guides.json)). A tab opened with `--work`
-has neither section.
+has none of the three sections.
 
 The playground is taste, so it lives in the library and starts empty. Build
 it once enough is settled to make a believable screen, and grow it from
@@ -57,7 +59,8 @@ anything is drawn:
 When the user switches theme or volume, the attribute changes in place and
 the window gets an event of that name, `theme` or `volume`, whose `detail`
 is the new value. The page does not load again, so nothing the user was
-doing is lost. The choices are remembered and shared by both sections.
+doing is lost. The choices are remembered and shared by the three
+sections.
 
 ```js
 draw(document.documentElement.dataset.volume || 'medium');
@@ -72,13 +75,14 @@ addEventListener('volume', (event) => draw(event.detail));
 - Draw at once on `volume`, also while the page is not in view: pages the
   user has seen are kept.
 - Use no `message` listener and no autofocus.
+- Dispatch no `volume` or `theme` event without a change of its value.
 
 ## Component library
 
 Each component the profile has worked on has one page, alone and working,
 independent of the rest. It is called the component library to keep it
-apart from the taste library that holds it; on the site its section is
-Library.
+apart from the taste library that holds it; on the site its sections are
+Library and Kitchen sink.
 
 | File in `components/` | What it is |
 | --- | --- |
@@ -105,11 +109,44 @@ file added is a component added. Write each line as here, `name` before
 | `devices` | Where the component belongs: `desktop`, `mobile` or both. With only one, the section offers no Desktop or Mobile |
 | `volumes` | Present, exactly as above, only when the component has [volumes](#volumes). Without it the section offers none |
 
-The site lists the components by group, with a search, and shows one at a
+Library lists the components by group, with a search, and shows one at a
 time at its real size: on the whole stage for desktop, in the playground's
 phone for mobile. A long component scrolls as it would in use. Include only
 as much around it as it needs to make sense, and leave room for what it
 opens.
+
+### Kitchen sink
+
+Kitchen sink shows every component on one page that scrolls, in Library's
+groups and order, each under its name and at its natural size, short ones
+stacked beside tall ones. It draws the same component files, so a component
+added or changed for Library is there too, and there is nothing else to keep
+in step. Light or Dark and Low, Medium or High apply to the whole page, and
+the reader's place is kept. A component declared for both devices is shown
+once for each. Components work as they do alone, and right-clicking one
+gives the same feedback.
+
+Each page is laid out as it would be on Library's stage, and the part of it
+that draws something is shown, with the page's own margin:
+
+| The page | Shown |
+| --- | --- |
+| Takes its height from its content | Whole, with nothing left to scroll |
+| Fills the window's height, or has a panel held to the window | As tall as one window: 720px on a desktop, 820px on a phone, less where a small panel needs less |
+| Is for a phone | At a phone's width, or less for a small thing |
+
+What a component opens lies over what is below it, and what it adds to its
+own content moves what is below it down. A list that scrolls inside a
+component scrolls once the component is pressed, until the pointer leaves
+it, so scrolling the page is never caught by one.
+
+Two of its files do this: `assets/app/component-size.js` finds the size, and
+`assets/app/kitchen-sink.js` lays out and loads. A page is loaded when it is
+near and kept from then on, and the rest load while the page is not being
+scrolled. Sizes are remembered in the browser, so a page opened again is
+laid out before anything has loaded.
+
+### The files
 
 Files are served at `/<instance>/components/<file>`, with no folders inside.
 Name one beside the page by its file name, and the playground's as
@@ -149,4 +186,5 @@ settled one:
    decide yourself to join two decisions, and what is waiting on an answer.
 5. Check both apps and each changed component headlessly, in light and dark
    and at every volume they have: desktop at about 1400, 900 and 500px wide,
-   mobile in the phone frame.
+   mobile in the phone frame. Look at each changed component in Kitchen sink
+   too: that it is shown whole, and what it opens.
