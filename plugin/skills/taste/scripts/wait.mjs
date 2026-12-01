@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Listens to the whole training site for its coordinator. Run it in the
-// background: it ends as soon as the user answers a round, gives playground
-// feedback or asks for something on a Work page in any open tab, and prints
+// background: it ends as soon as the user answers a round, gives feedback
+// on the playground or library, or asks for something on a Work page in any open tab, and prints
 // each answer in a few lines with how many rounds wait in every tab. It also ends when the user
 // has sat at a tab with nothing to answer, so that tab's rounds can be
 // chased. Each answer is printed once; one the user changes is printed

@@ -1,0 +1,35 @@
+/* The stage of the Playground and Library pages: the choices above it, and
+   the page being looked at below them. */
+.pg { height: calc(100vh - var(--tabs-h) - var(--instances-h)); display: flex; }
+.pg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Three places, so a choice that does not apply leaves the others where they are. */
+.pg-bar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; padding: 10px 16px; }
+.pg-bar > [data-choice="device"] { grid-column: 1; justify-self: end; }
+.pg-bar > [data-choice="theme"] { grid-column: 2; }
+.pg-bar > [data-choice="volume"] { grid-column: 3; justify-self: start; }
+.pg-seg { position: relative; z-index: 0; display: flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pg-seg[hidden] { display: none; }
+.pg-seg button { min-height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pg-seg button[aria-pressed="true"] { color: var(--text); }
+/* The mark of the current one slides to its place; what it stands for changes at once. */
+.slide { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
+.slide.moves { transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1); }
+.pg-seg .slide { border-radius: 6px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+@media (prefers-color-scheme: dark) { .pg-seg .slide { background: var(--line); box-shadow: none; } }
+.pg-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* A page not in view keeps its size, so it draws itself rightly while away. */
+.pg-view { position: absolute; inset: 0 16px 16px; display: flex; align-items: center; justify-content: center; }
+.pg-view.away { visibility: hidden; }
+/* Until its page draws, the frame is the colour that page will be: no flash of white in dark. */
+.pg-view iframe { border: 0; display: block; background: #fff; }
+.pg-stage[data-theme="dark"] iframe { background: #2c2c2e; }
+.pg-stage[data-theme="dark"] .phone iframe { background: #000; }
+.pg-view > iframe { width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+.phone { flex: none; width: 390px; height: 844px; border-radius: 54px; padding: 12px; background: #111; box-shadow: 0 0 0 1px #2a2a2c, 0 20px 50px rgba(0,0,0,.25); transform-origin: center; }
+.phone iframe { width: 366px; height: 820px; border-radius: 42px; }
+.pg-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+@media (max-width: 560px) {
+  .pg-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .pg-seg button { padding: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .slide.moves { transition: none; } }

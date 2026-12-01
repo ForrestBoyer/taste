@@ -12,7 +12,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { playgroundDir, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
+import { playgroundDir, componentsDir, listComponents, declaredIn, guideOf, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes, isPending, roundsDir,
   savePlaygroundFeedback, profileName, profilesDir,
   areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
@@ -38,20 +38,24 @@ const staticFiles = {
   '/site-tabs.js': ['site-tabs.js', 'text/javascript; charset=utf-8'],
   '/motion-clock.js': ['motion-clock.js', 'text/javascript; charset=utf-8'],
   '/option-media.js': ['option-media.js', 'text/javascript; charset=utf-8'],
+  '/stage.css': ['stage.css', 'text/css; charset=utf-8'],
+  '/stage.js': ['stage.js', 'text/javascript; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
 // The pages of a tab, by what follows the instance in the address.
-const pages = { '/': 'index.html', '/playground': 'playground.html', '/work': 'work.html' };
+const pages = { '/': 'index.html', '/playground': 'playground.html', '/library': 'library.html', '/work': 'work.html' };
 // The sections a tab has, each a page: a tab that improves a piece of work
-// has its rounds and the work; any other has its training and playground.
+// has its rounds and the work; any other has its training and playground, and the
+// component library where its area's guide has a playground.
 const SECTIONS = {
   work: [['./', 'Rounds', 'index.html'], ['work', 'Work', 'work.html']],
-  training: [['./', 'Training', 'index.html'], ['playground', 'Playground', 'playground.html']],
+  training: [['./', 'Training', 'index.html'], ['playground', 'Playground', 'playground.html'], ['library', 'Library', 'library.html']],
 };
 // The playground: every settled decision used together in one desktop and
-// one mobile app. It is built from the taste, so it lives in the library.
+// one mobile app. The component library: one page for each component. Both
+// are built from the taste, so they live in the library and not here.
 const NO_PLAYGROUND = '<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px system-ui;color:#8e8e93;background:Canvas">Nothing here yet. It fills in as decisions settle.';
-const THEME_FIRST = `<script>(function(){var t=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light',r=document.documentElement;r.dataset.theme=t;r.style.colorScheme=t;r.style.background=t==='dark'?'#000':'#fff';addEventListener('DOMContentLoaded',function(){r.style.background='';r.style.colorScheme=''})})()</script>`;
+const PAGE_FIRST = `<script>(function(){var q=new URLSearchParams(location.search),v=q.get('volume'),d=q.get('device'),K={theme:['light','dark'],volume:['low','medium','high'],device:['desktop','mobile']};var t=q.get('theme')==='dark'?'dark':'light',r=document.documentElement;r.dataset.theme=t;r.dataset.volume=K.volume.indexOf(v)<0?'medium':v;r.dataset.device=K.device.indexOf(d)<0?(/\\/mobile\\.html$/.test(location.pathname)?'mobile':'desktop'):d;addEventListener('message',function(e){if(e.source!==parent||!e.data)return;['theme','volume'].forEach(function(k){var x=e.data[k];if(K[k].indexOf(x)<0||r.dataset[k]===x)return;var P=[r].concat([].slice.call(document.querySelectorAll('body,body *'))).filter(function(n){return n.scrollTop||n.scrollLeft}).map(function(n){return[n,n.scrollTop,n.scrollLeft]});r.dataset[k]=x;dispatchEvent(new CustomEvent(k,{detail:x}));P.forEach(function(p){p[0].scrollTop=p[1];p[0].scrollLeft=p[2]})})});r.style.colorScheme=t;r.style.background=t==='dark'?'#000':'#fff';addEventListener('DOMContentLoaded',function(){r.style.background='';r.style.colorScheme=''})})()</script>`;
 const playgroundTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 // Sketches make answers larger than text alone.
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -189,17 +193,40 @@ async function tabs() {
 
 // A page of the site, carrying the tabs as they are now so the row is
 // drawn with the page and not a moment after it.
+// Whether a tab has a Library section: it trains an area whose guide has a
+// playground. An area that cannot be read has none; its page says why.
+function hasComponents(record) {
+  if (!record || record.work) return false;
+  try {
+    return Boolean(withNamed(namesOf(record), () => guideOf(record.library)).playground);
+  } catch {
+    return false;
+  }
+}
+
+// What the stage of the Playground or Library page is served with, so the
+// page is whole in its first frame.
+async function stageData(file, { library }) {
+  if (file === 'library.html') return listComponents(library);
+  const page = async (device) => declaredIn(await fs.readFile(path.join(playgroundDir(library), `${device}.html`), 'utf8').catch(() => ''), device);
+  return { desktop: await page('desktop'), mobile: await page('mobile') };
+}
+
 async function sitePage(file, record) {
   const html = await fs.readFile(path.join(appDir, file), 'utf8');
   const open = JSON.stringify(await tabs()).replaceAll('<', '\\u003c');
   const sections = SECTIONS[record?.work ? 'work' : 'training']
+    .filter(([, , page]) => page !== 'library.html' || hasComponents(record))
     .map(([href, name, page]) => `<a href="${href}"${page === file ? ' aria-current="page"' : ''}>${name}</a>`).join('');
   // The Work page is served with the work, so it is whole in its first
   // frame. A record that cannot be read is said on the page.
   const work = file === 'work.html' && record?.work
     ? `window.work = ${JSON.stringify(await workView(record).catch((error) => ({ error: error.message }))).replaceAll('<', '\\u003c')};`
     : '';
-  return html.replace('<head>', `<head>\n  <script>window.siteTabs = ${open};${work}</script>`).replace('<!--sections-->', sections);
+  const stage = file === 'library.html' || file === 'playground.html'
+    ? `window.stageData = ${JSON.stringify(await stageData(file, record)).replaceAll('<', '\\u003c')};`
+    : '';
+  return html.replace('<head>', () => `<head>\n  <script>window.siteTabs = ${open};${work}${stage}</script>`).replace('<!--sections-->', sections);
 }
 
 async function state(library, id, step = 0, withRound = true) {
@@ -267,7 +294,8 @@ async function serveInstance(request, response, url, record, rest) {
   const get = request.method === 'GET';
   if (get && pages[rest]) {
     // A section the tab does not have leads to its rounds.
-    if ((rest === '/work') !== Boolean(record.work) && rest !== '/') return redirect(response, `/${record.name}/`);
+    const lacks = rest === '/library' ? !hasComponents(record) : (rest === '/work') !== Boolean(record.work) && rest !== '/';
+    if (lacks) return redirect(response, `/${record.name}/`);
     return send(response, 200, await sitePage(pages[rest], record), 'text/html; charset=utf-8');
   }
   // The work a tab improves: its parts and what is decided for each, the
@@ -286,17 +314,18 @@ async function serveInstance(request, response, url, record, rest) {
       return send(response, 200, await workView(record));
     }
   }
-  const playgroundMatch = rest.match(/^\/playground\/([a-z0-9-]+\.(html|css|js|svg))$/);
+  if (get && rest === '/api/components') return send(response, 200, await listComponents(library));
+  const playgroundMatch = rest.match(/^\/(playground|components)\/([a-z0-9-]+\.(html|css|js|svg))$/);
   if (get && playgroundMatch) {
-    const file = await fs.readFile(path.join(playgroundDir(library), playgroundMatch[1])).catch((error) => {
-      if (error.code === 'ENOENT' && playgroundMatch[2] === 'html') return NO_PLAYGROUND;
+    const file = await fs.readFile(path.join(playgroundMatch[1] === 'components' ? componentsDir(library) : playgroundDir(library), playgroundMatch[2])).catch((error) => {
+      if (error.code === 'ENOENT' && playgroundMatch[3] === 'html') return NO_PLAYGROUND;
       throw Object.assign(error, { status: error.code === 'ENOENT' ? 404 : undefined });
     });
-    // Every playground page takes feedback: right-click anything on it.
-    // The theme is set before anything is drawn, so a dark page never
+    // Every such page takes feedback: right-click anything on it. The theme
+    // and volume are set before anything is drawn, so a dark page never
     // shows a light frame first.
-    const page = playgroundMatch[2] === 'html' ? `${String(file).replace(/<head>/i, `<head>${THEME_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
-    return send(response, 200, page, playgroundTypes[path.extname(playgroundMatch[1])]);
+    const page = playgroundMatch[3] === 'html' ? `${String(file).replace(/<head>/i, () => `<head>${PAGE_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
+    return send(response, 200, page, playgroundTypes[`.${playgroundMatch[3]}`]);
   }
   // A round's own pictures, video and sound, for its options to use. The
   // address names the area and profile the round is in, so it still works
@@ -373,7 +402,7 @@ async function serveInstance(request, response, url, record, rest) {
   }
   if (request.method === 'POST' && rest === '/api/playground/feedback') {
     const entry = await savePlaygroundFeedback(library, await readBody(request));
-    console.log(`${record.name}: playground feedback (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
+    console.log(`${record.name}: feedback${entry.component ? ` on ${entry.component}` : ''} (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
     return send(response, 200, { ok: true });
   }
   return send(response, 404, { error: 'Not found' });

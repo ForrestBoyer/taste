@@ -16,7 +16,7 @@ node scripts/site.mjs open <name> --area <id> --work <folder>
 ```
 
 The folder must hold a valid `work.json`. The tab then has two sections,
-Rounds and Work, in place of Training and Playground.
+Rounds and Work, in place of Training, Playground and Library.
 
 ## work.json
 

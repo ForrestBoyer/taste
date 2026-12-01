@@ -3,7 +3,7 @@
 // apart from this skill: areas.json, the map of the areas they have taste
 // in, and areas/<area>/, holding that area's ideas.md (the reasons that hold
 // whatever is made) and profiles/<name>/, one set of concrete choices built
-// from them (rounds, notes, preferences and playground).
+// from them (rounds, notes, preferences, playground and components).
 //
 //   node library.mjs where
 //     Print the library this machine uses.
@@ -39,7 +39,7 @@ import {
   pointerPath, profilesDir, readAreas, reportDir, requireLibrary, useArea, validateAreas, WIDEST_AREA,
 } from './lib/store.mjs';
 
-const PARTS = ['rounds', 'notes', 'preferences', 'playground'];
+const PARTS = ['rounds', 'notes', 'preferences', 'playground', 'components'];
 const FIRST_PROFILE = 'one';
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const WIDEST_ABOUT = 'Anything the person makes, uses or judges, in any walk of life.';
@@ -268,7 +268,7 @@ if (command === 'where') {
   const rounds = await countAcross(library, 'rounds', (entry) => !entry.startsWith('.'));
   const notes = await countAcross(library, 'notes', (entry) => entry.endsWith('.md'));
   if (args.confirm !== name) {
-    fail(`This would empty the taste library "${name}" at ${library}:\n  ${areas.length} area(s) (${areas.join(', ')}), with every idea and every profile in them: ${rounds} rounds, ${notes} notes, every preference and playground, and the report.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
+    fail(`This would empty the taste library "${name}" at ${library}:\n  ${areas.length} area(s) (${areas.join(', ')}), with every idea and every profile in them: ${rounds} rounds, ${notes} notes, every preference, playground and component library, and the report.\nNothing was changed. Only if the user has asked for exactly this, run it again with --confirm ${name}`);
   }
   const tag = `before-reset-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}`;
   await emptyParts(library);

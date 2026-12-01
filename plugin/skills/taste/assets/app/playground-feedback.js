@@ -1,5 +1,5 @@
-// Feedback on the playground itself: right-click anything to say what you
-// think of it. The server adds this script to every playground page; what is
+// Feedback on the playground and the component library: right-click anything
+// to say what you think of it. The server adds this script to their pages; what is
 // sent is appended to the library's playground/feedback.jsonl.
 (() => {
 
@@ -60,7 +60,10 @@
       ...(score ? { score } : {}),
       target: { name: nameOf(target), path: pathOf(target), html: target.outerHTML.slice(0, 400), rect: [rect.left, rect.top, rect.width, rect.height].map(Math.round) },
       viewport: [innerWidth, innerHeight],
-      scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      scheme: document.documentElement.dataset.theme,
+      device: document.documentElement.dataset.device,
+      ...(document.querySelector('meta[name="volumes"]') ? { volume: document.documentElement.dataset.volume } : {}),
+      ...(location.pathname.split('/')[2] === 'components' ? { component: location.pathname.split('/').pop().replace(/\.html$/, '') } : {}),
     };
     const response = await fetch(`/${location.pathname.split('/')[1]}/api/playground/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     menu.innerHTML = `<div class="done">${response && response.ok ? 'Sent' : 'Could not send'}</div>`;
