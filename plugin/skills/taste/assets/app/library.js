@@ -1,6 +1,8 @@
-// The Kitchen sink page: every component of the library on one page that
-// scrolls, each at its natural size. A component's page is loaded when it
-// comes near and kept from then on; the rest load while the page is still.
+// The Library page: every component of the library on one page that scrolls,
+// each at its natural size, packed tightly within its category. Filters at the
+// left hide what is not wanted, and the categories there go to one. A
+// component's page is loaded when it comes near and kept from then on; the
+// rest load while the page is still.
 (() => {
   const { view } = choices;
   const { SCREEN } = componentSize;
@@ -8,18 +10,22 @@
   const sink = document.getElementById('stage');
   const openButton = document.getElementById('open');
   const menu = document.getElementById('groups');
-  const place = `kitchen-sink:${site.here}`;
+  const search = document.getElementById('search');
+  const devices = document.getElementById('devices');
+  const place = `library:${site.here}`;
+  const filterKey = 'library-filter';
   // Sizes are kept for the width they were measured at, so the page is laid
   // out as it will be before anything has loaded.
-  const sizesKey = `kitchen-sink-sizes:${site.here}`;
+  const sizesKey = `library-sizes:${site.here}`;
   const AT_ONCE = 6;
   const AT_REST = 3;
   const STILL_MS = 250;
   const VOLUMES = ['low', 'medium', 'high'];
-  // Columns half a phone wide, so a phone is two of them.
-  const GAP = { x: 24, y: 28 };
-  const COLUMN = (SCREEN.mobile[0] + GAP.x) / 2;
-  const NAME = 26;
+  // Columns a quarter of a phone wide, so a phone is four of them and a small
+  // thing takes little more than its own width.
+  const GAP = { x: 16, y: 20 };
+  const COLUMN = (SCREEN.mobile[0] + GAP.x) / 4;
+  const NAME = 22;
 
   let components = [];
   let groups = [];
@@ -132,35 +138,56 @@
     }
   }
 
-  // Each component goes as high up as it fits, in order, so short ones stack
-  // beside a tall one. Its column is settled once and kept for every
-  // volume, so a switch only moves things up and down.
+  // Each component goes as high up as it fits, into a gap left beside an
+  // earlier one if there is room, so short ones fill in around tall ones. Its
+  // column is settled once and kept for every volume, so a switch only moves
+  // things up and down.
   const columns = () => Math.max(1, Math.floor((width + GAP.x) / COLUMN));
   const itemKey = (item) => `${item.component.id} ${item.device}`;
   let settled = {};
   function arrangeItems() {
     for (const group of groups) {
-      const ends = Array(columns()).fill(0);
+      const placed = [];
+      const shown = group.items.filter((item) => !item.hidden);
+      group.node.hidden = !shown.length;
       let known = true;
-      for (const item of group.items) {
-        const topAt = (column) => Math.max(...ends.slice(column, column + item.span));
-        let column = settled[itemKey(item)];
-        if (column === undefined) {
-          column = 0;
-          for (let each = 1; each + item.span <= ends.length; each += 1) if (topAt(each) < topAt(column)) column = each;
+      // The highest place in these columns where it is clear of all placed.
+      const topIn = (column, span, high) => {
+        let top = 0;
+        for (let moved = true; moved;) {
+          moved = false;
+          for (const other of placed) {
+            if (other.column < column + span && column < other.column + other.span && other.top < top + high && top < other.bottom) {
+              top = other.bottom;
+              moved = true;
+            }
+          }
         }
-        column = Math.min(column, ends.length - item.span);
+        return top;
+      };
+      for (const item of shown) {
+        const span = Math.min(item.span, columns());
+        const high = NAME + item.high + GAP.y;
+        let column = settled[itemKey(item)];
+        if (column === undefined || column + span > columns()) {
+          column = 0;
+          let best = Infinity;
+          for (let each = 0; each + span <= columns(); each += 1) {
+            const top = topIn(each, span, high);
+            if (top < best) { best = top; column = each; }
+          }
+        }
         // It is settled when its own size and those before it are known.
         known &&= item.known;
         if (known && settled[itemKey(item)] === undefined) {
           settled[itemKey(item)] = column;
           saveSizes();
         }
-        const top = topAt(column);
-        ends.fill(top + NAME + item.high + GAP.y, column, column + item.span);
+        const top = topIn(column, span, high);
+        placed.push({ column, span, top, bottom: top + high });
         item.node.style.transform = `translate(${column * COLUMN}px, ${top}px)`;
       }
-      group.row.style.height = `${Math.max(0, Math.max(...ends) - GAP.y)}px`;
+      group.row.style.height = `${Math.max(0, ...placed.map(({ bottom }) => bottom - GAP.y))}px`;
     }
   }
 
@@ -214,7 +241,7 @@
     for (const type of ['pointerdown', 'pointerup', 'keydown', 'keyup', 'input', 'contextmenu', 'blur']) win.addEventListener(type, soon, true);
     let over = null;
     win.addEventListener('pointerover', (event) => { if (event.target !== over) { over = event.target; soon(); } }, true);
-    win.addEventListener('pointerdown', () => { setMenu(false); win.document.documentElement.dataset.held = ''; }, true);
+    win.addEventListener('pointerdown', () => { setOpen(false); win.document.documentElement.dataset.held = ''; }, true);
     win.document.documentElement.addEventListener('pointerleave', () => { delete win.document.documentElement.dataset.held; soon(); });
     // A page may fire `volume` for its own redrawing, so only a change counts.
     win.addEventListener('volume', () => {
@@ -294,7 +321,7 @@
     const still = performance.now() - lastScroll > STILL_MS;
     for (const item of near) if (isStale(item)) tell(item);
     for (;;) {
-      const closeBy = [...near].filter((item) => !item.frame);
+      const closeBy = [...near].filter((item) => !item.frame && !item.hidden);
       if (closeBy.length && loading < AT_ONCE) { load(nearestOf(closeBy)); continue; }
       if (closeBy.length || !still) break;
       const stale = items.filter(isStale);
@@ -304,7 +331,7 @@
         return;
       }
       if (document.hidden || loading >= AT_REST) break;
-      const rest = items.filter((item) => !item.frame);
+      const rest = items.filter((item) => !item.frame && !item.hidden);
       if (!rest.length) return;
       load(nearestOf(rest));
     }
@@ -344,11 +371,11 @@
         group = groupsBefore.get(component.group);
         if (!group) {
           const node = document.createElement('section');
-          node.className = 'ks-group';
+          node.className = 'lib-group';
           const heading = document.createElement('h2');
           heading.textContent = component.group;
           const row = document.createElement('div');
-          row.className = 'ks-items';
+          row.className = 'lib-items';
           node.append(heading, row);
           group = { name: component.group, node, row };
         }
@@ -360,13 +387,13 @@
         item.component = component;
         if (!item.node) {
           item.node = document.createElement('article');
-          item.node.className = 'ks-item';
+          item.node.className = 'lib-item';
           item.node.dataset.device = device;
           const heading = document.createElement('h3');
           item.box = document.createElement('div');
-          item.box.className = 'ks-box';
+          item.box.className = 'lib-box';
           item.view = document.createElement('div');
-          item.view.className = 'ks-view';
+          item.view.className = 'lib-view';
           item.box.append(item.view);
           item.node.append(heading, item.box);
         }
@@ -377,6 +404,7 @@
     }
     for (const group of groups) arrange(group.row, group.items.map(({ node }) => node));
     arrange(sink, groups.map(({ node }) => node));
+    filter();
     for (const item of items) layOut(item);
     arrangeItems();
     for (const item of items) seen.observe(item.node);
@@ -425,34 +453,78 @@
 
   function currentGroup() {
     const line = barBottom() + 80;
-    let current = groups[0];
-    for (const group of groups) if (group.node.getBoundingClientRect().top <= line) current = group;
+    const shown = groups.filter((group) => !group.node.hidden);
+    let current = shown[0];
+    for (const group of shown) if (group.node.getBoundingClientRect().top <= line) current = group;
     return current;
   }
 
+  // ---- Filters and categories ----
+
+  let filters = { device: 'all', ...choices.read(filterKey) };
+  delete filters.words;
+
+  // Hides what the filters leave out; its frame is kept for when it is back.
+  function filter() {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    for (const item of items) {
+      const { name, group } = item.component;
+      item.hidden = (filters.device !== 'all' && item.device !== filters.device)
+        || !words.every((word) => `${name} ${group}`.toLowerCase().includes(word));
+      item.node.hidden = item.hidden;
+    }
+    for (const button of devices.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.value === filters.device);
+    choices.slideTo(devices, devices.querySelector('[aria-pressed="true"]'), false);
+  }
+
+  function refilter() {
+    filter();
+    arrangeItems();
+    drawMenu();
+    sink.scrollTop = 0;
+    pump();
+  }
+
   function drawMenu() {
-    menu.replaceChildren(...groups.map((group) => {
+    const shown = groups.map((group) => [group, group.items.filter((item) => !item.hidden).length]).filter(([, count]) => count);
+    menu.replaceChildren(...shown.map(([group, count]) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.setAttribute('role', 'menuitem');
-      button.textContent = group.name;
+      button.dataset.group = group.name;
+      const name = document.createElement('span');
+      name.textContent = group.name;
+      const number = document.createElement('small');
+      number.textContent = count;
+      button.append(name, number);
       button.addEventListener('click', () => {
-        setMenu(false);
+        setOpen(false);
         goTo(group);
       });
       return button;
     }));
+    if (!shown.length) {
+      const none = document.createElement('div');
+      none.className = 'lib-none';
+      none.textContent = 'No matches';
+      menu.append(none);
+    }
+    marked = undefined;
     markGroup();
   }
 
-  let marked = null;
+  let marked;
   function markGroup() {
-    marked = currentGroup();
-    openButton.querySelector('span').textContent = marked?.name ?? '';
-    groups.forEach((group, at) => {
-      if (group === marked) menu.children[at]?.setAttribute('aria-current', 'true');
-      else menu.children[at]?.removeAttribute('aria-current');
-    });
+    const now = currentGroup();
+    if (now === marked) return;
+    const animate = marked !== undefined;
+    marked = now;
+    openButton.querySelector('span').textContent = marked?.name ?? 'No matches';
+    let row = null;
+    for (const button of menu.querySelectorAll('button')) {
+      if (button.dataset.group === marked?.name) { button.setAttribute('aria-current', 'true'); row = button; } else button.removeAttribute('aria-current');
+    }
+    choices.slideTo(menu, row, animate);
+    if (row && (row.offsetTop < menu.scrollTop || row.offsetTop + row.offsetHeight > menu.scrollTop + menu.clientHeight)) row.scrollIntoView({ block: 'nearest' });
   }
 
   function goTo(group) {
@@ -461,22 +533,25 @@
     sink.focus({ preventScroll: true });
   }
 
-  function setMenu(open) {
-    if (open === !menu.hidden) return;
-    menu.hidden = !open;
+  function setOpen(open) {
+    if (open === page.classList.contains('open')) return;
+    page.classList.toggle('open', open);
     openButton.setAttribute('aria-expanded', open);
-    if (open) (menu.querySelector('[aria-current]') ?? menu.firstElementChild)?.focus();
+    if (open) { marked = undefined; markGroup(); }
   }
 
-  openButton.addEventListener('click', () => setMenu(menu.hidden));
-  addEventListener('pointerdown', (event) => { if (!event.target.closest('.ks-groups')) setMenu(false); });
-  addEventListener('keydown', (event) => {
-    if (menu.hidden) return;
-    const rows = [...menu.children];
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (event.key === 'Escape') { setMenu(false); openButton.focus(); }
-    else if (by) { event.preventDefault(); rows[(rows.indexOf(document.activeElement) + by + rows.length) % rows.length].focus(); }
-  });
+  search.addEventListener('input', refilter);
+  search.addEventListener('keydown', (event) => { if (event.key === 'Enter') setOpen(false); });
+  for (const button of devices.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      filters.device = button.dataset.value;
+      try { localStorage.setItem(filterKey, JSON.stringify(filters)); } catch { /* Kept for this visit only. */ }
+      refilter();
+    });
+  }
+  openButton.addEventListener('click', () => setOpen(!page.classList.contains('open')));
+  addEventListener('pointerdown', (event) => { if (!event.target.closest('#side, #open')) setOpen(false); });
+  addEventListener('keydown', (event) => { if (event.key === 'Escape' && page.classList.contains('open')) { setOpen(false); openButton.focus(); } });
 
   let saveAt;
   sink.addEventListener('scroll', () => {

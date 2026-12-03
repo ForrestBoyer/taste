@@ -1,4 +1,4 @@
-// The choices the Playground, Library and Kitchen sink pages share: device,
+// The choices the Playground and Library pages share: device,
 // appearance and volume. They are remembered, and drawn in the page's bar.
 (() => {
   const CHOICES = {

@@ -153,8 +153,8 @@ The training site shows it under Playground in each instance's tab. See
 [Playground](../playground.md).
 
 It also has a component library: each component the profile has worked on,
-alone on a page of its own. The site shows it under Library, one at a time,
-and under Kitchen sink, all on one page that scrolls. Its pages are
+alone on a page of its own. The site shows them under Library, all on one
+page that scrolls, by category, with filters. Its pages are
 the parts of the playground judged one at a time, at low, medium and high
 volume where the component holds an amount of content, and the playground
 takes the same volumes. See

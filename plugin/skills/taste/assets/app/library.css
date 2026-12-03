@@ -1,0 +1,67 @@
+/* The Library page: filters and categories at the left, and every component
+   that passes the filters on one page that scrolls. */
+/* The page takes the chosen appearance, so the components stand on it as they
+   would in an app. */
+.pg[data-theme="light"] { color-scheme: light; --bg: #f2f2f3; --surface: #ffffff; --text: #18181b; --muted: #6b6b73; --line: #dcdce0; --well: rgba(24, 24, 27, .07); --well-strong: rgba(24, 24, 27, .12); --thumb: var(--surface); }
+.pg[data-theme="dark"] { color-scheme: dark; --bg: #141416; --surface: #1e1e21; --text: #ececef; --muted: #9a9aa3; --line: #34343a; --well: rgba(236, 236, 239, .09); --well-strong: rgba(236, 236, 239, .16); --thumb: var(--line); }
+.pg[data-theme] { background: var(--bg); color: var(--text); }
+.pg[data-theme] .pg-seg .slide { background: var(--thumb); }
+.pg-bar { border-bottom: 1px solid var(--line); }
+
+.lib-side { position: relative; width: 232px; flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-right: 1px solid var(--line); background: var(--surface); }
+.lib-search { margin: 0 12px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--well); color: var(--text); font: inherit; font-size: 13px; outline: 0; }
+.lib-search::placeholder { color: var(--muted); }
+.lib-search:focus-visible { box-shadow: 0 0 0 2px var(--mark); }
+.lib-devices { margin: 0 12px; }
+.lib-devices button { flex: 1; padding: 0 6px; }
+.lib-groups { position: relative; z-index: 0; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 12px; border-top: 1px solid var(--line); }
+.lib-groups button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 16px; border: 0; border-radius: 0; background: none; font-size: 13px; text-align: left; color: var(--text); }
+.lib-groups button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-groups button small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lib-groups button:hover { background: var(--well); }
+.lib-groups button[aria-current] { font-weight: 500; }
+.lib-groups button:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.lib-groups .slide { background: var(--well-strong); }
+.lib-none { padding: 6px 16px; font-size: 13px; color: var(--muted); }
+.lib-open { display: none; }
+
+/* The places of things are kept by the page itself, not by the browser. */
+.lib { position: relative; flex: 1; min-height: 0; overflow: hidden auto; overflow-anchor: none; outline: 0; padding: 0 20px 48px; }
+.lib h2 { margin: 0; padding: 28px 0 12px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.lib-group:first-child h2 { padding-top: 20px; }
+.lib-group[hidden] { display: none; }
+.lib-items { position: relative; }
+.lib-item { position: absolute; left: 0; top: 0; }
+.lib-item[hidden] { display: none; }
+/* What a component opens lies over what is below it. */
+.lib-item:has(.over) { z-index: 5; }
+.lib-item h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.lib-box { position: relative; }
+.lib-view { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); background: #fff; }
+.pg[data-theme="dark"] .lib-view { background: #2c2c2e; }
+.lib-item[data-device="mobile"] .lib-view { border-radius: 14px; }
+.pg[data-theme="dark"] .lib-item[data-device="mobile"] .lib-view { background: #000; }
+.lib-box.over .lib-view { box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0,0,0,.24); }
+.lib-view iframe { position: absolute; border: 0; display: block; opacity: 0; }
+.lib-view.ready iframe { opacity: 1; }
+/* One that has come to rest costs nothing while it is far away. */
+.lib-view.rest iframe { content-visibility: auto; }
+
+.pg.bare .pg-bar, .pg.bare .lib-side { display: none; }
+
+/* With no room beside the components, the filters and categories open over
+   them from the current category's name. */
+@media (max-width: 720px) {
+  .pg { position: relative; }
+  .lib-side { display: none; position: absolute; z-index: 20; top: 52px; left: 16px; width: min(300px, calc(100% - 32px)); max-height: calc(100% - 68px); padding-bottom: 4px; border: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0,0,0,.24); }
+  .open .lib-side { display: flex; }
+  .pg-bar > .lib-open { grid-column: 1; justify-self: start; display: flex; align-items: center; gap: 8px; min-height: 32px; max-width: 100%; min-width: 0; padding: 0 10px 0 12px; border: 0; border-radius: 8px; background: var(--well); font-size: 13px; font-weight: 500; color: var(--text); }
+  .lib-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lib-open svg { flex: none; }
+  .lib-groups button { min-height: 40px; }
+}
+@media (max-width: 560px) {
+  .lib { padding-inline: 16px; }
+  .pg-bar > .lib-open { flex: 1 0 100%; }
+  .lib-open span { flex: 1; text-align: left; }
+}
