@@ -318,89 +318,70 @@ session; a cloud session only makes things from an installed library.
 ## Instances
 
 The training site is one address on this machine, with a tab for each
-piece of training. Each is an instance: its own tab, showing its own rounds
-and no other's. Any number are open at once on one library, in one area or
-in several, and the user chooses what to judge by choosing a tab. One
-[team](#the-team) runs them all.
+agent that is training. Each agent's training is an instance: its own tab,
+showing its own rounds and no other agent's. Any number are open at once
+on one library, in one area or in several, and share nothing but what has
+been learned. One agent trains its tab from start to end: it reads each
+answer, works out the reason, records it and makes the next rounds itself,
+so each round builds on the last.
 
 Name the instance after the work, in lowercase words joined by hyphens,
 such as `wedding-invitations`. Then:
 
 | To | Run |
 | --- | --- |
-| Open a tab, or move it to another area or profile | `node scripts/site.mjs open <name> --area <id> [--profile <name>] [--work <folder>]` |
-| See the site's address, whether an agent is listening to it, and every open tab with the rounds waiting in it | `node scripts/site.mjs list` |
-| Close a tab when its training ends | `node scripts/site.mjs close <name>` |
+| Open your tab, or move it to another area or profile | `node scripts/site.mjs open <name> --area <id> [--profile <name>] [--work <folder>]` |
+| See the site's address and every open tab, with the rounds waiting in it and whether a session is listening to it | `node scripts/site.mjs list` |
+| Close your tab when your training ends | `node scripts/site.mjs close <name>` |
 | See how long the user was kept waiting for rounds | `node scripts/site.mjs waits` |
 
-`open` prints the tab's address, `http://127.0.0.1:<port>/<name>/`. A
-script given `--instance <name>` works in that instance's library, area
-and profile.
+`open` prints your tab's address, `http://127.0.0.1:<port>/<name>/`. Every
+other script takes `--instance <name>` and works in that instance's
+library, area and profile.
 
-`open`, `wait.mjs` and `site.mjs start` start the site when it is not
-running, and replace it when it runs older code than this skill has; it
-keeps running after the session that started it ends. Replacing it loses
-nothing: every answer is in the library, and open pages reload themselves.
-So never start `server.mjs` yourself, and run `node scripts/site.mjs stop`
-only when the user asks, since it takes every tab away until one is opened
-again.
+No agent owns the site. `open`, `wait.mjs` and `site.mjs start` start it
+when it is not running, and replace it when it runs older code than this
+skill has; it keeps running after the session that started it ends.
+Replacing it loses nothing: every answer is in the library, and open pages
+reload themselves. So never start `server.mjs` yourself, and run
+`node scripts/site.mjs stop` only when the user asks, since it takes every
+agent's tab away until one of them opens again.
 
-Every round names its instance in its `round.json`. A tab shows only its
-own instance's rounds, and a round that names none shows in no tab. What is
-learned is shared: every instance's answered rounds and notes are evidence
-for all of them, and `history.mjs` reads them all.
-
-## The team
-
-Training is run by a team: one coordinator, and the agents it starts. The
-coordinator is the agent the user is talking to. Every answer arrives
-there, in whichever tab it was given, so what is learned in one place
-reaches every agent it bears on, and the next rounds are made while the
-last answers are being recorded.
-
-| Role | How many | Does | Writes |
-| --- | --- | --- | --- |
-| Coordinator | One for the site | Listens to every tab, tells the user what their answers show, and passes each thing learned to the agents it bears on | Nothing but the tabs it opens and closes |
-| Round maker | One | Makes the rounds of every tab, and keeps rounds waiting in each | Rounds not yet answered |
-| Area agent | One for each area that has a tab, and one for each wider area something is sent up to | Works out why the user answered as they did, records it, keeps the area's taste current, and says what to ask next | Everything else under `areas/<area>/` |
-| Site agent | One | Changes the training site and the method when the user says how either should work | This skill |
-| Work agent | One for each piece of [existing work](#apply-to-existing-work) being changed | Knows the work, lists its parts, and changes it to match what the user picks | The work and its record |
-
-[The team](references/team.md) says how each of them works and what the
-coordinator passes to whom.
-
-The site has one coordinator. `wait.mjs` is how it listens, and a second
-one is refused while the first is running. When it is refused, or
-`site.mjs list` shows an agent listening that is not you, another session
-is coordinating: do not train from here. Tell the user their training is
-coordinated from that session and that they can ask for this work there.
-Run `node scripts/wait.mjs --take-over` only when the user says this
-session should coordinate instead.
-
-Where the harness cannot start agents that work while you listen, take
-every role yourself: after each wait, do the area agent's part for the new
-answers and then the round maker's.
+- **Every round names its instance.** A round belongs to the instance in
+  its `round.json`. A tab shows only its own instance's rounds, the wait
+  script wakes only for them, and `processed.mjs` marks only them. A round
+  that names none shows in no tab.
+- **Drive only your own.** Never close or move another instance's tab,
+  listen to it, or answer, change, mark or delete its rounds. A tab is
+  listened to by one session at a time: when `wait.mjs` refuses yours, or
+  `site.mjs list` shows another session listening to it, that session
+  trains it, so open a tab of your own. Take a tab over with `--take-over`
+  only when the user says this session should train it. When the user's
+  answer to one of your rounds bears on another agent's work, tell that
+  agent; do not act in its instance.
+- **Everything learned is shared.** Every instance's answered rounds and
+  notes are evidence for all of them: `history.mjs` reads them all.
+- **Commit only what you wrote, by path.** Other agents have unfinished
+  files in the same checkout, so never `git add -A` or `git commit -a`.
+  Ideas, preferences, specifics and the playground are written by every
+  agent: read the file again just before changing it, then commit and push
+  that change at once. When a push is refused because the remote has
+  moved, run `git pull --no-rebase` and push again.
 
 ## Train
 
-This is the coordinator's procedure. [The team](references/team.md) holds
-the part of each agent it starts.
+1. Choose the area with the user's words: the one they named, otherwise the
+   current one. Add it first if the map has none that fits. Read its guide.
 
-1. Run `node scripts/site.mjs list`. If an agent is already listening,
-   follow [The team](#the-team): the site has one coordinator.
-
-2. Choose the area with the user's words: the one they named, otherwise the
-   current one. Add it first if the map has none that fits.
-
-3. Open a tab for the work from this skill's folder and give the user the
-   address it prints. It shows the library described in
+2. Open your [instance](#instances)'s tab from this skill's folder and
+   give the user the address it prints. It shows the library described in
    [Where training runs](#where-training-runs). The site is the only place
    the user answers; never open round pages in a browser pane they can see.
-   Anything needed from the user goes on the site as a round, including
-   "should I ask about this too?": have the round made instead of asking.
-   Chat is for telling them what the answers showed and may repeat a
-   question, but the work never waits on a reply in chat. If nothing is
-   pending on the site, the user has been left with nothing to do.
+   Anything you need from the user goes on the site as a round, including
+   "should I ask about this too?": make the round instead of asking. Chat
+   is for telling them what the answers showed and may repeat a question,
+   but the work never waits on a reply in chat. If nothing is pending on
+   the site, you have left them with nothing to do.
 
    ```bash
    node scripts/site.mjs open <name> --area <id>
@@ -413,42 +394,106 @@ the part of each agent it starts.
    since anyone on that network can then answer rounds, and stop it again
    when they are done.
 
-4. Start the round maker and the area's agent, or tell the ones already
-   running about the new tab, as
-   [Starting an agent](references/team.md#starting-an-agent) says.
+3. Run `node scripts/history.mjs --instance <name>` to see what is already
+   covered, and choose where to work from the [topic map](#topics) or the
+   part the user named. Read the chain's ideas with
+   `node scripts/history.mjs --ideas --instance <name>`: options follow the
+   ideas of the wider areas from the first round, and their **Candidates**
+   are worth a round here. Rounds are of three kinds: ones about a part,
+   [idea rounds](#idea-rounds) that isolate one of the ideas, and
+   [rating rounds](#rating-rounds).
+
+4. Make the first rounds as described in [Rounds](references/rounds.md),
+   [Designing rounds](#designing-rounds) and the area's guide, each naming
+   your instance. Finish one round before starting the next: check its
+   pages off screen with headless browser screenshots, then write its
+   `round.json`. Your tab shows a round as soon as its `round.json` exists,
+   so the user can start on the first while you make the second.
 
 5. Listen, in the background:
 
    ```bash
-   node scripts/wait.mjs
+   node scripts/wait.mjs --instance <name>
    ```
 
-   It ends as soon as the user answers a round, gives feedback on the
-   playground or component library, or asks for something on a Work page in
-   any tab, and prints each answer in a few lines with the rounds waiting in
-   every tab. It also ends when the user has sat at a tab with nothing to
-   answer.
+   It ends as soon as the user answers one of your rounds, gives feedback
+   on the playground or component library, or asks for something on the
+   tab's Work page, and prints each answer in a few lines with how many
+   rounds wait and how many more the tab wants. It also ends when the user
+   has sat at the tab with nothing to answer, and starts the site again if
+   it has stopped.
 
-6. When it ends, pass on what it printed, as
-   [Passing things on](references/team.md#passing-things-on) says, and
-   listen again at once, before any agent has reported. Where it says the
-   user has nothing to answer, make sure the round maker is working on that
-   tab, and tell the user in a line which tab has rounds waiting.
+6. When it ends, read each new answer in full with
+   `node scripts/history.mjs <topic> --instance <name>`, and open option
+   files where the traits alone do not show what was chosen. Look at every
+   sketch: the user can draw over any option or on a blank page, often to
+   show what they meant where words fall short. Open
+   `sketch-<option>.html` to see the drawing over its option, or
+   `sketch-overall.svg` for an idea of their own.
 
-7. When an agent reports, pass its report on the same way. Tell the user in
-   a line or two what their answers suggest and why the area agent thinks
-   they chose as they did, with each guess it wants confirmed, so they can
-   correct a misreading in chat. What they say back goes to the agents it
-   bears on.
+   For each answer, work out the reason: what made the chosen option good
+   and the others bad. If an idea in the chain explains it, the answer is
+   more evidence for that idea, and when the idea belongs to a wider area,
+   it is evidence the idea holds here too. If none does and the user gave
+   no reason, make your best guess and go on with it marked as read.
 
-8. Repeat from step 5 until the user stops.
+   Tell the user in a line or two what the answers suggest and why you
+   think they chose as they did, with each guess in one short line for them
+   to confirm or correct; a corrected guess is the most valuable thing a
+   session produces. If the work depends on the reason, put it to them as a
+   round. Don't ask about every round: ask when the reason is new or the
+   choice surprised you.
 
-9. When the session ends, stop listening, tell each area agent to finish as
-   its part says, and close the tabs once they have. The library is
-   published by being pushed: Claude Code, including cloud sessions given
-   access to the library's repository, installs it from there. Have a zip
-   built with `node scripts/library.mjs bundle` only when the user asks for
-   one to upload to a claude.ai account.
+7. Record it. Write the reason in a [note](#notes), marked as said by the
+   user or read from the choice. Treat anything they say in chat about a
+   round as feedback on it: add it to that round's
+   `answer.feedback.overall`, marked `(chat)`. Set `handled` on playground
+   and component feedback once it is recorded and acted on. When an answer
+   shows an idea was misread, [condense](#condense) it now, since the next
+   rounds are made from the ideas.
+
+   Once an answer is recorded, mark it with
+   `node scripts/processed.mjs <round-id> --instance <name>`. Until then
+   the user can step back to the round and change it; after, it is gone
+   from your tab, so never mark an answer you have not yet dealt with.
+   Commit and push what you recorded.
+
+8. Make the next rounds from what the answers show, one at a time as in
+   step 4, then listen again from step 5 until the user stops.
+
+   - **A follow-up comes first.** A round that rests on an answer is made
+     before anything else, and carries `"priority": 1`, so the user meets
+     it next, while they remember what it follows.
+   - **Then keep the tab at its backlog.** `wait.mjs` says how many more
+     rounds the tab wants. Fill it with what does not rest on the last
+     answer: the next topics on the map, idea rounds, rating rounds,
+     candidates from other areas, rechecks and tests of the reasons. When
+     it says the user has nothing to answer, make one round at once and
+     listen again before making more.
+   - **Change a waiting round an answer has overtaken.** When an answer
+     shows that a waiting round asks the wrong thing, remake it or delete
+     its folder. Leave the round shown first, which `site.mjs list` names:
+     the user may be looking at it.
+   - **Stop when nothing is worth asking.** A tab whose work is a fixed
+     list, such as the parts of one piece of existing work, needs no more
+     than its list. A round that teaches nothing costs the user more than a
+     short wait.
+
+   When the user says how the training site or the training itself should
+   work, change this skill as they say, run
+   `node --test scripts/tests/*.test.mjs` after changing a script, and run
+   `node scripts/site.mjs start` so the site takes the change. What their
+   words show about their taste is recorded like any answer.
+
+9. When the session ends, [condense](#condense) every topic the session
+   touched, do what the area's guide asks after an answer settles
+   something, such as updating a playground and component library,
+   [consolidate](#consolidate) any area that is due, close your tab, and
+   commit and push the library. Pushing is what publishes it: Claude Code,
+   including cloud sessions given access to the library's repository,
+   installs the library from there. Build a zip with
+   `node scripts/library.mjs bundle` only when the user asks for one to
+   upload to a claude.ai account.
 
 ### Training a later profile
 
@@ -680,13 +725,13 @@ not happy with, whether or not they can say why, or asks to improve, tune,
 rework or go through existing work.
 
 Follow [Existing work](references/existing-work.md). It runs on the same
-site with the same [team](#the-team), and adds a work agent, which knows
-the work and makes every change to it. The work's tab is opened with
-`--work`, and its Work page shows every part of the work and what is
-decided for each.
+site, in a tab of its own trained by one agent as [Train](#train) says;
+that agent also knows the work and makes every change to it. The work's
+tab is opened with `--work`, and its Work page shows every part of the work
+and what is decided for each.
 
 Keep the two apart in what gets written. Each answer is evidence of taste
-like any other, and its area's agent records it in the library. What
+like any other, and is recorded in the library like any answer. What
 happened to the work, such as what was changed and what is left to do, is
 not taste: it stays in the work's [record](references/work.md) and never
 enters the library.
@@ -694,8 +739,7 @@ enters the library.
 Putting the parts of a well-known example against alternatives, to measure
 the user's taste against it, changes nothing and is training: its rounds
 use `improves` and `current` the same way. When the existing work is the
-training site itself, the change lands in this skill and the site agent
-makes it.
+training site itself, the change lands in this skill.
 
 ## Notes
 
@@ -780,10 +824,6 @@ Then go up the chain, one area at a time, following
    candidate in the wider area.
 4. A choice that goes against a wider idea is recorded here as an
    exception, and noted on the wider idea.
-
-Each area's files are changed by its own agent, so a change these steps
-make in a wider area is made there by that area's agent, as
-[The team](references/team.md) says.
 
 Tell the user what moved and what was listed as a candidate, in a line
 each, so they can say which ones really do hold more widely.

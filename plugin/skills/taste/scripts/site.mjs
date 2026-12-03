@@ -12,8 +12,8 @@
 //   node site.mjs close <instance>
 //     Close an instance's tab. Its rounds stay in the library.
 //   node site.mjs list
-//     Print the site's address, whether an agent is listening to it, and
-//     every open tab with how many rounds wait in it.
+//     Print the site's address and every open tab, with how many rounds
+//     wait in it and whether a session is listening to it.
 //   node site.mjs start
 //     Start the site when it is not running, and replace it when it runs
 //     older code than is here.
@@ -83,13 +83,13 @@ if (command === 'open') {
 } else if (command === 'list') {
   const site = await runningSite();
   console.log(site ? `Site: ${siteAddress(site)}` : 'The site is not running. `node scripts/site.mjs open <instance>` starts it.');
-  const listener = liveListener();
-  console.log(listener ? `Listening: an agent has been listening since ${listener.since}.` : 'Listening: nobody is listening now.');
   const { tabs } = await siteNews(await listInstances());
   if (!tabs.length) console.log('No tab is open.');
   for (const { record, pending, first, error } of tabs) {
     const waiting = error ? 'rounds cannot be read' : `${pending} waiting${pending < BACKLOG ? `, wants ${BACKLOG - pending} more` : ''}${first ? `, first ${first}` : ''}`;
-    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}area ${record.area}, profile ${record.profile}, ${waiting}, ${record.library}`);
+    const listener = liveListener(record.name);
+    const heard = listener ? `trained by a session listening since ${listener.since}` : 'nobody listening';
+    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}area ${record.area}, profile ${record.profile}, ${waiting}, ${heard}, ${record.library}`);
   }
 } else if (command === 'start') {
   const site = await ensureSite().catch((error) => fail(error.message));

@@ -365,7 +365,7 @@ async function serveInstance(request, response, url, record, rest) {
   if (get && rest === '/api/position') {
     const at = url.searchParams.get('at') || null;
     const position = await state(library, at, 0, false);
-    await noteWaiting(record, !at && position.pending === 0 && url.searchParams.get('seen') === '1' && Boolean(liveListener()));
+    await noteWaiting(record, !at && position.pending === 0 && url.searchParams.get('seen') === '1' && Boolean(liveListener(record.name)));
     return send(response, 200, position);
   }
   // The round before or after the one on screen, or with a step of 0 that

@@ -174,7 +174,7 @@ switches.
 
 ## Keeping it current
 
-The area's agent keeps both current. They follow the taste library's rounds
+The agent training the area keeps both current. They follow the taste library's rounds
 and preferences, which stay the source of truth. Whenever an answered round settles a decision or changes a
 settled one:
 

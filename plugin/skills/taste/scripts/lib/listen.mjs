@@ -1,6 +1,6 @@
-// What the coordinator has not yet been told: the answers and playground
-// feedback given in any open tab since it last listened, and what the user
-// asked for on a tab's Work page. Each is told once, and an answer the user
+// What a tab's agent has not yet been told: the answers and playground
+// feedback given in its tab since it last listened, and what the user asked
+// for on the tab's Work page. Each is told once, and an answer the user
 // changes is told again.
 
 import fs from 'node:fs/promises';
@@ -8,20 +8,20 @@ import path from 'node:path';
 import { inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
 import { listRequests, readWork } from './work.mjs';
 
-// What has been told already, kept on this machine between one wait and
-// the next.
-export function heardPath() {
-  return path.join(path.dirname(pointerPath()), 'heard.json');
+// What a tab's agent has been told already, kept on this machine between
+// one wait and the next, a file for each tab.
+export function heardPath(instance) {
+  return path.join(path.dirname(pointerPath()), 'heard', `${instance}.json`);
 }
 
-export async function readHeard() {
-  const text = await fs.readFile(heardPath(), 'utf8').catch(() => null);
+export async function readHeard(instance) {
+  const text = await fs.readFile(heardPath(instance), 'utf8').catch(() => null);
   return text ? JSON.parse(text) : {};
 }
 
-export async function writeHeard(heard) {
-  await fs.mkdir(path.dirname(heardPath()), { recursive: true });
-  await fs.writeFile(heardPath(), `${JSON.stringify(heard, null, 2)}\n`);
+export async function writeHeard(instance, heard) {
+  await fs.mkdir(path.dirname(heardPath(instance)), { recursive: true });
+  await fs.writeFile(heardPath(instance), `${JSON.stringify(heard, null, 2)}\n`);
 }
 
 const keyOf = (record, kind, id) => [kind, record.library, record.area, record.profile, id].join('|');

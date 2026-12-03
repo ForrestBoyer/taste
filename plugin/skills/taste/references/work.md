@@ -84,7 +84,7 @@ written when a round is made or answered.
 On a part, the user can press **Ask next**, to have that part's round made
 before the others, and **Leave out** or bring a part back. Each press is
 added to `requests.jsonl` in the folder and shows on the page at once.
-`wait.mjs` ends when one arrives and prints it.
+The tab's `wait.mjs` ends when one arrives and prints it.
 
 | To | Run |
 | --- | --- |

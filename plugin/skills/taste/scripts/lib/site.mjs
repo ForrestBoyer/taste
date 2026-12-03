@@ -1,8 +1,8 @@
 // The training site: one server on this machine that shows every open
 // instance, each in a tab of its own. Its record, kept beside the
 // instances' records, says where it is. Whoever needs it starts it, and it
-// keeps running after that agent's session ends. One agent at a time
-// listens to it: the coordinator, through wait.mjs.
+// keeps running after that agent's session ends. Each tab is listened to by
+// the one agent training it, through wait.mjs.
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -47,20 +47,24 @@ export function readSite() {
   return readRecord(sitePath());
 }
 
-// The record of the wait script that is listening to the site.
-export function listenerPath() {
-  return path.join(path.dirname(pointerPath()), 'listener.json');
+// The records of the wait scripts listening now, one for each tab.
+export function listenersDir() {
+  return path.join(path.dirname(pointerPath()), 'listeners');
 }
 
-export function readListener() {
-  return readRecord(listenerPath());
+export function listenerPath(instance) {
+  return path.join(listenersDir(), `${instance}.json`);
 }
 
-// The listener that is running now, or null. Its process must be there and
-// must have said so lately: after a restart of the machine another process
-// may have its id.
-export function liveListener() {
-  const record = readListener();
+export function readListener(instance) {
+  return readRecord(listenerPath(instance));
+}
+
+// The listener of this tab that is running now, or null. Its process must
+// be there and must have said so lately: after a restart of the machine
+// another process may have its id.
+export function liveListener(instance) {
+  const record = readListener(instance);
   if (!record || Date.now() - Date.parse(record.seen) > LISTENER_FRESH_MS) return null;
   try {
     process.kill(record.pid, 0);
@@ -70,19 +74,19 @@ export function liveListener() {
   return record;
 }
 
-// Says that this process is listening, and is still there.
-export async function keepListening(since) {
-  await fs.mkdir(path.dirname(listenerPath()), { recursive: true });
-  await fs.writeFile(listenerPath(), `${JSON.stringify({ pid: process.pid, since, seen: new Date().toISOString() })}\n`);
+// Says that this process is listening to this tab, and is still there.
+export async function keepListening(instance, since) {
+  await fs.mkdir(listenersDir(), { recursive: true });
+  await fs.writeFile(listenerPath(instance), `${JSON.stringify({ pid: process.pid, since, seen: new Date().toISOString() })}\n`);
 }
 
-// Ends this process's listening. The record of a listener that took over
-// is left alone.
-export function stopListening() {
-  if (readListener()?.pid === process.pid) rmSync(listenerPath(), { force: true });
+// Ends this process's listening to this tab. The record of a listener that
+// took over is left alone.
+export function stopListening(instance) {
+  if (readListener(instance)?.pid === process.pid) rmSync(listenerPath(instance), { force: true });
 }
 
-// Each stretch the user sat at a tab with nothing to answer while an agent
+// Each stretch the user sat at a tab with nothing to answer while its agent
 // was listening, one JSON object a line. The server writes it.
 export function waitsPath() {
   return path.join(path.dirname(pointerPath()), 'waits.jsonl');

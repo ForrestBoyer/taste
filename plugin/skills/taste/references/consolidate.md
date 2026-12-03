@@ -5,10 +5,9 @@ How to rewrite everything an area has learned as one current understanding.
 runs.
 
 Work in one area at a time, the narrowest first, so that what an area sends
-up the chain is settled before the wider area is rewritten. During
-training each area is consolidated by its own agent, and every file has
-one writer, as [The team](team.md) says. Consolidating with no team, you
-are the agent of each area in turn: commit only what you wrote, by path.
+up the chain is settled before the wider area is rewritten. Follow
+[Instances](../SKILL.md#instances) for every file you change: other agents
+may be training in the same library while you work.
 
 ## Read everything again
 

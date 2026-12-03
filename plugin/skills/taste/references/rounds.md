@@ -48,7 +48,7 @@ The example below is a round of an area that uses the
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
 | `kind` | Optional. `"rating"` makes this a [rating round](../SKILL.md#rating-rounds): it has one option, and the answer is that option's score. Leave it out for a round of options to choose between. |
-| `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the tab it is made for. Only that tab on the training site shows it. |
+| `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the training run of the agent that wrote it. Only that instance's tab on the training site shows it. |
 | `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
 | `context` | The setting the options appear in, or the kind of thing they are, such as `settings-list`, `checkout-form`, `birthday-letter` or `product-demo`. Reuse an existing context name when it means the same. |
