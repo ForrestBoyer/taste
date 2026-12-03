@@ -30,14 +30,15 @@ async function site(t, guide) {
   return (at) => fetch(`http://127.0.0.1:${port}/kit/${at}`, { redirect: 'manual' });
 }
 
-test('Library and Kitchen sink show the same components, in areas with a playground', async (t) => {
+test('Library shows the components, in areas with a playground, also at the old Kitchen sink address', async (t) => {
   const get = await site(t, Object.keys(GUIDES).find((name) => GUIDES[name].playground));
   for (const at of ['library', 'kitchen-sink']) {
     const response = await get(at);
     const html = await response.text();
     assert.equal(response.status, 200);
     assert.match(html, /window\.stageData = \[\{"id":"toggle","name":"Toggle","group":"Fields"/);
-    assert.match(html, new RegExp(`<a href="${at}" aria-current="page">`));
+    assert.match(html, /<a href="library" aria-current="page">/);
+    assert.doesNotMatch(html, /Kitchen sink/);
     for (const [, src] of html.matchAll(/(?:src|href)="\/([a-z-]+\.(?:js|css))"/g)) assert.equal((await get(`../${src}`)).status, 200, src);
   }
 });

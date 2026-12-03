@@ -115,7 +115,7 @@
     menu.style.display = 'block';
     const width = 280;
     const height = menu.offsetHeight + 80;
-    // The Kitchen sink shows part of a frame that reaches past the window.
+    // The Library shows part of a frame that reaches past the window.
     const frame = window.frameElement?.getBoundingClientRect();
     const right = frame ? Math.min(innerWidth, parent.innerWidth - frame.left) : innerWidth;
     menu.style.left = `${Math.max(6, Math.min(event.clientX, right - width - 6))}px`;

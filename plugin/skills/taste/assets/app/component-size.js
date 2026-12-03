@@ -1,8 +1,8 @@
 // The natural size of a component's page. The page is laid out in a frame as
-// large as the Library's stage, and what it draws is found, so the Kitchen
-// sink can show that part of the frame and no empty stage around it.
+// large as a small window, and what it draws is found, so the Library can show
+// that part of the frame and no empty window around it.
 (() => {
-  const SCREEN = { desktop: [1136, 720], mobile: [366, 820] };
+  const SCREEN = { desktop: [900, 560], mobile: [366, 820] };
   // Room below what is drawn at rest, for what the page opens.
   const ROOM = 320;
   // The shortest frame of a page that holds something to its foot: room for
@@ -148,10 +148,11 @@
     return { height, flow: held || tied ? null : flow(win), box };
   }
 
-  // The part of the frame to show: what is drawn, and the page's own margin.
+  // The part of the frame to show: what is drawn, and a margin no wider than
+  // a phone's.
   function boxOf(win, device, limit = Infinity) {
     const style = win.getComputedStyle(win.document.body);
-    const pad = Math.max(parseFloat(style.paddingLeft) || 0, device === 'mobile' ? 16 : limit === Infinity ? 0 : 28);
+    const pad = Math.min(16, Math.max(parseFloat(style.paddingLeft) || 0, limit === Infinity && device !== 'mobile' ? 0 : 16));
     const ink = drawn(win, limit) ?? { left: 0, top: 0, right: win.innerWidth, bottom: flow(win) };
     return {
       left: Math.max(0, Math.floor(ink.left - pad)),

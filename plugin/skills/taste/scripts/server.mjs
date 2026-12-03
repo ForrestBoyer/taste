@@ -40,23 +40,22 @@ const staticFiles = {
   '/option-media.js': ['option-media.js', 'text/javascript; charset=utf-8'],
   '/choices.js': ['choices.js', 'text/javascript; charset=utf-8'],
   '/component-size.js': ['component-size.js', 'text/javascript; charset=utf-8'],
-  '/kitchen-sink.css': ['kitchen-sink.css', 'text/css; charset=utf-8'],
-  '/kitchen-sink.js': ['kitchen-sink.js', 'text/javascript; charset=utf-8'],
+  '/library.css': ['library.css', 'text/css; charset=utf-8'],
+  '/library.js': ['library.js', 'text/javascript; charset=utf-8'],
   '/stage.css': ['stage.css', 'text/css; charset=utf-8'],
   '/stage.js': ['stage.js', 'text/javascript; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
 };
 // The pages of a tab, by what follows the instance in the address.
-const pages = { '/': 'index.html', '/playground': 'playground.html', '/library': 'library.html', '/kitchen-sink': 'kitchen-sink.html', '/work': 'work.html' };
+const pages = { '/': 'index.html', '/playground': 'playground.html', '/library': 'library.html', '/kitchen-sink': 'library.html', '/work': 'work.html' };
 // The sections a tab has, each a page: a tab that improves a piece of work
 // has its rounds and the work; any other has its training and playground, and the
-// component library, one component at a time and all on one page, where its
-// area's guide has a playground.
+// component library where its area's guide has a playground.
 const SECTIONS = {
   work: [['./', 'Rounds', 'index.html'], ['work', 'Work', 'work.html']],
-  training: [['./', 'Training', 'index.html'], ['playground', 'Playground', 'playground.html'], ['library', 'Library', 'library.html'], ['kitchen-sink', 'Kitchen sink', 'kitchen-sink.html']],
+  training: [['./', 'Training', 'index.html'], ['playground', 'Playground', 'playground.html'], ['library', 'Library', 'library.html']],
 };
-const COMPONENT_PAGES = ['library.html', 'kitchen-sink.html'];
+const COMPONENT_PAGES = ['library.html'];
 // The playground: every settled decision used together in one desktop and
 // one mobile app. The component library: one page for each component. Both
 // are built from the taste, so they live in the library and not here.
@@ -210,7 +209,7 @@ function hasComponents(record) {
   }
 }
 
-// What the Playground, Library or Kitchen sink page is served with, so the
+// What the Playground or Library page is served with, so the
 // page is whole in its first frame.
 async function stageData(file, { library }) {
   if (COMPONENT_PAGES.includes(file)) return listComponents(library);
