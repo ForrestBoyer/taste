@@ -357,6 +357,7 @@ async function serveInstance(request, response, url, record, rest) {
         answered: answeredAs(round),
         viewport: full.viewport,
         stacked: round.stacked ?? 1,
+        ...(round.views ? { views: round.views } : {}),
         html: option.html,
       };
     })));

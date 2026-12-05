@@ -92,6 +92,8 @@ button.primary kbd { border-color: currentColor; }
 .stage.split { overflow: visible; background: none; box-shadow: none; }
 .card.selected .stage.split { box-shadow: none; }
 .stage iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; }
+.view-names:not([hidden]) { display: flex; font-size: 12px; color: var(--muted); }
+.view-names span { flex: none; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Above each option, its number and title; below it, score and tools, all
    filled so nothing is left as loose text. */

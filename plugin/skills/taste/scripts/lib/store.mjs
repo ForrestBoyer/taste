@@ -546,6 +546,14 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
     }
   }
   if (round.stacked !== undefined && !(Number.isInteger(round.stacked) && round.stacked >= 2 && round.stacked <= 4)) errors.push('stacked must be a whole number from 2 to 4');
+  if (round.views !== undefined) {
+    const views = round.views;
+    const span = (viewportOf(round, guide)?.height ?? 0) / (round.stacked === 2 ? 2 : 1);
+    if (!Array.isArray(views) || views.length < 2 || views.length > 6) errors.push('views must name 2 to 6 views');
+    else if (!views.every((view) => typeof view?.label === 'string' && view.label.trim() && view.height > 0)) errors.push('each view needs a label and a positive height');
+    else if (Math.abs(views.reduce((sum, view) => sum + view.height, 0) - span) > 0.5) errors.push(`the views' heights must add up to ${span}, the height of ${round.stacked === 2 ? 'each half of ' : ''}an option`);
+    if (round.stacked > 2) errors.push('a round has views or stacked parts, not both');
+  }
   if (round.tester !== undefined) {
     const { file, viewport } = round.tester ?? {};
     if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');

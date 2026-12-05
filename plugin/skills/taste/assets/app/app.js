@@ -192,8 +192,8 @@ function makeFrame(option, startAt = motion.time, still = false) {
 // the space; whole screens are only ever shrunk.
 const MAX_SCALE = 2;
 
-// A stage holds one frame, or, for a stacked round shown alone, one frame
-// per part: each shows its own slice of the option, side by side.
+// A stage holds one frame per slice of the option it shows, side by side:
+// the whole option, one of its views, or every view of an option alone.
 const PART_GAP = 20;
 // Light or dark: a round whose options stack light above dark shows one of
 // the two at a time, and the user switches between them.
@@ -213,41 +213,93 @@ function updateMode() {
     ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'
     : '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>';
 }
-function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
+// The views an option is made of, as slices of its document from the top:
+// the ones the round names, or the equal parts of a stacked option. In a
+// round that stacks light above dark, they are slices of each half.
+function viewsOf(r) {
+  if (r.views) {
+    let top = 0;
+    return r.views.map(({ label, height }) => {
+      const view = { label, top, height };
+      top += height;
+      return view;
+    });
+  }
+  const parts = r.stacked > 2 ? r.stacked : 1;
+  const height = r.viewport.height / (r.stacked === 2 ? 2 : parts);
+  return Array.from({ length: parts }, (_, i) => ({ label: '', top: i * height, height }));
+}
+
+// The view the user picked to compare across the options, or null for
+// whole options.
+let pickedView = null;
+
+// The slices a stage shows now: the picked view; else, for an option shown
+// alone, each of its views side by side; else the whole option.
+function slicesShown(alone) {
+  const views = viewsOf(round);
+  const half = modal() ? round.viewport.height / 2 : 0;
+  const base = mode === 'dark' ? half : 0;
+  const picked = pickedView === null ? null : views[pickedView];
+  const slices = picked ? [picked] : alone && views.length > 1 ? views : [{ label: '', top: 0, height: half || round.viewport.height }];
+  return slices.map((slice) => ({ ...slice, top: slice.top + base }));
+}
+
+function fit(stage, maxWidth, maxHeight, maxScale = 1, slices = slicesShown(false)) {
   const { width, height } = round.viewport;
-  if (modal() && !whole) {
-    const half = height / 2;
-    const scale = Math.min(maxScale, maxWidth / width, maxHeight / half);
-    const at = mode === 'dark' ? 1 : 0;
-    stage.style.width = `${width * scale}px`;
-    stage.style.height = `${half * scale}px`;
-    stage.classList.remove('split');
-    frame.style.transform = `translate(0, ${-at * half * scale}px) scale(${scale})`;
-    frame.style.clipPath = `inset(${at * half}px 0 ${(1 - at) * half}px 0)`;
-    setScale(frame, scale);
-    return;
-  }
-  const frames = [...stage.querySelectorAll('iframe')].filter((part) => !part.hidden);
-  const parts = Math.max(1, frames.length);
-  const partHeight = height / parts;
-  const scale = Math.min(maxScale, (maxWidth - PART_GAP * (parts - 1)) / (width * parts), maxHeight / partHeight);
+  const frames = [...stage.querySelectorAll('iframe')];
+  const parts = slices.length;
+  const tallest = Math.max(...slices.map((slice) => slice.height));
+  const scale = Math.min(maxScale, (maxWidth - PART_GAP * (parts - 1)) / (width * parts), maxHeight / tallest);
   stage.style.width = `${width * scale * parts + PART_GAP * (parts - 1)}px`;
-  stage.style.height = `${partHeight * scale}px`;
+  stage.style.height = `${tallest * scale}px`;
   stage.classList.toggle('split', parts > 1);
-  frames.forEach((part) => setScale(part, scale));
-  if (parts === 1) {
-    // At a fraction of a pixel the stage's background shows as a light line
-    // along the frame's edge, so a video reaches a pixel past its stage.
-    const past = round.media ? 1.5 / (width * devicePixelRatio) : 0;
-    frame.style.transform = `scale(${scale + past})`;
-    frame.style.clipPath = '';
-    return;
-  }
   const radius = (el('options').classList.contains('mobile') ? 22 : 6) / scale;
-  frames.forEach((part, i) => {
-    part.style.transform = `translate(${i * (width * scale + PART_GAP)}px, ${-i * partHeight * scale}px) scale(${scale})`;
-    part.style.clipPath = `inset(${i * partHeight}px 0 ${(parts - 1 - i) * partHeight}px 0 round ${radius}px)`;
+  frames.forEach((frame, i) => {
+    frame.hidden = i >= parts;
+    if (frame.hidden) return;
+    setScale(frame, scale);
+    const { top, height: sliceHeight } = slices[i];
+    const whole = top === 0 && sliceHeight === height;
+    // At a fraction of a pixel the stage's background shows as a light line
+    // along the frame's edge, so a whole video reaches a pixel past its stage.
+    const past = whole && round.media ? 1.5 / (width * devicePixelRatio) : 0;
+    frame.style.transform = `translate(${i * (width * scale + PART_GAP)}px, ${-top * scale}px) scale(${scale + past})`;
+    // Side by side, each slice has the corners the stage would give it.
+    frame.style.clipPath = whole ? '' : `inset(${top}px 0 ${height - top - sliceHeight}px 0${parts > 1 ? ` round ${radius}px` : ''})`;
   });
+  // Over slices side by side, the name of each view.
+  const names = stage.parentElement.querySelector('.view-names');
+  if (!names) return;
+  names.hidden = parts < 2 || !slices.some((slice) => slice.label);
+  names.style.gap = `${PART_GAP}px`;
+  names.replaceChildren(...slices.map((slice) => {
+    const name = document.createElement('span');
+    name.textContent = slice.label;
+    name.style.width = `${width * scale}px`;
+    return name;
+  }));
+}
+
+function setView(index) {
+  pickedView = index;
+  [...el('view-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
+  layout();
+}
+
+function renderViewPick(next) {
+  const views = next.views ? viewsOf(next) : [];
+  el('view-pick').hidden = views.length < 2;
+  el('view-pick').replaceChildren(
+    ...[null, ...views.keys()].map((index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = index === null ? 'Whole' : views[index].label;
+      button.title = index === null ? 'Show each option whole (V)' : `Show only ${views[index].label} of every option (V)`;
+      button.addEventListener('click', () => setView(index));
+      return button;
+    }),
+  );
 }
 
 // Arrange the options in whichever number of columns shows them largest,
@@ -281,11 +333,12 @@ function layout() {
     area.style.gridTemplateColumns = `repeat(${grid.cols}, auto)`;
     for (const card of cards) {
       const stage = card.querySelector('.stage');
-      fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, focused === null ? MAX_SCALE : 1);
+      fit(stage, grid.cellWidth, grid.cellHeight, focused === null ? MAX_SCALE : 1, slicesShown(focused !== null));
       card.style.width = stage.style.width;
     }
-    // Above each option sits its number and title; below it, its controls.
-    const tallest = Math.max(...cards.map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + 8));
+    // Above each option sits its number and title, and the names of its
+    // views when they sit side by side; below it, its controls.
+    const tallest = Math.max(...cards.map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + card.querySelector('.view-names').offsetHeight + 8));
     if (tallest + 8 <= lineHeight) break;
     lineHeight = tallest + 8;
   }
@@ -305,6 +358,7 @@ function renderRound(next, counts) {
     shown = order.map((id) => next.options.find((option) => option.id === id));
   }
   focused = null;
+  pickedView = null;
   hovered = null;
   selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
   rejectAll = before?.rejectAll ?? false;
@@ -350,6 +404,7 @@ function renderRound(next, counts) {
           ${option.label ? `<span class="option-label" title="${escapeHtml(option.label)}">${escapeHtml(option.label)}</span>` : ''}
           ${option.current ? '<span class="option-current">Current</span>' : ''}
         </div>
+        <div class="view-names" hidden></div>
         <div class="stage"></div>
         <div class="card-line">
           <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
@@ -362,9 +417,9 @@ function renderRound(next, counts) {
         <label class="visually-hidden" for="feedback-${option.id}">Why option ${index + 1} works or doesn't</label>
         <textarea id="feedback-${option.id}" rows="2" placeholder="Why ${index + 1} works, or doesn't" hidden></textarea>`;
       card.querySelector('.stage').append(makeFrame(option));
-      // A stacked option shown alone has its parts side by side, each in a
-      // frame of its own. They are made once, so switching options is instant.
-      for (let part = 1; next.stacked > 2 && part < next.stacked; part += 1) {
+      // Shown alone, an option has its views side by side, each in a frame
+      // of its own. They are made once, so switching options is instant.
+      for (let part = 1; part < viewsOf(next).length; part += 1) {
         const extra = makeFrame(option);
         extra.hidden = true;
         card.querySelector('.stage').append(extra);
@@ -403,6 +458,8 @@ function renderRound(next, counts) {
     }),
   );
   el('focus-pick').hidden = shown.length < 2;
+  renderViewPick(next);
+  setView(null);
   setFocus(null);
   updateProgress(counts);
   updateSelection();
@@ -420,9 +477,6 @@ function setFocus(index) {
   [...el('options').children].forEach((card, i) => {
     card.hidden = index !== null && i !== index;
     card.classList.toggle('alone', i === index);
-    const stage = card.querySelector('.stage');
-    // Shown alone, a stacked option has room for its parts side by side.
-    [...stage.querySelectorAll('iframe')].slice(1).forEach((extra) => { extra.hidden = i !== index; });
     card.querySelector('.expand').setAttribute('aria-pressed', String(i === index));
   });
   [...el('focus-pick').children].forEach((button, i) => button.setAttribute('aria-pressed', String(i === (index === null ? 0 : index + 1))));
@@ -693,7 +747,8 @@ async function showRevisit() {
     const thumb = document.createElement('span');
     thumb.className = 'thumb';
     const scale = THUMB_WIDTH / seen.viewport.width;
-    thumb.style.height = `${Math.min(THUMB_MAX_HEIGHT, (seen.viewport.height / seen.stacked) * scale)}px`;
+    // A round of views is pictured by its first.
+    thumb.style.height = `${Math.min(THUMB_MAX_HEIGHT, (seen.views?.[0]?.height ?? seen.viewport.height / seen.stacked) * scale)}px`;
     const frame = document.createElement('iframe');
     // A still picture: nothing in it runs.
     frame.sandbox = '';
@@ -997,7 +1052,7 @@ function layoutSketch() {
   const host = el('sketch-stage');
   const stage = sketchStage();
   if (!stage) return;
-  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4, true);
+  fit(stage, host.clientWidth - 32, host.clientHeight - 32, 4, [{ label: '', top: 0, height: round.viewport.height }]);
   const canvas = stage.querySelector('canvas');
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(stage.clientWidth * ratio);
@@ -1118,7 +1173,7 @@ function layoutViewer(rebuild = false) {
   }
   const stage = stageHost.firstChild;
   const padding = 32;
-  fit(stage, stage.firstChild, stageHost.clientWidth - padding, stageHost.clientHeight - padding);
+  fit(stage, stageHost.clientWidth - padding, stageHost.clientHeight - padding);
 }
 
 function updateViewerChoose() {
@@ -1216,6 +1271,11 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'f' || event.key === 'F' || event.key === 'Escape') {
     setFocus(focused === null && event.key !== 'Escape' ? 0 : null);
+    return;
+  }
+  if ((event.key === 'v' || event.key === 'V') && !el('view-pick').hidden) {
+    const count = el('view-pick').children.length - 1;
+    setView(pickedView === null ? 0 : pickedView + 1 < count ? pickedView + 1 : null);
     return;
   }
   if ((event.key === 'h' || event.key === 'H') && !el('highlight').hidden) {

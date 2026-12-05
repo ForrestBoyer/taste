@@ -623,6 +623,16 @@ needs.
   person or their audience would come across it: at the size, in the
   setting and with the sound, motion or working parts it really has. A
   description of an option is not an option.
+- **Choose how to show it.** For every round, decide how its subject is
+  best seen before reaching for one frame per option, without waiting to
+  be asked. Ask what the user must see to judge it, and build each option
+  to show exactly that: the thing in place and up close, several together
+  and one alone, the moments of a sequence, or its states side by side.
+  A typeface might be judged as a paragraph, a headline and one large
+  letter; a card as one alone and a stack of its kind. Give each such part
+  a name in `views`, so the user can compare one view across the options
+  and see an option's views apart. Choose afresh each round: what showed
+  one subject best may hide another.
 - **Make every option good.** Each option is something a capable maker
   would put out. A strawman teaches nothing, because the user rejects it
   for its flaws rather than revealing a preference.

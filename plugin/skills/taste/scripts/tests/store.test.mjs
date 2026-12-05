@@ -58,6 +58,17 @@ test('a well-formed round validates', () => {
   assert.deepEqual(valid(sampleRound()), []);
 });
 
+test('views name slices that fill each option, or each half of one stacked light above dark', () => {
+  const viewport = { width: 400, height: 1000 };
+  const views = [{ label: 'In place', height: 700 }, { label: 'Close up', height: 300 }];
+  assert.deepEqual(valid(sampleRound({ viewport, views })), []);
+  assert.match(valid(sampleRound({ viewport, views: [views[0]] })).join(), /2 to 6 views/);
+  assert.match(valid(sampleRound({ viewport, views: [views[0], { height: 300 }] })).join(), /a label and a positive height/);
+  assert.match(valid(sampleRound({ viewport: { width: 400, height: 1200 }, views })).join(), /add up to 1200/);
+  assert.deepEqual(valid(sampleRound({ viewport: { width: 400, height: 2000 }, stacked: 2, views })), []);
+  assert.match(valid(sampleRound({ viewport: { width: 400, height: 3000 }, stacked: 3, views })).join(), /views or stacked parts, not both/);
+});
+
 test('an interface round needs a medium, a platform, a context and topics of its kinds', () => {
   const errors = valid(sampleRound({ medium: 'print', platform: 'fridge', context: 'Settings List', topics: ['toggle'] }));
   assert.equal(errors.length, 4);
