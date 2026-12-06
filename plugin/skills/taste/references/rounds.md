@@ -53,7 +53,7 @@ The example below is a round of an area that uses the
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
 | `context` | The setting the options appear in, or the kind of thing they are, such as `settings-list`, `checkout-form`, `birthday-letter` or `product-demo`. Reuse an existing context name when it means the same. |
 | `topics` | What the round teaches about, each `<kind>/<name>`, with a kind its area's guide names; an area with no guide may use any kind. See [Topics](../SKILL.md#topics). A round may teach about several, such as a whole thing teaching its structure and the concept it varies. |
-| `question` | What the user is choosing, as shown to them. |
+| `question` | What the user is choosing, as shown to them: one short, plain question about one thing, such as "Where should the verdict buttons go?". A round that asks two things, or needs a paragraph to explain, is two rounds or a worse one. |
 | `varies` | Optional. A record of what differed between the options, for history. The page does not show it. |
 | `viewport` | The size each option renders at. Optional where the guide has a default: by platform for interfaces (1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch), 360×640 for video. Required in an area with no guide. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
@@ -83,7 +83,7 @@ Each option is a complete HTML document rendered in a sandboxed frame at the
 round's viewport. Scripts run, so interactive components can be tried, but
 the frame has no network access to rely on: inline styles, scripts, fonts and
 images. Show the topic inside its context, with realistic surrounding content,
-rather than alone on a blank page. When the topic is a part of a screen, show
+rather than alone on a blank page, and open every option on a full, real screen, never on an empty one. When the topic is a part of a screen, show
 the whole screen it sits on, so the user sees where it fits: a part shown on
 its own is hard to judge and may not be understood at all.
 
