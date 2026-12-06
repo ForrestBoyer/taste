@@ -83,7 +83,9 @@ Each option is a complete HTML document rendered in a sandboxed frame at the
 round's viewport. Scripts run, so interactive components can be tried, but
 the frame has no network access to rely on: inline styles, scripts, fonts and
 images. Show the topic inside its context, with realistic surrounding content,
-rather than alone on a blank page.
+rather than alone on a blank page. When the topic is a part of a screen, show
+the whole screen it sits on, so the user sees where it fits: a part shown on
+its own is hard to judge and may not be understood at all.
 
 ### Pictures, video and sound
 
