@@ -626,6 +626,12 @@ needs.
 - **Make every option good.** Each option is something a capable maker
   would put out. A strawman teaches nothing, because the user rejects it
   for its flaws rather than revealing a preference.
+- **Keep to what is already settled.** Before making the options, read the
+  chain's ideas and check each option against every idea that bears on
+  it. An option that breaks a strong idea is a strawman too: the user
+  meets it as a mistake the library should have caught. Break an idea
+  only in an [idea round](#idea-rounds) or a test of the reasons, where
+  breaking it is the point and the round says so.
 - **Choose the scale.** A round judges one part, parts together, or a
   whole thing. Whole things find the broad direction early; smaller scales
   refine it. Move between scales: confirm that preferences for parts still
