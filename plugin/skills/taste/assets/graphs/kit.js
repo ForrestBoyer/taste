@@ -37,7 +37,7 @@
     const maxDeg = Math.max(1, ...nodes.map((n) => n.deg));
     for (const n of nodes) n.weight = n.deg / maxDeg;
     [...nodes].sort((a, b) => b.deg - a.deg || a.i - b.i).forEach((n, r) => { n.rank = r; });
-    return { name: graph.name, nodes, edges, nbrs, byId, maxDeg };
+    return { name: graph.name, start: graph.start, nodes, edges, nbrs, byId, maxDeg };
   };
 
   // A d3-style velocity Verlet simulation: links, many-body, gravity or lanes,
@@ -184,6 +184,7 @@
       g.scale = id;
       P = style.palette(controls.theme === 'dark' ? 'dark' : 'light');
       document.documentElement.style.background = P.bg;
+      style.setControls?.(controls);
       sim = new Simulation(g, motion(style.layout(g, id)));
       sim.warm(style.warmUntil ?? 0.08);
       hover = selected = null;
@@ -277,6 +278,7 @@
             }
         return false;
       };
+      for (const b of style.reserved?.(W, H) ?? []) add({ ...b, node: null });
       for (const n of g.nodes) {
         const x = sx(n.x), y = sy(n.y), r = n.r * view.k;
         add({ x0: x - r - 1, y0: y - r - 1, x1: x + r + 1, y1: y + r + 1, node: n, isNode: true });
@@ -296,7 +298,7 @@
         // The style's preferred spots first, then the diagonals, so a busy
         // hub still finds a clear place for its name.
         const d = r * 0.7 + gap;
-        const spots = [...(L.spots ?? ['right', 'left', 'below', 'above']), 'belowRight', 'aboveRight', 'belowLeft', 'aboveLeft'].map((spot) => ({
+        const spots = [...((typeof L.spots === 'function' ? L.spots(n) : L.spots) ?? ['right', 'left', 'below', 'above']), 'belowRight', 'aboveRight', 'belowLeft', 'aboveLeft'].map((spot) => ({
           right: [x + r + gap, y - h / 2],
           left: [x - r - gap - w, y - h / 2],
           below: [x - w / 2, y + r + gap - 1],
@@ -333,10 +335,15 @@
       const order = [...g.nodes].sort((a, b) => ({ dim: 0, normal: 1, neighbor: 2, focus: 3 }[stateOf(a)] - { dim: 0, normal: 1, neighbor: 2, focus: 3 }[stateOf(b)]));
       for (const n of order) style.drawNode(ctx, n, pos(n), stateOf(n), P, view, n === selected);
       for (const l of placeLabels()) style.drawLabel(ctx, l, P);
-      K.hud(ctx, style, { g, P, W, H, selected, measure });
+      style.overlay?.(ctx, { g, P, view, sx, sy, W, H, hover, selected, measure });
+      (style.hud ?? K.hud)(ctx, style, { g, P, W, H, selected, measure, view, sx, sy });
     }
 
-    function frame() {
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.1, (now - last) / 1000 || 0);
+      last = now;
+      if (style.animate) { style.animate(dt); dirty = true; }
       if (sim.active) { sim.tick(); dirty = true; }
       if (dirty) { draw(); dirty = false; }
       requestAnimationFrame(frame);
@@ -402,6 +409,7 @@
       controls = next;
       if (reload) load();
       else {
+        style.setControls?.(controls);
         if (moved) motion(sim.o);
         P = style.palette(controls.theme === 'dark' ? 'dark' : 'light'); document.documentElement.style.background = P.bg; dirty = true; }
     });
