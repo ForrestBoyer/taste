@@ -55,11 +55,11 @@ The example below is a round of an area that uses the
 | `topics` | What the round teaches about, each `<kind>/<name>`, with a kind its area's guide names; an area with no guide may use any kind. See [Topics](../SKILL.md#topics). A round may teach about several, such as a whole thing teaching its structure and the concept it varies. |
 | `question` | What the user is choosing, as shown to them: one short, plain question about one thing, such as "Where should the verdict buttons go?". A round that asks two things, or needs a paragraph to explain, is two rounds or a worse one. |
 | `varies` | Optional. A record of what differed between the options, for history. The page does not show it. |
-| `viewport` | The size each option renders at. Optional where the guide has a default: by platform for interfaces (1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch), 360×640 for video. Required in an area with no guide. |
+| `viewport` | The size each option renders at: its whole page, every part of a `stacked` option together. Optional where the guide has a default: by platform for interfaces (1280×800 desktop, 390×844 mobile, 820×1180 tablet, 1920×1080 tv and console, 205×251 watch), 360×640 for video. A default is one screen, so a `stacked` round left without a viewport gets that screen once for each part. Required in an area with no guide. |
 | `timelineMs` | Optional. For a motion round, the length of one run of the sequence. When set, the page gives the user play, pause, speed and a scrubber over that span, and the options loop at its end. |
 | `subject` | A few words naming what the round is about, such as `Motion bar`, shown in the bar under the page's tabs. Without it the page uses the last part of the first topic. |
 | `tester` | Optional. `{ "file": "tester.html", "viewport": { "width", "height" } }`: one working copy of the whole component, shown to the left of the options when they show only a part of it. The page sets `data-option` on the tester's `<html>` to the id of the option the user picks, so style each variant under `[data-option="a"]` and so on. |
-| `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom. With `2` the parts are light above dark: the page shows one at a time and the user switches with the button at its top right, or Tab. Give it on every round whose options stack light above dark. With 3 or 4, an option shown alone has its parts side by side. The parts must be exactly equal in height, so add no border or gap between them. |
+| `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom. With `2` the parts are light above dark: the page shows one at a time and the user switches with the button at its top right, or Tab. Give it on every round whose options stack light above dark. With 3 or 4, an option shown alone has its parts side by side. The parts must be exactly equal in height, so add no border or gap between them. The `viewport` holds them all: two desktop screens of 1280×800 are a viewport of 1280×1600. |
 | `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |
 | `ideas` | Optional. The ideas the options were built from, as their headings in the `ideas.md` of the area or of any area it is within, in lowercase words joined by hyphens, such as `a-label-sits-on-the-thing-it-names`. Give it on every round of a profile after the first, where the round is a test of those ideas. |
 | `isolates` | Optional. For an idea round: the one idea that the options isolate, in the same form as `ideas`. See [Idea rounds](../SKILL.md#idea-rounds). |
@@ -86,6 +86,17 @@ images. Show the topic inside its context, with realistic surrounding content,
 rather than alone on a blank page, and open every option on a full, real screen, never on an empty one. When the topic is a part of a screen, show
 the whole screen it sits on, so the user sees where it fits: a part shown on
 its own is hard to judge and may not be understood at all.
+
+Make the page exactly its viewport. The page shows the viewport and no
+more, scaled down to fit the room it has, so a page wider or taller than the
+viewport is cut off, and one laid out narrower than it shows as a strip
+with empty space around. Lay the screen out to the viewport's full width and
+height, and when an option holds frames of its own, such as a real app in
+an `<iframe>`, size each frame to the screen it shows. A `stacked` option's
+frame never scrolls, and its page, if taller than the viewport, is shown at
+its own height so each part stays whole; still give the viewport that holds
+every part. Check each option with a headless screenshot at the viewport's
+size: what that shows is what the page shows.
 
 ### Pictures, video and sound
 

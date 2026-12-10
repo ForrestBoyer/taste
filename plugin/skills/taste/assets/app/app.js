@@ -95,6 +95,18 @@ const HIGHLIGHT_STYLE = '<style>html.taste-highlight [data-subject]{outline:2px 
 const highlightScript = () =>
   `${HIGHLIGHT_STYLE}<script>document.documentElement.classList.toggle('taste-highlight',${highlighting});addEventListener('message',(e)=>{if(e.data&&'highlight' in e.data)document.documentElement.classList.toggle('taste-highlight',e.data.highlight)});</script>`;
 let highlighting = false;
+// A stacked option is shown one part at a time by clipping its frame, so
+// the frame must never scroll: scrolled, a part slides into the place of
+// the next. And its page says how tall it is, so a page built taller than
+// the round's viewport, such as each part at the viewport's full height,
+// is shown whole instead of cut.
+const STACK_SCRIPT = '<style>html{overflow:hidden!important}</style><script>for(const type of ["DOMContentLoaded","load"])addEventListener(type,()=>parent.postMessage({optionHeight:document.documentElement.scrollHeight},"*"));</script>';
+function useOptionHeight(height) {
+  if (!(round?.stacked > 1 && height > round.viewport.height)) return;
+  round.viewport = { ...round.viewport, height };
+  for (const frame of allFrames()) frame.height = height;
+  layout();
+}
 
 // In a round that holds video or sound, each option is told whether it is
 // on screen and whether it is the one heard: the option shown alone, or
@@ -139,6 +151,10 @@ addEventListener('message', (event) => {
   if (event.data.optionPressed) { passOnPress(); return; }
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
+  if ('optionHeight' in event.data) {
+    useOptionHeight(event.data.optionHeight);
+    return;
+  }
   if (event.data.optionReady) {
     frame.onlyMedia = Boolean(event.data.onlyMedia);
     tellMedia(frame);
@@ -166,7 +182,7 @@ function frameHtml(option, startAt, still = false) {
   const media = round.media
     ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
     : '';
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + highlightScript();
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + highlightScript() + (round.stacked > 1 ? STACK_SCRIPT : '');
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;

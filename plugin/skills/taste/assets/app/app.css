@@ -202,6 +202,7 @@ button.icon[aria-pressed="true"] { color: var(--mark); background: var(--mark-ti
 .sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 
 .waiting { min-height: 60vh; display: grid; place-content: center; text-align: center; }
+.waiting[hidden] { display: none; }
 .waiting p { margin: 0; }
 .waiting-detail { color: var(--muted); margin-top: 4px !important; }
 /* Each round that can still be changed, as a small picture to press. */

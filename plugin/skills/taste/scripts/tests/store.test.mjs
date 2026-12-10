@@ -169,6 +169,13 @@ test('rounds load with their option HTML and default viewport', async () => {
   assert.deepEqual(loaded.viewport, { width: 390, height: 844 });
 });
 
+test('a stacked round without a viewport of its own holds one default screen per part', async () => {
+  const library = await libraryWith(sampleRound({ stacked: 2 }));
+  const [round] = await listRounds(library);
+  const loaded = await loadRoundWithHtml(library, round);
+  assert.deepEqual(loaded.viewport, { width: 390, height: 1688 });
+});
+
 test('an answer records the choice, the order shown and trimmed feedback', async () => {
   const library = await libraryWith(sampleRound());
   await saveAnswer(library, '2026-01-01-001-toggle', {

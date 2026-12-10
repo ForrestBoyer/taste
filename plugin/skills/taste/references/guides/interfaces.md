@@ -73,7 +73,9 @@ medium. Read history for one scope with `node scripts/history.mjs <topic>
   dark version, so one choice covers both and dark mode is not left to
   guesswork. Stack them in exactly equal parts and say so with
   `stacked: 2`: the page shows one of the two at a time, and the user
-  switches with the button at the top right of the page, or Tab.
+  switches with the button at the top right of the page, or Tab. Each part
+  is a whole screen, so the `viewport` is twice a screen's height, such as
+  1280×1600 for a desktop; see [Option files](../rounds.md#option-files).
 - **Make it work.** Whenever an option is a control or anything that
   reacts, it works in the page: clicks switch, menus open, hovers respond.
   A static picture is for things that are static. On an idea round's

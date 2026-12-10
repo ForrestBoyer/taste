@@ -740,9 +740,13 @@ export async function loadSketchStrokes(library, round) {
 }
 
 // The size a round's options show at: its own, or else the guide's for
-// its platform or for every round.
+// its platform or for every round. A round's own viewport holds every part
+// of a stacked option; the guide's is one screen, so a stacked option
+// without one of its own is that screen once for each part.
 export function viewportOf(round, guide = NO_GUIDE) {
-  return round.viewport ?? guide.viewports?.[round.platform] ?? guide.viewport ?? null;
+  if (round.viewport) return round.viewport;
+  const screen = guide.viewports?.[round.platform] ?? guide.viewport ?? null;
+  return screen && round.stacked > 1 ? { ...screen, height: screen.height * round.stacked } : screen;
 }
 
 // Pictures, video and sound an option can use by name from its round's
