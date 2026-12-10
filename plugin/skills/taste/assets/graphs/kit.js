@@ -36,6 +36,7 @@
     for (const list of pairs.values()) list.forEach((e, j) => { e.multi = list.length; e.multiIndex = j; });
     const maxDeg = Math.max(1, ...nodes.map((n) => n.deg));
     for (const n of nodes) n.weight = n.deg / maxDeg;
+    [...nodes].sort((a, b) => b.deg - a.deg || a.i - b.i).forEach((n, r) => { n.rank = r; });
     return { name: graph.name, nodes, edges, nbrs, byId, maxDeg };
   };
 
@@ -183,11 +184,19 @@
       g.scale = id;
       P = style.palette(controls.theme === 'dark' ? 'dark' : 'light');
       document.documentElement.style.background = P.bg;
-      sim = new Simulation(g, style.layout(g, id));
+      sim = new Simulation(g, motion(style.layout(g, id)));
       sim.warm(style.warmUntil ?? 0.08);
       hover = selected = null;
       fit(false);
       dirty = true;
+    }
+
+    // A "motion" control, when the round has one, decides whether the graph
+    // keeps drifting or settles still.
+    function motion(opt) {
+      if (controls.motion === 'still') opt.wander = 0;
+      else if (controls.motion === 'drift') opt.wander = opt.wander || 0.012;
+      return opt;
     }
 
     function bounds() {
@@ -204,6 +213,7 @@
       const m = style.margin ?? { top: 70, right: 60, bottom: 60, left: 60 };
       const k = Math.min((W - m.left - m.right) / (b.x1 - b.x0 || 1), (H - m.top - m.bottom) / (b.y1 - b.y0 || 1), style.maxFit ?? 2.4);
       view.k = k;
+      view.fitK = k;
       view.tx = m.left + (W - m.left - m.right - (b.x1 - b.x0) * k) / 2 - b.x0 * k;
       view.ty = m.top + (H - m.top - m.bottom - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
       dirty = true;
@@ -283,12 +293,19 @@
         const font = L.font(n, st);
         const w = measure(text, font), h = L.size(n, st);
         const x = sx(n.x), y = sy(n.y), r = n.r * view.k, gap = L.gap ?? 5;
-        const spots = (L.spots ?? ['right', 'left', 'below', 'above']).map((spot) => ({
-          right: [x + r + gap, y - h / 2, 'left'],
-          left: [x - r - gap - w, y - h / 2, 'left'],
-          below: [x - w / 2, y + r + gap - 1, 'left'],
-          above: [x - w / 2, y - r - gap - h + 1, 'left'],
-        }[spot]));
+        // The style's preferred spots first, then the diagonals, so a busy
+        // hub still finds a clear place for its name.
+        const d = r * 0.7 + gap;
+        const spots = [...(L.spots ?? ['right', 'left', 'below', 'above']), 'belowRight', 'aboveRight', 'belowLeft', 'aboveLeft'].map((spot) => ({
+          right: [x + r + gap, y - h / 2],
+          left: [x - r - gap - w, y - h / 2],
+          below: [x - w / 2, y + r + gap - 1],
+          above: [x - w / 2, y - r - gap - h + 1],
+          belowRight: [x + d, y + d - 2],
+          aboveRight: [x + d, y - d - h + 2],
+          belowLeft: [x - d - w, y + d - 2],
+          aboveLeft: [x - d - w, y - d - h + 2],
+        }[spot])).filter(Boolean);
         for (const [lx, ly] of spots) {
           const b = { x0: lx - 2, y0: ly - 1, x1: lx + w + 2, y1: ly + h + 1, node: n };
           if (b.x0 < 4 || b.x1 > W - 4 || b.y0 < (style.labelTop ?? 56) || b.y1 > H - 4) continue;
@@ -328,16 +345,17 @@
     canvas.addEventListener('pointerdown', (ev) => {
       canvas.setPointerCapture(ev.pointerId);
       const n = nodeAt(ev.clientX, ev.clientY);
-      if (n) {
-        drag = { n, moved: false, x: ev.clientX, y: ev.clientY };
-        n.fx = n.x; n.fy = n.y;
-        sim.alphaTarget = Math.max(sim.o.alphaFloor, 0.25);
-        sim.reheat(0.25);
-      } else pan = { x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty, moved: false };
+      if (n) drag = { n, moved: false, x: ev.clientX, y: ev.clientY };
+      else pan = { x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty, moved: false };
     });
     canvas.addEventListener('pointermove', (ev) => {
       if (drag) {
-        drag.moved ||= Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 3;
+        if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) <= 3) return;
+        if (!drag.moved) {
+          drag.moved = true;
+          sim.alphaTarget = Math.max(sim.o.alphaFloor, 0.25);
+          sim.reheat(0.25);
+        }
         drag.n.fx = wx(ev.clientX); drag.n.fy = wy(ev.clientY);
         if (sim.placed) { drag.n.x = drag.n.fx; drag.n.y = drag.n.fy; }
         dirty = true;
@@ -355,8 +373,10 @@
     const end = () => {
       if (drag) {
         if (!drag.moved) selected = selected === drag.n ? null : drag.n;
-        if (!style.pinOnDrop) { drag.n.fx = drag.n.fy = null; }
-        sim.alphaTarget = sim.o.alphaFloor;
+        else {
+          if (!style.pinOnDrop) { drag.n.fx = drag.n.fy = null; }
+          sim.alphaTarget = sim.o.alphaFloor;
+        }
         drag = null;
       } else if (pan && !pan.moved) selected = null;
       pan = null;
@@ -378,9 +398,12 @@
     addEventListener('taste-controls', (ev) => {
       const next = Object.assign({}, defaults, ev.detail);
       const reload = next.scale !== controls.scale;
+      const moved = next.motion !== controls.motion;
       controls = next;
       if (reload) load();
-      else { P = style.palette(controls.theme === 'dark' ? 'dark' : 'light'); document.documentElement.style.background = P.bg; dirty = true; }
+      else {
+        if (moved) motion(sim.o);
+        P = style.palette(controls.theme === 'dark' ? 'dark' : 'light'); document.documentElement.style.background = P.bg; dirty = true; }
     });
     addEventListener('resize', () => { size(); fit(); });
     size();
@@ -390,6 +413,13 @@
 
   const KIND_NAMES = { workflow: 'Workflows', subject: 'Subjects', principle: 'Principles', root: 'Root', factory: '.factory', docs: 'docs', 'layered-idea-graphs': 'layered-idea-graphs', tests: 'tests' };
   const EDGE_NAMES = { extends: 'extends', loads: 'loads', links: 'links to' };
+  // Level of detail: at the fitted view about a dozen of the most connected
+  // nodes are named; zooming in names more, in proportion to the area gained.
+  K.named = (n, g, view) => {
+    if (g.nodes.length <= 40) return true;
+    const z = view.k / (view.fitK || view.k);
+    return n.rank < (10 + g.nodes.length * 0.02) * z * z;
+  };
   K.kindName = (k) => KIND_NAMES[k] ?? k;
 
   // The same heads-up content in every option: what the graph is, what each
