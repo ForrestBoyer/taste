@@ -145,6 +145,7 @@ the nearest area in its chain that has one.
 | --- | --- | --- |
 | `interfaces` | Websites, native apps and games: things a person looks at and operates | [Interfaces](references/guides/interfaces.md) |
 | `video` | Finished video a person watches, with its sound, text and cover | [Video](references/guides/video.md) |
+| `graphs` | Graphs drawn, explored, edited, watched or modelled, at any scale | [Graphs](references/guides/graphs.md) |
 
 Read the area's guide before writing rounds or making anything in it.
 [`references/guides.json`](references/guides.json) holds what the scripts

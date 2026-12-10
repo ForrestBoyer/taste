@@ -161,6 +161,24 @@ test('a round may name the ideas it was built from', () => {
   assert.match(valid(sampleRound({ ideas: ['Not An Id'] })).join(), /ideas must list/);
 });
 
+test('a round may give controls every option takes, and the answer keeps their settings', async () => {
+  const controls = [
+    { id: 'density', values: ['sparse', 'dense'], default: 'dense' },
+    { id: 'scale', label: 'Scale', values: [{ id: 'small', label: '12 nodes' }, { id: 'large' }] },
+  ];
+  assert.deepEqual(valid(sampleRound({ controls })), []);
+  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['only'] }] })).join(), /2 to 8 values/);
+  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['a', 'b'], default: 'c' }] })).join(), /default must be one/);
+  assert.match(valid(sampleRound({ controls: [] })).join(), /1 to 6 controls/);
+  const library = await libraryWith(sampleRound({ controls }));
+  await saveAnswer(library, '2026-01-01-001-toggle', {
+    verdict: 'chosen', chosen: ['a'], shownOrder: ['a', 'b', 'c'],
+    controls: { density: 'sparse', scale: 'nowhere', extra: 'x' },
+  });
+  const [round] = await listRounds(library);
+  assert.deepEqual(round.answer.controls, { density: 'sparse' });
+});
+
 test('rounds load with their option HTML and default viewport', async () => {
   const library = await libraryWith(sampleRound());
   const [round] = await listRounds(library);

@@ -1,0 +1,117 @@
+{
+  "sections": [
+    {
+      "name": "Overall direction",
+      "why": "The whole character of a drawn graph, which every part should fit, and whether it changes by purpose.",
+      "topics": [
+        { "id": "wholes/system-map", "about": "A graph read to understand how a system fits together" },
+        { "id": "concepts/visual-character", "about": "Precise, organic or structured: the feel the whole graph gives" },
+        { "id": "concepts/motion", "about": "Whether a graph settles, keeps moving, or never moves unless touched" }
+      ]
+    },
+    {
+      "name": "Foundations",
+      "why": "The marks every drawn graph is made of.",
+      "topics": [
+        { "id": "parts/node", "about": "Shape, size, fill and what a node's size encodes" },
+        { "id": "parts/edge", "about": "Weight, colour, straight or curved, and how its type shows" },
+        { "id": "parts/arrowhead", "about": "How direction is shown, or left implicit" },
+        { "id": "parts/label", "about": "Where labels sit, which are shown, and how they avoid overlap" },
+        { "id": "concepts/curvature", "about": "How edges bend, and why" },
+        { "id": "concepts/colour-meaning", "about": "What colour encodes: kind, group, state, weight" },
+        { "id": "concepts/weight-encoding", "about": "How an edge or node weight is shown" },
+        { "id": "parts/multi-edge", "about": "Several edges between the same two nodes" },
+        { "id": "parts/self-loop", "about": "An edge from a node to itself" }
+      ]
+    },
+    {
+      "name": "Layout",
+      "why": "Where nodes go decides what the graph says before anything is read.",
+      "topics": [
+        { "id": "layouts/force", "about": "Positions found by simulated forces" },
+        { "id": "layouts/layered", "about": "Ranks for directed and acyclic graphs" },
+        { "id": "layouts/columns", "about": "A column or lane per kind of node" },
+        { "id": "layouts/radial", "about": "Rings out from a centre" },
+        { "id": "concepts/overlap", "about": "What may overlap, and what must never" },
+        { "id": "concepts/stability", "about": "Whether the same graph keeps the same layout across visits and changes" }
+      ]
+    },
+    {
+      "name": "Scale and density",
+      "why": "Graphs range from a handful of nodes to millions.",
+      "topics": [
+        { "id": "concepts/density", "about": "How much is shown at once, and how sparse areas and heavy areas read" },
+        { "id": "patterns/level-of-detail", "about": "What appears as the view zooms in and out" },
+        { "id": "patterns/clustering", "about": "Grouping nodes and collapsing groups" },
+        { "id": "concepts/edge-bundling", "about": "Drawing many edges as fewer paths" },
+        { "id": "wholes/massive-graph", "about": "A graph of many thousands to millions of nodes" },
+        { "id": "concepts/dimensionality", "about": "Two dimensions, three, or more" }
+      ]
+    },
+    {
+      "name": "Exploring",
+      "why": "Most graphs are read by moving through them.",
+      "topics": [
+        { "id": "patterns/hover-focus", "about": "What pointing at a node reveals and hides" },
+        { "id": "patterns/selection", "about": "Selecting a node and seeing its details and neighbourhood" },
+        { "id": "patterns/drag", "about": "Moving nodes, and what the rest of the graph does" },
+        { "id": "patterns/zoom-pan", "about": "Moving the view" },
+        { "id": "patterns/search", "about": "Finding a node by name" },
+        { "id": "patterns/expand-collapse", "about": "Opening and closing parts of the graph" }
+      ]
+    },
+    {
+      "name": "Editing",
+      "why": "Graph editors change structure directly.",
+      "topics": [
+        { "id": "patterns/add-node", "about": "Creating a node" },
+        { "id": "patterns/add-edge", "about": "Connecting two nodes" },
+        { "id": "patterns/edit-properties", "about": "Changing what a node or edge holds" },
+        { "id": "patterns/remove", "about": "Deleting nodes and edges" }
+      ]
+    },
+    {
+      "name": "Change and process",
+      "why": "Graphs that run: states, transitions and processes.",
+      "topics": [
+        { "id": "wholes/state-machine", "about": "States and transitions, with the current state shown" },
+        { "id": "wholes/process-flow", "about": "A graph that shows a process from start to end" },
+        { "id": "patterns/live-update", "about": "Nodes and edges appearing, changing and leaving while watched" },
+        { "id": "patterns/diff", "about": "Showing what changed between two versions of a graph" }
+      ]
+    },
+    {
+      "name": "Algorithms",
+      "why": "Graph theory shown working on real graphs.",
+      "topics": [
+        { "id": "algorithms/traversal", "about": "Breadth-first and depth-first search" },
+        { "id": "algorithms/shortest-path", "about": "Paths and their costs" },
+        { "id": "algorithms/components", "about": "Connected and strongly connected components" },
+        { "id": "algorithms/ranking", "about": "Centrality and importance" },
+        { "id": "concepts/algorithm-steps", "about": "How each step, the frontier and what is done are shown" }
+      ]
+    },
+    {
+      "name": "Purposes",
+      "why": "Relationship webs and plans read differently from maps and processes.",
+      "topics": [
+        { "id": "wholes/relationship-web", "about": "A graph of how things relate to each other" },
+        { "id": "wholes/planner", "about": "A graph used to plan what to add or remove" },
+        { "id": "wholes/document-diagram", "about": "A small graph inside a document" },
+        { "id": "wholes/text-graph", "about": "A graph drawn in text, such as in a terminal" }
+      ]
+    },
+    {
+      "name": "Modelling",
+      "why": "The structure behind every graph, drawn or not.",
+      "topics": [
+        { "id": "modeling/node-granularity", "about": "What becomes a node" },
+        { "id": "modeling/edge-types", "about": "How edges are typed and named" },
+        { "id": "modeling/direction", "about": "Directed or undirected, and which way" },
+        { "id": "modeling/weights", "about": "When and how edges and nodes carry weight" },
+        { "id": "modeling/hyperedges", "about": "Edges joining more than two nodes" },
+        { "id": "modeling/storage-format", "about": "How a graph is written down and stored" }
+      ]
+    }
+  ]
+}

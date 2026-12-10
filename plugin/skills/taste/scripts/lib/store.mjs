@@ -551,6 +551,7 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
     if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');
     if (!(viewport?.width > 0 && viewport?.height > 0)) errors.push('tester needs a viewport with positive width and height');
   }
+  if (round.controls !== undefined) errors.push(...controlErrors(round.controls));
   if (round.subject !== undefined && (typeof round.subject !== 'string' || !round.subject.trim())) errors.push('subject must be a few words');
   if (round.priority !== undefined && !Number.isFinite(round.priority)) errors.push('priority must be a number');
   const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);
@@ -565,6 +566,38 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
   }
   if (round.answer != null) errors.push(...validateAnswer(round, round.answer));
   return errors;
+}
+
+// A round's own toggles: each control has an id, an optional label, two to
+// eight values (ids, or { id, label }) and an optional default among them.
+function controlErrors(controls) {
+  if (!Array.isArray(controls) || controls.length < 1 || controls.length > 6) return ['controls must list 1 to 6 controls'];
+  const errors = [];
+  const seen = new Set();
+  for (const control of controls) {
+    if (!ID_PATTERN.test(control?.id ?? '')) { errors.push('each control needs an id in lowercase words joined by hyphens'); continue; }
+    if (seen.has(control.id)) errors.push(`control "${control.id}" is repeated`);
+    seen.add(control.id);
+    if (control.label !== undefined && (typeof control.label !== 'string' || !control.label.trim())) errors.push(`control "${control.id}" label must be a few words`);
+    const values = Array.isArray(control.values) ? control.values.map((value) => (typeof value === 'string' ? value : value?.id)) : [];
+    if (values.length < 2 || values.length > 8) errors.push(`control "${control.id}" needs 2 to 8 values`);
+    if (!values.every((value) => ID_PATTERN.test(value ?? ''))) errors.push(`control "${control.id}" values must be lowercase words joined by hyphens`);
+    if (new Set(values).size !== values.length) errors.push(`control "${control.id}" repeats a value`);
+    if (control.default !== undefined && !values.includes(control.default)) errors.push(`control "${control.id}" default must be one of its values`);
+  }
+  return errors;
+}
+
+// The settings the user had each control at when they answered, kept only
+// for the round's own controls and values.
+function cleanControls(round, controls) {
+  if (!round.controls?.length || !controls || typeof controls !== 'object') return undefined;
+  const kept = {};
+  for (const control of round.controls) {
+    const values = control.values.map((value) => (typeof value === 'string' ? value : value.id));
+    if (values.includes(controls[control.id])) kept[control.id] = controls[control.id];
+  }
+  return Object.keys(kept).length ? kept : undefined;
 }
 
 export function validateAnswer(round, answer) {
@@ -802,6 +835,8 @@ export async function saveAnswer(library, id, answer) {
       ),
     },
   };
+  const controls = cleanControls(round, answer?.controls);
+  if (controls) clean.controls = controls;
   const sketches = answer?.feedback?.sketches ?? {};
   const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });

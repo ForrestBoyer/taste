@@ -18,6 +18,9 @@ let sketches = {};
 // For a motion round, the moment each option was drawn on, in milliseconds.
 let sketchAt = {};
 let viewerIndex = 0;
+// The round's own toggles, such as density or scale, by control id: every
+// option shows the same setting, so the user compares like with like.
+let controlValues = {};
 // What the user has entered on rounds they stepped away from without
 // submitting, by round id, so it is all there when they come back: from
 // another round, or from another tab of the site.
@@ -36,7 +39,7 @@ const drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]'));
 function entered() {
   const options = {};
   for (const option of round.options) options[option.id] = el(`feedback-${option.id}`).value;
-  return { chosen: [...selection], rejectAll, scores, sketches, sketchAt, overall: el('overall-feedback').value, options, shownOrder: shown.map((option) => option.id) };
+  return { chosen: [...selection], rejectAll, scores, sketches, sketchAt, overall: el('overall-feedback').value, options, shownOrder: shown.map((option) => option.id), controls: { ...controlValues } };
 }
 
 function keepDraft() {
@@ -67,6 +70,7 @@ function enteredBefore(next) {
     overall: answer.feedback?.overall ?? '',
     options: answer.feedback?.options ?? {},
     shownOrder: answer.shownOrder,
+    controls: answer.controls,
   };
 }
 // Motion rounds run every option on one clock the page controls.
@@ -95,6 +99,14 @@ const HIGHLIGHT_STYLE = '<style>html.taste-highlight [data-subject]{outline:2px 
 const highlightScript = () =>
   `${HIGHLIGHT_STYLE}<script>document.documentElement.classList.toggle('taste-highlight',${highlighting});addEventListener('message',(e)=>{if(e.data&&'highlight' in e.data)document.documentElement.classList.toggle('taste-highlight',e.data.highlight)});</script>`;
 let highlighting = false;
+
+// A round with controls tells each option its settings before the option's
+// own scripts run, and again on every change: window.tasteControls holds
+// them, <html> carries each as data-control-<id>, and a taste-controls event
+// fires on window.
+const controlsScript = () => round?.controls?.length
+  ? `<script>(()=>{const set=(v)=>{window.tasteControls=v;for(const[k,x]of Object.entries(v))document.documentElement.setAttribute('data-control-'+k,x);dispatchEvent(new CustomEvent('taste-controls',{detail:v}))};set(${JSON.stringify(controlValues)});addEventListener('message',(e)=>{if(e.data&&e.data.controls)set(e.data.controls)})})();</script>`
+  : '';
 // A stacked option is shown one part at a time by clipping its frame, so
 // the frame must never scroll: scrolled, a part slides into the place of
 // the next. And its page says how tall it is, so a page built taller than
@@ -182,7 +194,7 @@ function frameHtml(option, startAt, still = false) {
   const media = round.media
     ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
     : '';
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + highlightScript() + (round.stacked > 1 ? STACK_SCRIPT : '');
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + highlightScript() + (round.stacked > 1 ? STACK_SCRIPT : '');
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
@@ -322,6 +334,8 @@ function renderRound(next, counts) {
   }
   focused = null;
   hovered = null;
+  controlValues = startingControls(next, before);
+  renderControls(next);
   selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
   rejectAll = before?.rejectAll ?? false;
   scores = { ...before?.scores };
@@ -447,6 +461,69 @@ function setFocus(index) {
   layout();
 }
 
+function controlValueIds(control) {
+  return control.values.map((value) => (typeof value === 'string' ? value : value.id));
+}
+
+function controlValueLabel(value) {
+  if (typeof value !== 'string') return value.label ?? value.id;
+  const words = value.replaceAll('-', ' ');
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+// Each control starts where the user left it on this round, else at its
+// default, else at its first value.
+function startingControls(next, before) {
+  const values = {};
+  for (const control of next.controls ?? []) {
+    const ids = controlValueIds(control);
+    const kept = before?.controls?.[control.id];
+    values[control.id] = ids.includes(kept) ? kept : ids.includes(control.default) ? control.default : ids[0];
+  }
+  return values;
+}
+
+function renderControls(next) {
+  const host = el('controls');
+  host.hidden = !next.controls?.length;
+  host.replaceChildren(...(next.controls ?? []).map((control) => {
+    const group = document.createElement('div');
+    group.className = 'control';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', control.label ?? control.id);
+    const name = document.createElement('span');
+    name.className = 'control-name';
+    name.textContent = control.label ?? controlValueLabel(control.id);
+    const values = document.createElement('div');
+    values.className = 'control-values';
+    values.append(...control.values.map((value) => {
+      const id = typeof value === 'string' ? value : value.id;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.value = id;
+      button.textContent = controlValueLabel(value);
+      button.setAttribute('aria-pressed', String(controlValues[control.id] === id));
+      button.addEventListener('click', () => setControl(control.id, id));
+      return button;
+    }));
+    group.append(name, values);
+    return group;
+  }));
+}
+
+function setControl(id, value) {
+  if (controlValues[id] === value) return;
+  controlValues = { ...controlValues, [id]: value };
+  el('controls').querySelectorAll('.control').forEach((group, index) => {
+    if (round.controls[index].id !== id) return;
+    group.querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.value === value)));
+  });
+  const message = { controls: controlValues };
+  [...allFrames(), ...el('tester-stage').querySelectorAll('iframe')].forEach((frame) => frame.contentWindow?.postMessage(message, '*'));
+  // A frame made later, such as the full-size viewer, is made with the new values.
+  keepDraft();
+}
+
 function setHighlight(on) {
   highlighting = on;
   el('highlight').setAttribute('aria-pressed', String(on));
@@ -477,7 +554,7 @@ function renderTester(next) {
   const at = head ? head.index + head[0].length : 0;
   const frame = document.createElement('iframe');
   frame.sandbox = 'allow-scripts';
-  frame.srcdoc = html.slice(0, at) + start + highlightScript() + html.slice(at);
+  frame.srcdoc = html.slice(0, at) + start + controlsScript() + highlightScript() + html.slice(at);
   frame.title = 'The whole component, to try';
   frame.width = next.tester.viewport.width;
   frame.height = next.tester.viewport.height;
@@ -917,6 +994,7 @@ async function submit(verdict) {
     shownOrder: shown.map((option) => option.id),
     scores,
     feedback: { overall: el('overall-feedback').value, options, sketches, sketchAt },
+    ...(round.controls?.length ? { controls: { ...controlValues } } : {}),
   };
   el('submit').disabled = true;
   const response = await fetch(api(`rounds/${round.id}/answer`), {

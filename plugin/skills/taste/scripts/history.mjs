@@ -165,6 +165,7 @@ function describeRound(round) {
   const { verdict, chosen, feedback, scores = {} } = round.answer;
   const said = { chosen: `chose ${chosen.join(' and ')}`, rated: `rated ${scores[round.options[0].id]} out of 10`, unknown: 'does not know it' };
   lines.push(`Verdict: ${said[verdict] ?? verdict}`);
+  if (round.answer.controls) lines.push(`Answered with: ${Object.entries(round.answer.controls).map(([key, value]) => `${key}=${value}`).join(', ')}`);
   for (const option of round.options) {
     const mark = round.kind === 'rating' ? 'the thing rated' : `${chosen.includes(option.id) ? 'CHOSEN' : 'left'}${option.current ? ', as it is now' : ''}`;
     const traits = Object.entries(option.traits ?? {}).map(([key, value]) => `${key}=${value}`).join(', ');
