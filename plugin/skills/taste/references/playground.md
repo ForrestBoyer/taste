@@ -174,8 +174,7 @@ switches.
 
 ## Keeping it current
 
-Once the user has asked for a playground, the agent training the area
-keeps it and the component library current. Both follow the profile's
+Where a profile has a playground, the agent training the area keeps it and the component library current. Both follow the profile's
 specifics, which stay the source of truth. Whenever an answered round
 settles a decision or changes a settled one:
 

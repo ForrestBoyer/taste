@@ -1,7 +1,7 @@
 # Reporting
 
-How to make the report of what a library has learned, when the user asks
-for it. A taste is recognized more easily than it is read, so the report
+How to make the report of what a library has learned, after each
+consolidation and when the user asks for it. A taste is recognized more easily than it is read, so the report
 shows each idea at work instead of describing it. What the user says about
 it is evidence like any other.
 

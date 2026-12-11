@@ -106,7 +106,8 @@ medium. Read history for one scope with `node scripts/history.mjs <topic>
 
 A profile of an interface area can have a playground, a desktop and a phone
 app built from every settled specific, and a component library with each
-component on a page of its own. Build or update them when the user asks,
+component on a page of its own. Build them when the user asks. Where a
+profile has them, keep them current whenever an answer settles something,
 following [Playground](../playground.md).
 
 The user can score or comment on anything there by right-clicking it;
