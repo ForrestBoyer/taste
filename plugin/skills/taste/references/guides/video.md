@@ -116,6 +116,5 @@ treat the rest as options to put up against alternatives.
 ## Applying
 
 Before making or reviewing a video, read the chain's ideas and the
-profile's `specifics.md`, then the preference for the format and for each
-part and concept the video involves. Check the finished video against
+profile's `specifics.md`. Check the finished video against
 each idea's bad examples by watching it, start to finish, with sound.

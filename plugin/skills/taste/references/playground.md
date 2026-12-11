@@ -174,9 +174,9 @@ switches.
 
 ## Keeping it current
 
-The agent training the area keeps both current. They follow the taste library's rounds
-and preferences, which stay the source of truth. Whenever an answered round settles a decision or changes a
-settled one:
+Where a profile has a playground, the agent training the area keeps it and the component library current. Both follow the profile's
+specifics, which stay the source of truth. Whenever an answered round
+settles a decision or changes a settled one:
 
 1. Change the token or component to match.
 2. If the decision is new and has a place in either app, add it there.
