@@ -2,9 +2,8 @@
 
 A round is one taste question: one to eight options, of which the user picks
 the best or rejects all, with optional feedback. A round of one option asks
-the user to confirm something settled. A [rating round](../SKILL.md#rating-rounds)
-shows one thing and asks only what the user thinks of it, from 1 to 10.
-Each round is a folder in the
+the user to confirm something. A rating round shows one thing and asks only
+what the user thinks of it, from 1 to 10. Each round is a folder in the
 `rounds/` of the current area's current profile, named by its id, holding
 `round.json` and one HTML file per option. `scripts/lib/store.mjs` validates
 every round when it is read, against the guide of its area, and the server
@@ -47,7 +46,7 @@ The example below is a round of an area that uses the
 | Field | Meaning |
 | --- | --- |
 | `id` | Date, a sequence number for the day and a short slug, in lowercase words joined by hyphens. Ids sort in the order rounds are shown. |
-| `kind` | Optional. `"rating"` makes this a [rating round](../SKILL.md#rating-rounds): it has one option, and the answer is that option's score. Leave it out for a round of options to choose between. |
+| `kind` | Optional. `"rating"` makes this a rating round: it has one option, and the answer is that option's score. Leave it out for a round of options to choose between. |
 | `instance` | The [instance](../SKILL.md#instances) the round belongs to: the name of the training run of the agent that wrote it. Only that instance's tab on the training site shows it. |
 | `medium` | Interfaces guide only. What is being designed: `web`, `ios`, `android`, `macos`, `windows` or `game`. Rounds from before media existed read as `web`. |
 | `platform` | Interfaces guide only. The device class: `desktop`, `mobile`, `tablet`, `tv`, `console` or `watch`. |
@@ -62,14 +61,14 @@ The example below is a round of an area that uses the
 | `stacked` | Optional. A whole number from 2 to 4: the option is that many equal parts stacked top to bottom. With `2` the parts are light above dark: the page shows one at a time and the user switches with the button at its top right, or Tab. Give it on every round whose options stack light above dark. With 3 or 4, an option shown alone has its parts side by side. The parts must be exactly equal in height, so add no border or gap between them. The `viewport` holds them all: two desktop screens of 1280×800 are a viewport of 1280×1600. |
 | `controls` | Optional. Toggles the page shows under the question, which change every option at once, so the user can judge the options in several situations without a round for each: `[{ "id": "density", "label": "Density", "values": ["sparse", "dense"], "default": "sparse" }]`. One to six controls, each with two to eight values; a value is an id, or `{ "id", "label" }` when its name needs more than the id. Each option gets the settings before its own scripts run, as `window.tasteControls` and as a `data-control-<id>` attribute on `<html>`, and a `taste-controls` event on `window` whenever the user changes one; style by the attributes, or listen for the event and redraw. The answer records the settings the user had when they answered, under `controls`. Use controls for what the question should hold across, such as the amount of content, its scale or the situation, never for the thing being compared. |
 | `autoplay` | Optional, with `timelineMs`. `true` starts the round playing instead of paused. Use it when the motion being judged never stops, such as a spinner or a pulse. |
-| `ideas` | Optional. The ideas the options were built from, as their headings in the `ideas.md` of the area or of any area it is within, in lowercase words joined by hyphens, such as `a-label-sits-on-the-thing-it-names`. Give it on every round of a profile after the first, where the round is a test of those ideas. |
-| `isolates` | Optional. For an idea round: the one idea that the options isolate, in the same form as `ideas`. See [Idea rounds](../SKILL.md#idea-rounds). |
+| `ideas` | Optional. The ideas the options were built from, as their headings in the `ideas.md` of the area or of any area it is within, in lowercase words joined by hyphens, such as `a-label-sits-on-the-thing-it-names`. Give it on every round that [tests the ideas](../SKILL.md#rounds-that-test-the-ideas). |
+| `isolates` | Optional. For a round that isolates one idea: that idea, in the same form as `ideas`. See [Rounds that test the ideas](../SKILL.md#rounds-that-test-the-ideas). |
 | `ordered` | Optional. `true` shows the options in the order listed instead of shuffled. Use it when the options are steps along one scale, such as durations or sizes, and comparing neighbours matters more than a blind pick. |
 | `options[].label` | A short name for what the option is, such as `120ms` or `Crossfade`, shown at the top middle of the option, beside its number. Give every option one. |
 | `options[].traits` | The measurable choices the option embodies, keyed by the concept they express. Condensing compares traits across rounds, so name the same concept the same way each time. |
 | `options[].note` | Optional. A short description of the option's approach, for the agent; the user does not see it. |
 | `priority` | Optional. A number; pending rounds with a higher one are shown first, before the usual id order. Use it when the user asks for certain rounds next. Leave it out otherwise. |
-| `improves` | Optional. For a round that puts part of existing work up against alternatives: `{ "app": "<the work>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score-row" }`. The work may be an app, a template, a document or anything else that exists. In a tab opened for a [work record](work.md), `part` is the part's id in that record. |
+| `improves` | Optional. For a round that puts part of existing work up against alternatives: `{ "app": "<the work>", "part": "<what>" }`, such as `{ "app": "taste-training-site", "part": "score-row" }`. The work may be an app, a template, a document or anything else that exists. In a tab opened for a [work record](work.md), `part` is the part's id in that record. See [Existing work](existing-work.md). |
 | `options[].source` | Optional. For an option made from a file, such as a video: where it came from and the part used, as `scripts/video-option.mjs` prints it. |
 | `options[].current` | Optional. `true` on the one option that shows the part as it is now, in a round with `improves`. The page shows it first and marks it "Current". |
 | `answer` | `null` until the user answers. |
@@ -116,12 +115,6 @@ the page, so until then the option that would be heard says "Click for
 sound". So leave `autoplay` and `muted` off the element, and give it `loop`
 and `controls`. The [video guide](guides/video.md) has a script that
 writes such an option from a source video.
-
-An option whose body holds nothing but one video with `controls` gets the
-page's own bar for it in place of the browser's: play or pause, a track to
-move through it, and the time. The bar shows while the pointer moves over
-the option and goes as soon as the pointer rests, so nothing covers the
-picture while the person listens. A click on the picture pauses or plays.
 
 An option that shows motion or a timed state, such as a transition or a
 loading sequence, starts it when the document loads. The page restarts it by
@@ -186,13 +179,16 @@ saved as `sketch-<id>.html`: the option with the drawing laid over it. In a
 motion round, `sketchAt` gives the moment of the sequence the drawing was
 made over.
 
-## What the page does with a round
+## Asking a round again
 
-Each option shows its number at the top left and its `label` at the top
-middle, with "Current" in colour on the one marked `current`. The bar along
-the bottom never goes away. Its All, 1, 2, 3 buttons, and the number keys,
-show every option or one alone at its real size in the space between the
-bars; an option is only ever shrunk there, never enlarged. Its Highlight
-toggle rings every element marked `data-subject`. The previous and next arrows step through the rounds that are there: the ones answered but not yet processed, in the order they were first answered, then the ones waiting. Once an answer is recorded and acted on, run `node scripts/processed.mjs --instance <name>` (with round ids, or none for every answered round of the instance) and its round is gone from the page. When nothing is waiting, the page shows each round that can still be changed as a small picture; pressing one goes back to it. A round seen again shows everything entered on it, with the options where they were; nothing is saved until Submit, and submitting an answered round again keeps the answer it replaces under `earlier`. To ask a round again after changing its options, move its `answer` into `earlier` and set `answer` to `null`; it then comes up clean, with nothing from before filled in. Read the answer in full before doing so, and act on what it says first. So read `earlier` as well as `answer`: what changed between them is evidence too. Shown alone, a `stacked` option has its parts side by side. A `tester` sits to the
-left of the options and takes on the option picked above it, or the one
-shown alone.
+The page numbers options by position and shows each option's `label` beside
+its number. The user can step back to an answered round and change it until
+it is processed; submitting again keeps the answer it replaces under
+`earlier`, so read `earlier` as well as `answer`. Once an answer is
+recorded and acted on, run
+`node scripts/processed.mjs <round-id> --instance <name>` and the round
+leaves the page.
+
+To ask a round again after changing its options, act on its answer first,
+then move `answer` into `earlier` and set `answer` to `null`. It comes up
+clean, with nothing from before filled in.

@@ -1,9 +1,11 @@
 # Existing work
 
 How to change something that already exists so it is the way the user
-likes: an app, a screen, a flow, a template, a video, a document.
-[Apply to existing work](../SKILL.md#apply-to-existing-work) says what this
-is for and how it differs from training.
+likes: an app, a screen, a flow, a template, a video, a document. Training
+asks what the user likes; this changes real work, part by part, to what
+they pick. Each answer is recorded in the library like any other. What
+happened to the work, such as what changed and what is left, is not taste:
+it stays in the work's [record](work.md) and never enters the library.
 
 The user never has to say what is wrong or describe a fix. This process
 finds what could be better, shows each improvement beside the part as it is
