@@ -65,15 +65,17 @@ in priority order.
   situation the graph is met in. Every option must handle every setting
   well: one that breaks at a setting is a strawman there.
 - **Make it live.** Every drawn option is a working graph: nodes can be
-  hovered, dragged and selected; the view can be zoomed and panned; a
-  simulated layout moves as it does in use. A static picture is for a
+  hovered and selected; the view can be zoomed and panned; a simulated
+  layout moves as it does in use. Nodes stay where the layout puts them:
+  set `dragNodes: true` on the style only when arranging nodes by hand is
+  what the graph is for. A static picture is for a
   graph that is only ever printed.
 - **Hold the graph constant.** All options show the same data with the
   same seed, title, legend and details panel, so the only difference is the
   thing being compared. [`../../assets/graphs/kit.js`](../../assets/graphs/kit.js)
   holds a shared engine for this: data preparation, a force simulation or
-  a placed layout, canvas drawing with zoom, pan, drag, hover and
-  selection, label placement that hides a label rather than overlap it,
+  a placed layout, canvas drawing with zoom, pan, hover and selection,
+  optional dragging of nodes, label placement that hides a label rather than overlap it,
   and the same heads-up content in every option. An option supplies only
   its style. Inline it, with the data, into each option file.
 - **Judge a part inside a whole graph.** A node shape, arrowhead or label
