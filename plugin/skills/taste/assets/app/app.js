@@ -100,6 +100,13 @@ const highlightScript = () =>
   `${HIGHLIGHT_STYLE}<script>document.documentElement.classList.toggle('taste-highlight',${highlighting});addEventListener('message',(e)=>{if(e.data&&'highlight' in e.data)document.documentElement.classList.toggle('taste-highlight',e.data.highlight)});</script>`;
 let highlighting = false;
 
+// A click inside an option gives it the keyboard, so each option passes
+// on every key it leaves alone, and the page's shortcuts keep working. Keys
+// for typing, Tab, Space and Enter on the option's own buttons, and arrows,
+// Home and End on its media and widgets stay with the option. The option's
+// own handlers run first: a key one of them takes is not passed on.
+const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.composedPath()[0];const at=(s)=>t.closest?.(s);if(e.key==='Tab'||e.isComposing||t.isContentEditable||at('input,textarea,select'))return;const widget='video,audio,[role=slider],[role=tab],[role=menuitem],[role=listbox],[role=option],[role=radio],[role=checkbox],[role=switch]';if((e.key===' '||e.key==='Enter')&&at('button,a[href],summary,[role=button],'+widget))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)&&at(widget))return;setTimeout(()=>{if(!e.defaultPrevented)parent.postMessage({optionKey:{key:e.key,code:e.code,shiftKey:e.shiftKey,metaKey:e.metaKey,ctrlKey:e.ctrlKey,altKey:e.altKey}},'*')})},true);</script>`;
+
 // A round with controls tells each option its settings before the option's
 // own scripts run, and again on every change: window.tasteControls holds
 // them, <html> carries each as data-control-<id>, and a taste-controls event
@@ -161,6 +168,15 @@ function setHovered(option) {
 addEventListener('message', (event) => {
   if (!event.data) return;
   if (event.data.optionPressed) { passOnPress(); return; }
+  if (event.data.optionKey) {
+    if (everyFrame().some((frame) => frame.contentWindow === event.source)) {
+      const { key, code, shiftKey, metaKey, ctrlKey, altKey } = event.data.optionKey;
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {
+        key: String(key), code: String(code), shiftKey: !!shiftKey, metaKey: !!metaKey, ctrlKey: !!ctrlKey, altKey: !!altKey, bubbles: true, cancelable: true,
+      }));
+    }
+    return;
+  }
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
   if ('optionHeight' in event.data) {
@@ -194,7 +210,7 @@ function frameHtml(option, startAt, still = false) {
   const media = round.media
     ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
     : '';
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + highlightScript() + (round.stacked > 1 ? STACK_SCRIPT : '');
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + highlightScript() + KEYS_SCRIPT + (round.stacked > 1 ? STACK_SCRIPT : '');
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
@@ -519,7 +535,7 @@ function setControl(id, value) {
     group.querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.value === value)));
   });
   const message = { controls: controlValues };
-  [...allFrames(), ...el('tester-stage').querySelectorAll('iframe')].forEach((frame) => frame.contentWindow?.postMessage(message, '*'));
+  everyFrame().forEach((frame) => frame.contentWindow?.postMessage(message, '*'));
   // A frame made later, such as the full-size viewer, is made with the new values.
   keepDraft();
 }
@@ -527,7 +543,7 @@ function setControl(id, value) {
 function setHighlight(on) {
   highlighting = on;
   el('highlight').setAttribute('aria-pressed', String(on));
-  [...allFrames(), ...el('tester-stage').querySelectorAll('iframe')].forEach((frame) => frame.contentWindow?.postMessage({ highlight: on }, '*'));
+  everyFrame().forEach((frame) => frame.contentWindow?.postMessage({ highlight: on }, '*'));
 }
 
 // A round about one part of a component may bring the whole component as a
@@ -554,7 +570,7 @@ function renderTester(next) {
   const at = head ? head.index + head[0].length : 0;
   const frame = document.createElement('iframe');
   frame.sandbox = 'allow-scripts';
-  frame.srcdoc = html.slice(0, at) + start + controlsScript() + highlightScript() + html.slice(at);
+  frame.srcdoc = html.slice(0, at) + start + controlsScript() + highlightScript() + KEYS_SCRIPT + html.slice(at);
   frame.title = 'The whole component, to try';
   frame.width = next.tester.viewport.width;
   frame.height = next.tester.viewport.height;
@@ -609,6 +625,9 @@ function replay(frame, startAt = 0) {
 
 function allFrames() {
   return [...el('options').querySelectorAll('iframe'), ...el('viewer-stage').querySelectorAll('iframe')];
+}
+function everyFrame() {
+  return [...allFrames(), ...el('tester-stage').querySelectorAll('iframe')];
 }
 
 function replayAll() {
