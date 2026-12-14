@@ -1,5 +1,5 @@
 // Graph kit for taste rounds: real data, a force simulation, a canvas view with
-// zoom, pan, hover, selection and, when a style asks, dragging nodes, and label
+// zoom, pan, hover on nodes and edges, selection and, when a style asks, dragging nodes, and label
 // placement that never lets labels overlap. An option supplies only its style.
 (function () {
   const K = {};
@@ -167,7 +167,7 @@
     const view = { k: 1, tx: 0, ty: 0 };
     let controls = Object.assign({}, defaults, window.tasteControls);
     let g = null, sim = null, P = null;
-    let hover = null, selected = null, drag = null, pan = null;
+    let hover = null, hoverEdge = null, selected = null, drag = null, pan = null;
     let dirty = true;
     const widths = new Map();
 
@@ -187,7 +187,7 @@
       style.setControls?.(controls);
       sim = new Simulation(g, motion(style.layout(g, id)));
       sim.warm(style.warmUntil ?? 0.08);
-      hover = selected = null;
+      hover = hoverEdge = selected = null;
       fit(false);
       useView(window.tasteView);
       dirty = true;
@@ -278,7 +278,26 @@
       return best;
     }
 
+    // The edge under the pointer, when no node is: within a few pixels of
+    // the path the style draws (style.edgePoints, in graph coordinates), or
+    // of the straight line between its ends.
+    function edgeAt(x, y) {
+      let best = null, bestD = 6;
+      for (const e of g.edges) {
+        const pts = (style.edgePoints?.(e) ?? [e.s, e.t]).map((p) => ({ x: sx(p.x), y: sy(p.y) }));
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len));
+          const d = Math.hypot(a.x + dx * t - x, a.y + dy * t - y);
+          if (d < bestD) { best = e; bestD = d; }
+        }
+      }
+      return best;
+    }
+
+    // Hovering an edge lights it and the two nodes it joins.
     function stateOf(n) {
+      if (hoverEdge) return n === hoverEdge.s || n === hoverEdge.t ? 'neighbor' : 'dim';
       const focus = hover ?? selected;
       if (!focus) return 'normal';
       if (n === focus) return 'focus';
@@ -286,6 +305,7 @@
       return 'dim';
     }
     function edgeState(e) {
+      if (hoverEdge) return e === hoverEdge ? 'focus' : 'dim';
       const focus = hover ?? selected;
       if (!focus) return 'normal';
       return e.s === focus || e.t === focus ? 'focus' : 'dim';
@@ -379,7 +399,7 @@
       const order = [...g.nodes].sort((a, b) => ({ dim: 0, normal: 1, neighbor: 2, focus: 3 }[stateOf(a)] - { dim: 0, normal: 1, neighbor: 2, focus: 3 }[stateOf(b)]));
       for (const n of order) style.drawNode(ctx, n, pos(n), stateOf(n), P, view, n === selected);
       for (const l of placeLabels()) style.drawLabel(ctx, l, P);
-      style.overlay?.(ctx, { g, P, view, sx, sy, W, H, hover, selected, measure });
+      style.overlay?.(ctx, { g, P, view, sx, sy, W, H, hover, hoverEdge, selected, measure });
       (style.hud ?? K.hud)(ctx, style, { g, P, W, H, selected, measure, view, sx, sy });
     }
 
@@ -428,7 +448,8 @@
         return;
       }
       const n = nodeAt(ev.clientX, ev.clientY);
-      if (n !== hover) { hover = n; dirty = true; canvas.style.cursor = n ? 'pointer' : 'default'; }
+      const e = n ? null : edgeAt(ev.clientX, ev.clientY);
+      if (n !== hover || e !== hoverEdge) { hover = n; hoverEdge = e; dirty = true; canvas.style.cursor = n ? 'pointer' : 'default'; }
     });
     const end = () => {
       if (drag) {
@@ -445,7 +466,7 @@
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
-    canvas.addEventListener('pointerleave', () => { if (!drag && !pan && hover) { hover = null; dirty = true; } });
+    canvas.addEventListener('pointerleave', () => { if (!drag && !pan && (hover || hoverEdge)) { hover = hoverEdge = null; dirty = true; } });
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const f = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0022));
