@@ -21,6 +21,8 @@ let viewerIndex = 0;
 // The round's own toggles, such as density or scale, by control id: every
 // option shows the same setting, so the user compares like with like.
 let controlValues = {};
+// Where the user has panned and zoomed to in this round; see viewScript.
+let sharedView = null;
 // What the user has entered on rounds they stepped away from without
 // submitting, by round id, so it is all there when they come back: from
 // another round, or from another tab of the site.
@@ -111,6 +113,14 @@ const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.composed
 // own scripts run, and again on every change: window.tasteControls holds
 // them, <html> carries each as data-control-<id>, and a taste-controls event
 // fires on window.
+// An option the user can pan and zoom shares where it is looking, so the
+// spot zoomed to in one option is where the next one opens. It posts
+// { optionView } when the user moves it; the app keeps the latest and passes
+// it on to every other option. Each option starts with it as
+// window.tasteView, and a taste-view event fires on window when it changes.
+// What the view holds is up to the options; the graphs kit sends a node, its
+// place on screen and the zoom against its own fit.
+const viewScript = () => `<script>window.tasteView=${JSON.stringify(sharedView)};addEventListener('message',(e)=>{if(e.data&&'view' in e.data){window.tasteView=e.data.view;dispatchEvent(new CustomEvent('taste-view',{detail:e.data.view}))}});</script>`;
 const controlsScript = () => round?.controls?.length
   ? `<script>(()=>{const set=(v)=>{window.tasteControls=v;for(const[k,x]of Object.entries(v))document.documentElement.setAttribute('data-control-'+k,x);dispatchEvent(new CustomEvent('taste-controls',{detail:v}))};set(${JSON.stringify(controlValues)});addEventListener('message',(e)=>{if(e.data&&e.data.controls)set(e.data.controls)})})();</script>`
   : '';
@@ -179,6 +189,11 @@ addEventListener('message', (event) => {
   }
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
+  if ('optionView' in event.data) {
+    sharedView = event.data.optionView;
+    for (const other of everyFrame()) if (other !== frame) other.contentWindow?.postMessage({ view: sharedView }, '*');
+    return;
+  }
   if ('optionHeight' in event.data) {
     useOptionHeight(event.data.optionHeight);
     return;
@@ -210,7 +225,7 @@ function frameHtml(option, startAt, still = false) {
   const media = round.media
     ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
     : '';
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + highlightScript() + KEYS_SCRIPT + (round.stacked > 1 ? STACK_SCRIPT : '');
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + viewScript() + highlightScript() + KEYS_SCRIPT + (round.stacked > 1 ? STACK_SCRIPT : '');
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
@@ -351,6 +366,7 @@ function renderRound(next, counts) {
   focused = null;
   hovered = null;
   controlValues = startingControls(next, before);
+  sharedView = null;
   renderControls(next);
   selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
   rejectAll = before?.rejectAll ?? false;

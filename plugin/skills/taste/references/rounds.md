@@ -98,6 +98,18 @@ its own height so each part stays whole; still give the viewport that holds
 every part. Check each option with a headless screenshot at the viewport's
 size: what that shows is what the page shows.
 
+An option the user can pan or zoom, such as a map, a canvas or a graph,
+shares where it is looking with the round's other options, so a spot zoomed
+to in one is where the user finds themselves in the next. When the user
+moves the view, post `parent.postMessage({ optionView: view }, '*')`, once
+the movement settles; the page passes it to every other option. Each option
+starts with the latest as `window.tasteView` (`null` until one is shared),
+and a `taste-view` event on `window` carries each new one: open on it, and
+move to it when it arrives. What `view` holds is up to the options. Describe
+the place by the content, so options laid out differently still agree, such
+as the item nearest the middle of the screen, where it sits, and the zoom
+against each option's own fitted view. The graphs kit does this already.
+
 ### Pictures, video and sound
 
 A picture, video or sound file placed in the round's folder is used from an
