@@ -185,13 +185,13 @@ and context names before making new ones.
 
 6. Read each answer in full with
    `node scripts/history.mjs <topic> --instance <name>`, including scores,
-   feedback and any sketch (`sketch-<option>.html`, `sketch-overall.svg`).
-   Work out the reason: what made the chosen option good and the others
-   worse. If an idea already explains it, the answer is more evidence for
-   that idea. If none does, make your best guess. Read scores as margin and
-   as liking: a 9 chosen over 3s is a strong preference, a 6 over a 5 a weak
-   one, and a chosen option scored 5 is the best of a weak set, not a liked
-   design.
+   feedback and any sketch (`sketch-<option>.html`, `sketch-overall.svg`),
+   where red marks what is wrong and green what is right. Work out the
+   reason: what made the chosen option good and the others worse. If an
+   idea already explains it, the answer is more evidence for that idea. If
+   none does, make your best guess. Read scores as margin and as liking: a 9
+   chosen over 3s is a strong preference, a 6 over a 5 a weak one, and a
+   chosen option scored 5 is the best of a weak set, not a liked design.
 
    Tell the user in a line or two what the answers suggest, with each guess
    at a reason in one short line for them to confirm or correct. A

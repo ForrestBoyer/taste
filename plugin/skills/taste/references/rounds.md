@@ -193,7 +193,11 @@ by option; scoring is optional, so any option may lack one. Options the user did
 was left behind is as much evidence as what was chosen.
 
 `feedback.sketches` names the drawings the user made, if any: over an option,
-by its id, or on a blank page, as `overall`. Each is an SVG in the round's
+by its id, or on a blank page, as `overall`. The pen's colors carry meaning:
+red marks what is wrong, green what is right, and black only shows, such
+as a path or a shape the user means. Read a ring or a cross in red as a
+fault, and one in green as something to keep. Drawings made before the
+colors had meaning used blue, and the user has said that blue meant right. Each is an SVG in the round's
 folder, in the option's own pixels, and a drawing over an option is also
 saved as `sketch-<id>.html`: the option with the drawing laid over it. In a
 motion round, `sketchAt` gives the moment of the sequence the drawing was

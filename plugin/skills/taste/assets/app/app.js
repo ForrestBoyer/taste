@@ -1107,15 +1107,17 @@ addEventListener('pagehide', keepDraft);
 // ---------- Sketches ----------
 
 const PEN_PX = 4;
-const PEN_COLORS = [['#ff3b30', 'Red'], ['#1d1d1f', 'Black'], ['#0a84ff', 'Blue']];
+// Each pen color means the same in every drawing: red marks what is wrong,
+// green what is right, and black only shows.
+const PEN_COLORS = [['#ff3b30', 'Red', 'Wrong'], ['#34c759', 'Green', 'Right'], ['#1d1d1f', 'Black', 'Show']];
 let sketchColor = PEN_COLORS[0][0];
 // The option being drawn on, in place; the idea is drawn in its own dialog.
 let sketching = null;
 let stroke = null;
 let playingBeforeSketch = false;
 
-const penSwatches = () => PEN_COLORS.map(([color, name]) =>
-  `<button type="button" class="swatch" data-color="${color}" aria-label="${name}" aria-pressed="${color === sketchColor}"></button>`).join('');
+const penSwatches = () => PEN_COLORS.map(([color, name, meaning]) =>
+  `<button type="button" class="swatch" data-color="${color}" aria-label="${name}: ${meaning}" title="${meaning}" aria-pressed="${color === sketchColor}"></button>`).join('');
 function useSwatch(swatch) {
   swatch.style.setProperty('--swatch', swatch.dataset.color);
   swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
