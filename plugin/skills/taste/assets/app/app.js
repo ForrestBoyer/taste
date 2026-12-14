@@ -102,10 +102,10 @@ let highlighting = false;
 
 // A click inside an option gives it the keyboard, so each option passes
 // on every key it leaves alone, and the page's shortcuts keep working. Keys
-// for typing, Tab, and Space or Enter on the option's own buttons stay
-// with the option. The option's own handlers run first: a key one of them
-// takes is not passed on.
-const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.target;if(e.key==='Tab'||e.isComposing||t.isContentEditable||t.closest?.('input,textarea,select'))return;if((e.key===' '||e.key==='Enter')&&t.closest?.('button,a[href],summary,[role=button]'))return;setTimeout(()=>{if(!e.defaultPrevented)parent.postMessage({optionKey:{key:e.key,code:e.code,shiftKey:e.shiftKey,metaKey:e.metaKey,ctrlKey:e.ctrlKey,altKey:e.altKey}},'*')})},true);</script>`;
+// for typing, Tab, and Space, Enter, arrows, Home and End on the option's
+// own controls, media and widgets stay with the option. The option's own
+// handlers run first: a key one of them takes is not passed on.
+const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.composedPath()[0];const at=(s)=>t.closest?.(s);if(e.key==='Tab'||e.isComposing||t.isContentEditable||at('input,textarea,select'))return;if([' ','Enter','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)&&at('button,a[href],summary,video,audio,[role=button],[role=slider],[role=tab],[role=menuitem],[role=listbox],[role=option],[role=radio],[role=checkbox],[role=switch]'))return;setTimeout(()=>{if(!e.defaultPrevented)parent.postMessage({optionKey:{key:e.key,code:e.code,shiftKey:e.shiftKey,metaKey:e.metaKey,ctrlKey:e.ctrlKey,altKey:e.altKey}},'*')})},true);</script>`;
 
 // A round with controls tells each option its settings before the option's
 // own scripts run, and again on every change: window.tasteControls holds
@@ -170,7 +170,10 @@ addEventListener('message', (event) => {
   if (event.data.optionPressed) { passOnPress(); return; }
   if (event.data.optionKey) {
     if (everyFrame().some((frame) => frame.contentWindow === event.source)) {
-      document.body.dispatchEvent(new KeyboardEvent('keydown', { ...event.data.optionKey, bubbles: true, cancelable: true }));
+      const { key, code, shiftKey, metaKey, ctrlKey, altKey } = event.data.optionKey;
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {
+        key: String(key), code: String(code), shiftKey: !!shiftKey, metaKey: !!metaKey, ctrlKey: !!ctrlKey, altKey: !!altKey, bubbles: true, cancelable: true,
+      }));
     }
     return;
   }
