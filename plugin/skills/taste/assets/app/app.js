@@ -103,8 +103,8 @@ let highlighting = false;
 // A click inside an option gives it the keyboard, so each option passes
 // on every key it leaves alone, and the page's shortcuts keep working. Keys
 // for typing, Tab, Space and Enter on the option's own buttons, and arrows,
-// Home and End on its media and widgets stay with the option. The option's own
-// handlers run first: a key one of them takes is not passed on.
+// Home and End on its media and widgets stay with the option. The option's
+// own handlers run first: a key one of them takes is not passed on.
 const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.composedPath()[0];const at=(s)=>t.closest?.(s);if(e.key==='Tab'||e.isComposing||t.isContentEditable||at('input,textarea,select'))return;const widget='video,audio,[role=slider],[role=tab],[role=menuitem],[role=listbox],[role=option],[role=radio],[role=checkbox],[role=switch]';if((e.key===' '||e.key==='Enter')&&at('button,a[href],summary,[role=button],'+widget))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)&&at(widget))return;setTimeout(()=>{if(!e.defaultPrevented)parent.postMessage({optionKey:{key:e.key,code:e.code,shiftKey:e.shiftKey,metaKey:e.metaKey,ctrlKey:e.ctrlKey,altKey:e.altKey}},'*')})},true);</script>`;
 
 // A round with controls tells each option its settings before the option's
