@@ -251,6 +251,22 @@ test('sketches are saved as drawings and over their option', async () => {
   assert.match(await fs.readFile(path.join(folder, 'sketch-overall.svg'), 'utf8'), /<circle cx="5"/);
 });
 
+test('a sketch opens at the view it was drawn on', async () => {
+  const library = await libraryWith(sampleRound());
+  const id = '2026-01-01-001-toggle';
+  const view = { scale: 'whole', node: 'n</script>', x: 0.5, y: 0.5, zoom: 3 };
+  await saveAnswer(library, id, {
+    verdict: 'none', shownOrder: ['a', 'b', 'c'],
+    feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[10, 10]] }] }, view },
+  });
+  const [round] = await listRounds(library);
+  assert.deepEqual(round.answer.feedback.view, view);
+  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
+  const html = await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8');
+  assert.match(html, /<script>window\.tasteView=\{"scale":"whole","node":"n\\u003c\/script>"/);
+  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { view: [1] } }), { status: 400 });
+});
+
 test('malformed sketches are refused', async () => {
   const library = await libraryWith(sampleRound());
   const id = '2026-01-01-001-toggle';

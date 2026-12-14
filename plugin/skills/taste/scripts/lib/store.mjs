@@ -630,6 +630,8 @@ export function validateAnswer(round, answer) {
     const stored = typeof strokes === 'string' && strokes === `sketch-${key}.svg`;
     if (!stored && !validStrokes(strokes)) errors.push(`sketch for "${key}" is not a list of strokes`);
   }
+  const view = answer?.feedback?.view;
+  if (view !== undefined && !validView(view)) errors.push('view is a small object an option gave');
   const optionFeedback = answer?.feedback?.options ?? {};
   for (const id of Object.keys(optionFeedback)) {
     if (!optionIds.includes(id)) errors.push(`feedback names unknown option "${id}"`);
@@ -638,6 +640,12 @@ export function validateAnswer(round, answer) {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
+
+// The view a round's options shared when it was answered, as an option gave
+// it; see "Option files" in references/rounds.md.
+function validView(view) {
+  return view !== null && typeof view === 'object' && !Array.isArray(view) && JSON.stringify(view).length <= 2000;
+}
 
 function validStrokes(strokes) {
   return Array.isArray(strokes) && strokes.length > 0 && strokes.length <= 2000 && strokes.every((stroke) =>
@@ -654,10 +662,15 @@ function sketchSvg(strokes, { width, height }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n${marks.join('\n')}\n</svg>\n`;
 }
 
-// An option with its sketch laid over it, to open and see both together.
-function sketchedOption(html, svg) {
+// An option with its sketch laid over it, to open and see both together,
+// at the view it was drawn on.
+function sketchedOption(html, svg, view) {
   const overlay = `<div style="position:fixed;inset:0;pointer-events:none;z-index:2147483647">${svg}</div>`;
-  return html.includes('</body>') ? html.replace('</body>', `${overlay}</body>`) : html + overlay;
+  const drawn = html.includes('</body>') ? html.replace('</body>', `${overlay}</body>`) : html + overlay;
+  if (!view) return drawn;
+  const script = `<script>window.tasteView=${JSON.stringify(view).replaceAll('<', '\\u003c')};</script>`;
+  const head = drawn.match(/<head[^>]*>/i);
+  return head ? drawn.slice(0, head.index + head[0].length) + script + drawn.slice(head.index + head[0].length) : script + drawn;
 }
 
 // Answers once named a single chosen option, or null, rather than a list.
@@ -838,10 +851,12 @@ export async function saveAnswer(library, id, answer) {
   const controls = cleanControls(round, answer?.controls);
   if (controls) clean.controls = controls;
   const sketches = answer?.feedback?.sketches ?? {};
-  const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches } });
+  const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches, view: answer?.feedback?.view } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   const folder = path.join(roundsDir(library), id);
   const viewport = viewportOf(round, guideOf(library));
+  const view = answer?.feedback?.view;
+  if (view) clean.feedback.view = view;
   if (Object.keys(sketches).length) clean.feedback.sketches = {};
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
@@ -854,7 +869,7 @@ export async function saveAnswer(library, id, answer) {
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
     const html = await fs.readFile(path.join(folder, option.file), 'utf8');
-    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg));
+    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg, view));
   }
   const file = path.join(folder, 'round.json');
   const temporary = `${file}.${process.pid}.tmp`;
