@@ -52,8 +52,12 @@ When there is no library, ask the user whether to start one or where theirs
 is; do not guess.
 
 Training writes to the library, so it runs on the Git checkout this machine
-points at, with the user at the local training site. A library installed as
-a plugin is a read-only copy: make things from it, never record into it.
+points at, with the user at the local training site. This skill and a
+library installed as plugins are read-only copies: make things from them,
+but change the method only in this skill's Git checkout and record taste
+only in the library's. Neither plugin carries a version number, so every
+push reaches sessions started after it; a running session keeps the copy it
+started with.
 
 ### Areas
 

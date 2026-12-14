@@ -96,5 +96,6 @@ the opposite of an earlier request, only the later one is listed.
 | Consolidate what an area learned on its own, later evidence replacing earlier | SKILL: Condense |
 | Report the most important lessons regularly, as a visual page with examples | SKILL: Condense, Other uses; `references/report.md` |
 | Publish a library by pushing it; build a zip only on request | SKILL: Library |
+| Installed plugins follow every push, and only the Git checkouts are changed | SKILL: Library; `assets/library-template/plugin.json` (no version) |
 | Reset only on the user's own request, naming the library, with their yes | SKILL: Other uses |
 | Change existing work to the user's taste, part by part, on the site | SKILL: Other uses; `references/existing-work.md` |
