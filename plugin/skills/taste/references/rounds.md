@@ -110,6 +110,13 @@ the place by the content, so options laid out differently still agree, such
 as the item nearest the middle of the screen, where it sits, and the zoom
 against each option's own fitted view. The graphs kit does this already.
 
+The user can draw on an option where it is, at the zoom it is at, and keep
+zooming while drawing: the page passes the wheel on as a `wheel` event at
+the same point. So that a drawing moves with what it was drawn over, an
+option that zooms posts `parent.postMessage({ optionTransform: { k, x, y } },
+'*')` whenever its content moves, where a point of the content at `(px, py)`
+sits on screen at `(px * k + x, py * k + y)`. The graphs kit does this too.
+
 ### Pictures, video and sound
 
 A picture, video or sound file placed in the round's folder is used from an
@@ -163,7 +170,8 @@ The server writes the answer when the user submits:
     "overall": "All a bit heavy",
     "options": { "a": "Too round for this list" },
     "sketches": { "b": "sketch-b.svg", "overall": "sketch-overall.svg" },
-    "sketchAt": { "b": 1360 }
+    "sketchAt": { "b": 1360 },
+    "view": { "scale": "whole", "node": "git", "x": 0.42, "y": 0.55, "zoom": 3.2 }
   }
 }
 ```
@@ -189,7 +197,9 @@ by its id, or on a blank page, as `overall`. Each is an SVG in the round's
 folder, in the option's own pixels, and a drawing over an option is also
 saved as `sketch-<id>.html`: the option with the drawing laid over it. In a
 motion round, `sketchAt` gives the moment of the sequence the drawing was
-made over.
+made over. `view`, when the options share one, is where they were looking
+when the round was answered; a drawing is saved as it sat at that view, and
+`sketch-<id>.html` opens there.
 
 ## Asking a round again
 

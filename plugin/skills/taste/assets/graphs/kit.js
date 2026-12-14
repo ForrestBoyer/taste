@@ -219,6 +219,7 @@
       view.tx = m.left + (W - m.left - m.right - (b.x1 - b.x0) * k) / 2 - b.x0 * k;
       view.ty = m.top + (H - m.top - m.bottom - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
       dirty = true;
+      tellView();
     }
     // The view is shared with the round's other options, so a spot zoomed to
     // here is where the next option opens. It travels as the node nearest the
@@ -230,14 +231,24 @@
       clearTimeout(sharing);
       sharing = setTimeout(() => {
         if (!g || window.parent === window) return;
-        if (fitted) { parent.postMessage({ optionView: { scale: g.scale, fit: true } }, '*'); return; }
+        if (fitted) { window.tasteView = { scale: g.scale, fit: true }; parent.postMessage({ optionView: window.tasteView }, '*'); return; }
         let best = null, bestD = Infinity;
         for (const n of g.nodes) {
           const d = Math.hypot(sx(n.x) - W / 2, sy(n.y) - H / 2);
           if (d < bestD) { best = n; bestD = d; }
         }
-        if (best) parent.postMessage({ optionView: { scale: g.scale, node: best.id, x: sx(best.x) / W, y: sy(best.y) / H, zoom: view.k / view.fitK } }, '*');
+        if (!best) return;
+        window.tasteView = { scale: g.scale, node: best.id, x: sx(best.x) / W, y: sy(best.y) / H, zoom: view.k / view.fitK };
+        parent.postMessage({ optionView: window.tasteView }, '*');
       }, 120);
+    }
+    // The page is told where the graph sits ({ k, x, y }: scale and offset)
+    // whenever that changes, so a drawing over the option can move with it.
+    let told = null;
+    function tellView() {
+      if (window.parent === window || (told && told.k === view.k && told.x === view.tx && told.y === view.ty)) return;
+      told = { k: view.k, x: view.tx, y: view.ty };
+      parent.postMessage({ optionTransform: told }, '*');
     }
     function useView(v) {
       if (!v || !g || v.scale !== g.scale) return;
@@ -248,6 +259,7 @@
       view.tx = v.x * W - n.x * view.k;
       view.ty = v.y * H - n.y * view.k;
       dirty = true;
+      tellView();
     }
     addEventListener('taste-view', (ev) => useView(ev.detail));
 
@@ -377,7 +389,7 @@
       last = now;
       if (style.animate) { style.animate(dt); dirty = true; }
       if (sim.active) { sim.tick(); dirty = true; }
-      if (dirty) { draw(); dirty = false; }
+      if (dirty) { draw(); dirty = false; tellView(); }
       requestAnimationFrame(frame);
     }
 
@@ -447,7 +459,7 @@
         if (moved) motion(sim.o);
         P = style.palette(controls.theme === 'dark' ? 'dark' : 'light'); document.documentElement.style.background = P.bg; dirty = true; }
     });
-    addEventListener('resize', () => { size(); fit(); });
+    addEventListener('resize', () => { size(); fit(); useView(window.tasteView); });
     size();
     load();
     requestAnimationFrame(frame);

@@ -41,7 +41,7 @@ const drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]'));
 function entered() {
   const options = {};
   for (const option of round.options) options[option.id] = el(`feedback-${option.id}`).value;
-  return { chosen: [...selection], rejectAll, scores, sketches, sketchAt, overall: el('overall-feedback').value, options, shownOrder: shown.map((option) => option.id), controls: { ...controlValues } };
+  return { chosen: [...selection], rejectAll, scores, sketches, sketchAt, view: sharedView, overall: el('overall-feedback').value, options, shownOrder: shown.map((option) => option.id), controls: { ...controlValues } };
 }
 
 function keepDraft() {
@@ -69,6 +69,7 @@ function enteredBefore(next) {
     scores: answer.scores ?? {},
     sketches: next.strokes ?? {},
     sketchAt: answer.feedback?.sketchAt ?? {},
+    view: answer.feedback?.view ?? null,
     overall: answer.feedback?.overall ?? '',
     options: answer.feedback?.options ?? {},
     shownOrder: answer.shownOrder,
@@ -120,7 +121,9 @@ const KEYS_SCRIPT = `<script>addEventListener('keydown',(e)=>{const t=e.composed
 // window.tasteView, and a taste-view event fires on window when it changes.
 // What the view holds is up to the options; the graphs kit sends a node, its
 // place on screen and the zoom against its own fit.
-const viewScript = () => `<script>window.tasteView=${JSON.stringify(sharedView)};addEventListener('message',(e)=>{if(e.data&&'view' in e.data){window.tasteView=e.data.view;dispatchEvent(new CustomEvent('taste-view',{detail:e.data.view}))}});</script>`;
+// The view a round's options share, and the wheel turned over a drawing on
+// an option, passed on to the option under it so it can still zoom.
+const viewScript = () => `<script>window.tasteView=${JSON.stringify(sharedView)};addEventListener('message',(e)=>{const d=e.data;if(!d)return;if('view' in d){window.tasteView=d.view;dispatchEvent(new CustomEvent('taste-view',{detail:d.view}))}if(d.wheel){const w=d.wheel;(document.elementFromPoint(w.x,w.y)||document.body).dispatchEvent(new WheelEvent('wheel',{clientX:w.x,clientY:w.y,deltaX:w.deltaX,deltaY:w.deltaY,deltaMode:w.deltaMode,ctrlKey:w.ctrlKey,bubbles:true,cancelable:true}))}});</script>`;
 const controlsScript = () => round?.controls?.length
   ? `<script>(()=>{const set=(v)=>{window.tasteControls=v;for(const[k,x]of Object.entries(v))document.documentElement.setAttribute('data-control-'+k,x);dispatchEvent(new CustomEvent('taste-controls',{detail:v}))};set(${JSON.stringify(controlValues)});addEventListener('message',(e)=>{if(e.data&&e.data.controls)set(e.data.controls)})})();</script>`
   : '';
@@ -189,6 +192,12 @@ addEventListener('message', (event) => {
   }
   const frame = allFrames().find((candidate) => candidate.contentWindow === event.source);
   if (!frame) return;
+  if ('optionTransform' in event.data) {
+    frame.view = event.data.optionTransform;
+    const card = frame.closest('.card');
+    if (card) drawLayer(card);
+    return;
+  }
   if ('optionView' in event.data) {
     sharedView = event.data.optionView;
     for (const other of everyFrame()) if (other !== frame) other.contentWindow?.postMessage({ view: sharedView }, '*');
@@ -342,6 +351,7 @@ function layout() {
       const stage = card.querySelector('.stage');
       fit(stage, stage.firstChild, grid.cellWidth, grid.cellHeight, focused === null ? MAX_SCALE : 1);
       card.style.width = stage.style.width;
+      drawLayer(card);
     }
     // Above each option sits its number and title; below it, its controls.
     const tallest = Math.max(...cards.map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + 8));
@@ -366,7 +376,8 @@ function renderRound(next, counts) {
   focused = null;
   hovered = null;
   controlValues = startingControls(next, before);
-  sharedView = null;
+  sharedView = before?.view ?? null;
+  sketching = null;
   renderControls(next);
   selection = new Set((before?.chosen ?? []).filter((id) => next.options.some((option) => option.id === id)));
   rejectAll = before?.rejectAll ?? false;
@@ -417,6 +428,12 @@ function renderRound(next, counts) {
           <div class="score" role="group" aria-label="Score for option ${index + 1}, 1 to 10">
             ${Array.from({ length: 10 }, (_, i) => `<button type="button" class="score-value" data-score="${i + 1}" aria-pressed="false">${i + 1}</button>`).join('')}
           </div>
+          <div class="sketch-tools" role="group" aria-label="Pen for option ${index + 1}">
+            <div class="colors">${penSwatches()}</div>
+            <button type="button" class="quiet sketch-undo">Undo</button>
+            <button type="button" class="quiet sketch-clear">Clear</button>
+            <button type="button" class="filled sketch-done">Done</button>
+          </div>
           <button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M16.500 2.500l3.500 3.500-9.500 9.500-4.500 1 1-4.500z"/><path d="M6 16.500c-2.500 1-2.500 4 .500 4 3 0 3.500-2 6-2s3 2 5.500 2c1.500 0 2.500-.500 3-1"/></svg><span class="tip">Sketch on it</span></button>
           <button type="button" class="icon note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}" aria-label="Say why for option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M5 5.500h14v10H11l-4 3.500v-3.500H5z"/></svg><span class="tip">Say why</span></button>
           <button type="button" class="icon expand" aria-pressed="false" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="tip">Full size</span></button>
@@ -424,6 +441,11 @@ function renderRound(next, counts) {
         <label class="visually-hidden" for="feedback-${option.id}">Why option ${index + 1} works or doesn't</label>
         <textarea id="feedback-${option.id}" rows="2" placeholder="Why ${index + 1} works, or doesn't" hidden></textarea>`;
       card.querySelector('.stage').append(makeFrame(option));
+      const layer = document.createElement('canvas');
+      layer.className = 'sketch-layer';
+      for (const [type, handler] of [['pointerdown', startStroke], ['pointermove', extendStroke], ['pointerup', endStroke], ['pointercancel', endStroke], ['wheel', passWheel]]) {
+        layer.addEventListener(type, handler, type === 'wheel' ? { passive: false } : undefined);
+      }
       // A stacked option shown alone has its parts side by side, each in a
       // frame of its own. They are made once, so switching options is instant.
       for (let part = 1; next.stacked > 2 && part < next.stacked; part += 1) {
@@ -431,6 +453,7 @@ function renderRound(next, counts) {
         extra.hidden = true;
         card.querySelector('.stage').append(extra);
       }
+      card.querySelector('.stage').append(layer);
       const why = before?.options?.[option.id] ?? '';
       if (why) {
         card.querySelector('textarea').value = why;
@@ -444,7 +467,11 @@ function renderRound(next, counts) {
       );
       card.querySelector('.note-toggle').addEventListener('click', (event) => toggleNote(card, event.currentTarget));
       card.querySelector('.expand').addEventListener('click', () => openViewer(index));
-      card.querySelector('.sketch-toggle').addEventListener('click', () => openSketch(option.id));
+      card.querySelector('.sketch-toggle').addEventListener('click', () => sketchOn(option.id));
+      card.querySelector('.sketch-undo').addEventListener('click', undoStroke);
+      card.querySelector('.sketch-clear').addEventListener('click', clearStrokes);
+      card.querySelector('.sketch-done').addEventListener('click', stopSketching);
+      card.querySelectorAll('.swatch').forEach(useSwatch);
       return card;
     }),
   );
@@ -478,6 +505,7 @@ function renderRound(next, counts) {
 // bars above and below stay where they are.
 let focused = null;
 function setFocus(index) {
+  if (index !== null && sketching !== null && shown[index].id !== sketching) stopSketching();
   focused = index;
   [...el('options').children].forEach((card, i) => {
     card.hidden = index !== null && i !== index;
@@ -1028,7 +1056,7 @@ async function submit(verdict) {
     chosen: verdict === 'chosen' ? [...selection] : [],
     shownOrder: shown.map((option) => option.id),
     scores,
-    feedback: { overall: el('overall-feedback').value, options, sketches, sketchAt },
+    feedback: { overall: el('overall-feedback').value, options, sketches: sketchesAsShown(), sketchAt, ...(sharedView ? { view: sharedView } : {}) },
     ...(round.controls?.length ? { controls: { ...controlValues } } : {}),
   };
   el('submit').disabled = true;
@@ -1045,6 +1073,7 @@ async function submit(verdict) {
   }
   if (el('viewer').open) el('viewer').close();
   if (el('sketch').open) el('sketch').close();
+  stopSketching();
   dropDraft(round.id);
   round = null;
   apply(result);
@@ -1058,6 +1087,7 @@ async function submit(verdict) {
 let visiting = false;
 async function visit(step, from = round?.id ?? '') {
   if (visiting || el('sketch').open) return;
+  stopSketching();
   visiting = true;
   try {
     keepDraft();
@@ -1077,157 +1107,297 @@ addEventListener('pagehide', keepDraft);
 // ---------- Sketches ----------
 
 const PEN_PX = 4;
-let sketchKey = null;
-let sketchStrokes = [];
-let sketchColor = '#ff3b30';
+const PEN_COLORS = [['#ff3b30', 'Red'], ['#1d1d1f', 'Black'], ['#0a84ff', 'Blue']];
+let sketchColor = PEN_COLORS[0][0];
+// The option being drawn on, in place; the idea is drawn in its own dialog.
+let sketching = null;
 let stroke = null;
-let sketchMoment = 0;
+let playingBeforeSketch = false;
 
-function openSketch(key) {
-  sketchKey = key;
-  sketchStrokes = structuredClone(sketches[key] ?? []);
-  sketchMoment = sketchAt[key] ?? motion.time;
-  const stage = document.createElement('div');
-  stage.className = 'stage sketch-surface';
-  let backdrop;
-  if (key === 'overall') {
-    backdrop = document.createElement('div');
-    backdrop.className = 'blank';
-    backdrop.style.width = `${round.viewport.width}px`;
-    backdrop.style.height = `${round.viewport.height}px`;
-  } else {
-    // A moving option holds still at the moment shown, so the drawing
-    // has something fixed to sit on.
-    const paused = motion.paused;
-    motion.paused = true;
-    backdrop = makeFrame(shown.find((option) => option.id === key), sketchMoment, true);
-    motion.paused = paused;
+const penSwatches = () => PEN_COLORS.map(([color, name]) =>
+  `<button type="button" class="swatch" data-color="${color}" aria-label="${name}" aria-pressed="${color === sketchColor}"></button>`).join('');
+function useSwatch(swatch) {
+  swatch.style.setProperty('--swatch', swatch.dataset.color);
+  swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
+}
+function setSketchColor(color) {
+  sketchColor = color;
+  for (const swatch of document.querySelectorAll('.swatch')) {
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.color === color));
   }
-  const canvas = document.createElement('canvas');
-  canvas.addEventListener('pointerdown', startStroke);
-  canvas.addEventListener('pointermove', extendStroke);
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
-  stage.append(backdrop, canvas);
-  el('sketch-stage').replaceChildren(stage);
-  const number = shown.findIndex((option) => option.id === key) + 1;
-  const moment = round.timelineMs && key !== 'overall' ? ` at ${(sketchMoment / 1000).toFixed(2)}s` : '';
-  el('sketch-title').textContent = key === 'overall' ? 'Sketch an idea' : `Sketch on option ${number}${moment}`;
-  postMediaState(true);
-  el('sketch').showModal();
-  layoutSketch();
 }
 
-function sketchStage() {
-  return el('sketch-stage').firstChild;
+const cardOf = (id) => [...el('options').children].find((card) => card.dataset.option === id);
+
+// A drawing on an option is kept in the option's own pixels, so it lines
+// up at any size. An option that zooms, such as a graph, says where its
+// content sits ({ k, x, y }: scale and offset), and each stroke keeps where
+// the content sat when it was drawn, so it moves and scales with it.
+function follow(stroke, frame) {
+  const now = frame?.view;
+  if (now && !stroke.view) stroke.view = now;
+  const then = stroke.view;
+  if (!now || !then) return { factor: 1, at: (point) => point };
+  const factor = now.k / then.k;
+  return { factor, at: ([x, y]) => [(x - then.x) * factor + now.x, (y - then.y) * factor + now.y] };
 }
 
-function layoutSketch() {
-  const host = el('sketch-stage');
-  const stage = sketchStage();
-  if (!stage) return;
-  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4, true);
-  const canvas = stage.querySelector('canvas');
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(stage.clientWidth * ratio);
-  canvas.height = Math.round(stage.clientHeight * ratio);
-  drawSketch();
+// Where a point on an option's stage is in the option's own pixels, and
+// back: the stage may show half the option, or its parts side by side.
+function stageMap(stage) {
+  const frames = [...stage.querySelectorAll('iframe')].filter((part) => !part.hidden);
+  const scale = frames[0].scale || 1;
+  const { width, height } = round.viewport;
+  if (modal()) {
+    const top = mode === 'dark' ? height / 2 : 0;
+    return { scale, toOption: ([x, y]) => [x / scale, y / scale + top], toStage: ([x, y]) => [x * scale, (y - top) * scale] };
+  }
+  const parts = frames.length;
+  const partHeight = height / parts;
+  const step = width * scale + PART_GAP;
+  return {
+    scale,
+    toOption: ([x, y]) => {
+      const part = Math.min(parts - 1, Math.max(0, Math.floor(x / step)));
+      return [(x - part * step) / scale, y / scale + part * partHeight];
+    },
+    toStage: ([x, y]) => {
+      const part = Math.min(parts - 1, Math.max(0, Math.floor(y / partHeight)));
+      return [x * scale + part * step, (y - part * partHeight) * scale];
+    },
+  };
 }
 
-// Strokes are kept in the option's own pixels, so they line up with it at
-// any size.
-function sketchScale() {
-  return sketchStage().clientWidth / round.viewport.width;
-}
-
-function drawSketch() {
-  const canvas = sketchStage()?.querySelector('canvas');
-  if (!canvas) return;
-  const context = canvas.getContext('2d');
-  const scale = canvas.width / round.viewport.width;
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.setTransform(scale, 0, 0, scale, 0, 0);
+function paint(context, strokes, place) {
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  for (const { color, width, points } of sketchStrokes) {
-    context.strokeStyle = color;
-    context.fillStyle = color;
+  for (const one of strokes) {
+    const { points, width } = place(one);
+    context.strokeStyle = one.color;
+    context.fillStyle = one.color;
     context.lineWidth = width;
+    context.beginPath();
     if (points.length === 1) {
-      context.beginPath();
       context.arc(points[0][0], points[0][1], width / 2, 0, Math.PI * 2);
       context.fill();
       continue;
     }
-    context.beginPath();
     context.moveTo(...points[0]);
     for (const point of points.slice(1)) context.lineTo(...point);
     context.stroke();
   }
 }
 
-function pointOf(event) {
-  const rect = event.currentTarget.getBoundingClientRect();
-  const scale = sketchScale();
-  return [
-    Math.round(((event.clientX - rect.left) / scale) * 10) / 10,
-    Math.round(((event.clientY - rect.top) / scale) * 10) / 10,
-  ];
+function drawLayer(card) {
+  const layer = card.querySelector('.sketch-layer');
+  const stage = card.querySelector('.stage');
+  if (!layer || card.hidden) return;
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.round(stage.clientWidth * ratio);
+  const height = Math.round(stage.clientHeight * ratio);
+  if (layer.width !== width || layer.height !== height) Object.assign(layer, { width, height });
+  const context = layer.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, width, height);
+  const strokes = sketches[card.dataset.option];
+  if (!strokes?.length) return;
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const map = stageMap(stage);
+  const frame = stage.querySelector('iframe');
+  paint(context, strokes, (one) => {
+    const { factor, at } = follow(one, frame);
+    return { points: one.points.map((point) => map.toStage(at(point))), width: Math.max(1, one.width * factor * map.scale) };
+  });
 }
 
+// The pen under an option turns the option into a page to draw on, where
+// it is, at the zoom it is at. The option stays still under the pen, and a
+// moving one holds the moment it was at.
+function sketchOn(id) {
+  if (sketching === id) { stopSketching(); return; }
+  stopSketching();
+  sketching = id;
+  cardOf(id).classList.add('sketching');
+  if (round.timelineMs) {
+    playingBeforeSketch = !motion.paused;
+    if (playingBeforeSketch) togglePlay();
+    sketchAt[id] = Math.round(motion.time);
+  }
+  updateSketchButtons();
+}
+
+function stopSketching() {
+  if (sketching === null) return;
+  const id = sketching;
+  sketching = null;
+  stroke = null;
+  cardOf(id)?.classList.remove('sketching');
+  if (!sketches[id]?.length) {
+    delete sketches[id];
+    delete sketchAt[id];
+  }
+  if (round?.timelineMs && playingBeforeSketch && motion.paused) togglePlay();
+  playingBeforeSketch = false;
+  updateSketchButtons();
+}
+
+function pointOf(event) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+const tenth = (value) => Math.round(value * 10) / 10;
+
 function startStroke(event) {
+  const card = event.currentTarget.closest('.card');
+  if (card.dataset.option !== sketching) return;
   event.currentTarget.setPointerCapture(event.pointerId);
-  stroke = { color: sketchColor, width: Math.round((PEN_PX / sketchScale()) * 10) / 10, points: [pointOf(event)] };
-  sketchStrokes.push(stroke);
-  drawSketch();
+  const stage = card.querySelector('.stage');
+  const map = stageMap(stage);
+  const view = stage.querySelector('iframe').view;
+  stroke = { color: sketchColor, width: tenth(PEN_PX / map.scale), points: [map.toOption(pointOf(event)).map(tenth)], ...(view ? { view } : {}) };
+  (sketches[sketching] ??= []).push(stroke);
+  drawLayer(card);
 }
 
 function extendStroke(event) {
   if (!stroke) return;
-  const point = pointOf(event);
+  const card = event.currentTarget.closest('.card');
+  const map = stageMap(card.querySelector('.stage'));
+  const point = map.toOption(pointOf(event)).map(tenth);
   const last = stroke.points.at(-1);
-  if (Math.hypot(point[0] - last[0], point[1] - last[1]) * sketchScale() < 1.5) return;
+  if (Math.hypot(point[0] - last[0], point[1] - last[1]) * map.scale < 1.5) return;
   stroke.points.push(point);
-  drawSketch();
+  drawLayer(card);
 }
 
 function endStroke() {
   stroke = null;
 }
 
+// Zooming still works while drawing: the wheel goes on to the option.
+function passWheel(event) {
+  const card = event.currentTarget.closest('.card');
+  const stage = card.querySelector('.stage');
+  const [x, y] = stageMap(stage).toOption(pointOf(event));
+  event.preventDefault();
+  stage.querySelector('iframe').contentWindow?.postMessage({
+    wheel: { x, y, deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, ctrlKey: event.ctrlKey },
+  }, '*');
+}
+
 function undoStroke() {
-  sketchStrokes.pop();
-  drawSketch();
+  if (el('sketch').open) { ideaStrokes.pop(); drawIdea(); return; }
+  if (sketching === null) return;
+  sketches[sketching]?.pop();
+  drawLayer(cardOf(sketching));
+}
+
+function clearStrokes() {
+  if (sketching === null) return;
+  delete sketches[sketching];
+  drawLayer(cardOf(sketching));
+}
+
+// Each drawing as it sits on its option now, which is the view sent with
+// the answer, so the drawing and the option line up when opened again.
+function sketchesAsShown() {
+  return Object.fromEntries(Object.entries(sketches).map(([key, strokes]) => {
+    if (key === 'overall') return [key, strokes];
+    const frame = cardOf(key)?.querySelector('.stage iframe');
+    return [key, strokes.map((one) => {
+      const { factor, at } = follow(one, frame);
+      return { color: one.color, width: tenth(one.width * factor), points: one.points.map((point) => at(point).map(tenth)) };
+    })];
+  }));
+}
+
+// An idea has no option to sit on, so it is drawn on a blank page of the
+// option's size, in a dialog of its own.
+let ideaStrokes = [];
+
+function openIdea() {
+  stopSketching();
+  ideaStrokes = structuredClone(sketches.overall ?? []);
+  const stage = document.createElement('div');
+  stage.className = 'stage sketch-surface';
+  const blank = document.createElement('div');
+  blank.className = 'blank';
+  blank.style.width = `${round.viewport.width}px`;
+  blank.style.height = `${round.viewport.height}px`;
+  const canvas = document.createElement('canvas');
+  canvas.addEventListener('pointerdown', startIdeaStroke);
+  canvas.addEventListener('pointermove', extendIdeaStroke);
+  canvas.addEventListener('pointerup', endStroke);
+  canvas.addEventListener('pointercancel', endStroke);
+  stage.append(blank, canvas);
+  el('sketch-stage').replaceChildren(stage);
+  el('sketch').showModal();
+  layoutIdea();
+}
+
+function ideaStage() {
+  return el('sketch-stage').firstChild;
+}
+
+function layoutIdea() {
+  const host = el('sketch-stage');
+  const stage = ideaStage();
+  if (!stage) return;
+  fit(stage, stage.firstChild, host.clientWidth - 32, host.clientHeight - 32, 4, true);
+  const canvas = stage.querySelector('canvas');
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(stage.clientWidth * ratio);
+  canvas.height = Math.round(stage.clientHeight * ratio);
+  drawIdea();
+}
+
+const ideaScale = () => ideaStage().clientWidth / round.viewport.width;
+
+function drawIdea() {
+  const canvas = ideaStage()?.querySelector('canvas');
+  if (!canvas) return;
+  const context = canvas.getContext('2d');
+  const scale = canvas.width / round.viewport.width;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  paint(context, ideaStrokes, (one) => one);
+}
+
+function ideaPoint(event) {
+  return pointOf(event).map((value) => tenth(value / ideaScale()));
+}
+
+function startIdeaStroke(event) {
+  event.currentTarget.setPointerCapture(event.pointerId);
+  stroke = { color: sketchColor, width: tenth(PEN_PX / ideaScale()), points: [ideaPoint(event)] };
+  ideaStrokes.push(stroke);
+  drawIdea();
+}
+
+function extendIdeaStroke(event) {
+  if (!stroke) return;
+  const point = ideaPoint(event);
+  const last = stroke.points.at(-1);
+  if (Math.hypot(point[0] - last[0], point[1] - last[1]) * ideaScale() < 1.5) return;
+  stroke.points.push(point);
+  drawIdea();
 }
 
 // Closing keeps the drawing; Clear and Undo are how to take it back.
-function keepSketch() {
-  if (sketchKey === null) return;
-  if (sketchStrokes.length) sketches[sketchKey] = sketchStrokes;
-  else delete sketches[sketchKey];
-  if (sketchStrokes.length && round.timelineMs && sketchKey !== 'overall') sketchAt[sketchKey] = Math.round(sketchMoment);
-  else delete sketchAt[sketchKey];
-  sketchKey = null;
+function keepIdea() {
+  if (ideaStrokes.length) sketches.overall = ideaStrokes;
+  else delete sketches.overall;
   el('sketch-stage').replaceChildren();
   updateSketchButtons();
 }
 
 function updateSketchButtons() {
   for (const card of el('options').children) {
-    const has = Boolean(sketches[card.dataset.option]);
-    const button = card.querySelector('.sketch-toggle');
-    button.setAttribute('aria-pressed', String(has));
+    const id = card.dataset.option;
+    card.querySelector('.sketch-toggle').setAttribute('aria-pressed', String(Boolean(sketches[id]) || sketching === id));
   }
-  const idea = Boolean(sketches.overall);
-  el('sketch-idea').setAttribute('aria-pressed', String(idea));
-}
-
-function setSketchColor(color) {
-  sketchColor = color;
-  for (const swatch of el('sketch-colors').children) {
-    swatch.setAttribute('aria-pressed', String(swatch.dataset.color === color));
-  }
+  el('sketch-idea').setAttribute('aria-pressed', String(Boolean(sketches.overall)));
 }
 
 function openViewer(index) {
@@ -1262,16 +1432,13 @@ function stepViewer(delta) {
 }
 
 el('submit').addEventListener('click', () => submit(verdict()));
-el('sketch-idea').addEventListener('click', () => openSketch('overall'));
+el('sketch-idea').addEventListener('click', openIdea);
 el('sketch-undo').addEventListener('click', undoStroke);
-el('sketch-clear').addEventListener('click', () => { sketchStrokes = []; drawSketch(); });
+el('sketch-clear').addEventListener('click', () => { ideaStrokes = []; drawIdea(); });
 el('sketch-done').addEventListener('click', () => el('sketch').close());
-el('sketch').addEventListener('close', keepSketch);
-el('sketch').addEventListener('close', () => postMediaState());
-for (const swatch of el('sketch-colors').children) {
-  swatch.style.setProperty('--swatch', swatch.dataset.color);
-  swatch.addEventListener('click', () => setSketchColor(swatch.dataset.color));
-}
+el('sketch').addEventListener('close', keepIdea);
+el('sketch-colors').innerHTML = penSwatches();
+el('sketch-colors').querySelectorAll('.swatch').forEach(useSwatch);
 el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
@@ -1302,7 +1469,7 @@ el('viewer-replay').addEventListener('click', replayAll);
 el('viewer-choose').addEventListener('click', () => select(shown[viewerIndex].id));
 window.addEventListener('resize', () => {
   layout();
-  if (el('sketch').open) layoutSketch();
+  if (el('sketch').open) layoutIdea();
 });
 
 document.addEventListener('keydown', (event) => {
@@ -1322,6 +1489,17 @@ document.addEventListener('keydown', (event) => {
       undoStroke();
     }
     return;
+  }
+  if (sketching !== null) {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      undoStroke();
+      return;
+    }
+    if (event.key === 'Escape') {
+      stopSketching();
+      return;
+    }
   }
   if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && canSubmit()) {
     event.preventDefault();
