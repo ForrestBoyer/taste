@@ -189,6 +189,7 @@
       sim.warm(style.warmUntil ?? 0.08);
       hover = selected = null;
       fit(false);
+      useView(window.tasteView);
       dirty = true;
     }
 
@@ -219,6 +220,37 @@
       view.ty = m.top + (H - m.top - m.bottom - (b.y1 - b.y0) * k) / 2 - b.y0 * k;
       dirty = true;
     }
+    // The view is shared with the round's other options, so a spot zoomed to
+    // here is where the next option opens. It travels as the node nearest the
+    // middle of the screen, where that node sits, and the zoom against the
+    // option's own fit, so options with different layouts open on the same
+    // part of the graph.
+    let sharing = 0;
+    function shareView(fitted = false) {
+      clearTimeout(sharing);
+      sharing = setTimeout(() => {
+        if (!g || window.parent === window) return;
+        if (fitted) { parent.postMessage({ optionView: { scale: g.scale, fit: true } }, '*'); return; }
+        let best = null, bestD = Infinity;
+        for (const n of g.nodes) {
+          const d = Math.hypot(sx(n.x) - W / 2, sy(n.y) - H / 2);
+          if (d < bestD) { best = n; bestD = d; }
+        }
+        if (best) parent.postMessage({ optionView: { scale: g.scale, node: best.id, x: sx(best.x) / W, y: sy(best.y) / H, zoom: view.k / view.fitK } }, '*');
+      }, 120);
+    }
+    function useView(v) {
+      if (!v || !g || v.scale !== g.scale) return;
+      if (v.fit) { fit(); return; }
+      const n = g.byId.get(v.node);
+      if (!n) return;
+      view.k = view.fitK * v.zoom;
+      view.tx = v.x * W - n.x * view.k;
+      view.ty = v.y * H - n.y * view.k;
+      dirty = true;
+    }
+    addEventListener('taste-view', (ev) => useView(ev.detail));
+
     const sx = (x) => x * view.k + view.tx;
     const sy = (y) => y * view.k + view.ty;
     const wx = (x) => (x - view.tx) / view.k;
@@ -386,6 +418,7 @@
         }
         drag = null;
       } else if (pan && !pan.moved) selected = null;
+      else if (pan) shareView();
       pan = null;
       dirty = true;
     };
@@ -399,8 +432,9 @@
       const x = wx(ev.clientX), y = wy(ev.clientY);
       view.k = k; view.tx = ev.clientX - x * k; view.ty = ev.clientY - y * k;
       dirty = true;
+      shareView();
     }, { passive: false });
-    canvas.addEventListener('dblclick', (ev) => { if (!nodeAt(ev.clientX, ev.clientY)) fit(); });
+    canvas.addEventListener('dblclick', (ev) => { if (!nodeAt(ev.clientX, ev.clientY)) { fit(); shareView(true); } });
 
     addEventListener('taste-controls', (ev) => {
       const next = Object.assign({}, defaults, ev.detail);
