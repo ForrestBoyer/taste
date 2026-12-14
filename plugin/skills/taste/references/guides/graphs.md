@@ -64,12 +64,14 @@ in priority order.
   whatever else the question should hold across, such as density or the
   situation the graph is met in. Every option must handle every setting
   well: one that breaks at a setting is a strawman there.
-- **Make it live.** Every drawn option is a working graph: nodes can be
-  hovered and selected; the view can be zoomed and panned; a simulated
-  layout moves as it does in use. Nodes stay where the layout puts them:
-  set `dragNodes: true` on the style only when arranging nodes by hand is
-  what the graph is for. A static picture is for a
-  graph that is only ever printed.
+- **Make it live.** Every drawn option is a working graph: nodes and edges
+  can be hovered, nodes selected; hovering an edge lights it and the two
+  nodes it joins (a style whose edges are not straight gives their path as
+  `edgePoints(e)`, and its `overlay` gets `hoverEdge`); the view can be
+  zoomed and panned; a simulated layout moves as it does in use. Nodes stay
+  where the layout puts them: set `dragNodes: true` on the style only when
+  arranging nodes by hand is what the graph is for. A static picture is for
+  a graph that is only ever printed.
 - **Hold the graph constant.** All options show the same data with the
   same seed, title, legend and details panel, so the only difference is the
   thing being compared. [`../../assets/graphs/kit.js`](../../assets/graphs/kit.js)
