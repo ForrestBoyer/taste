@@ -427,11 +427,12 @@ for. For every change to the method:
    every area in this file.
 4. A correction to one round is fixed in that round. It becomes a rule only
    when the same mistake would recur in other rounds.
-5. Keep this file within 450 lines and each guide within 200. When a
-   change would go over, merge or cut first, checking `REQUESTS.md`.
+5. Take the room the rule needs to work, and no more. There is no line
+   limit; what decides the length is whether each line changes what an
+   agent does.
 
-Then run `node --test scripts/tests/*.test.mjs`, which checks the budgets
-and every place `REQUESTS.md` names, and `node scripts/site.mjs start`.
+Then run `node --test scripts/tests/*.test.mjs`, which checks every place
+`REQUESTS.md` names, and `node scripts/site.mjs start`.
 
 ## Other uses
 

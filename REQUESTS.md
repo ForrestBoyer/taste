@@ -69,7 +69,9 @@ the opposite of an earlier request, only the later one is listed.
 | Request | Carried by |
 | --- | --- |
 | Optional 1–10 scores per option, more than one choice, or none | `references/rounds.md`, site |
-| Sketch over an option or on a blank page | SKILL: Train step 6; site |
+| Sketch over an option where it is, at its zoom, without opening another page, and the drawing stays on what it was drawn over | `references/rounds.md`, site, `assets/graphs/kit.js` |
+| An idea can be sketched on a blank page | site |
+| Pen colors mean the same everywhere: red is wrong, green is right | SKILL: Train step 6; `references/rounds.md`, site |
 | Record taste the user shows outside rounds, as notes | SKILL: Notes |
 | Step back through rounds and change an answer until it is processed | `references/rounds.md`, site |
 
@@ -82,6 +84,8 @@ the opposite of an earlier request, only the later one is listed.
 | A playground and component library of everything settled, kept current | interfaces guide, `references/playground.md`, site |
 | Score or comment on anything in the playground by right-clicking it | interfaces guide, site |
 | Judge on a real phone when asked | SKILL: Instances |
+| Options that pan or zoom share the view, so the next option opens where the last one was zoomed to | `references/rounds.md`, site, `assets/graphs/kit.js` |
+| No length limit on the skill's files: each takes what it needs to work | SKILL: Changing this skill step 5 |
 
 ## Library
 

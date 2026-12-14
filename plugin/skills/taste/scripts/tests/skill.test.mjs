@@ -1,6 +1,5 @@
-// Guards the skill against the slow growth that once buried its core: the
-// instructions stay within their budgets, and every place REQUESTS.md says
-// carries a user's request still exists, so a cut cannot silently drop one.
+// Every place REQUESTS.md says carries a user's request still exists, so a
+// change cannot silently drop one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -9,23 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const skill = fileURLToPath(new URL('../..', import.meta.url));
 const repo = path.resolve(skill, '../../..');
-const lines = (text) => text.trimEnd().split('\n').length;
-const budgets = { 'SKILL.md': 450, guide: 200 };
 
 const headings = (text) => new Set([...text.matchAll(/^#{2,4} (.+)$/gm)].map((m) => m[1].trim()));
-
-test('SKILL.md stays within its budget', async () => {
-  const text = await fs.readFile(path.join(skill, 'SKILL.md'), 'utf8');
-  assert.ok(lines(text) <= budgets['SKILL.md'], `SKILL.md has ${lines(text)} lines; the budget is ${budgets['SKILL.md']}. Merge or cut first, checking REQUESTS.md.`);
-});
-
-test('each guide stays within its budget', async () => {
-  const dir = path.join(skill, 'references', 'guides');
-  for (const name of await fs.readdir(dir)) {
-    const text = await fs.readFile(path.join(dir, name), 'utf8');
-    assert.ok(lines(text) <= budgets.guide, `${name} has ${lines(text)} lines; the budget is ${budgets.guide}.`);
-  }
-});
 
 test('every place REQUESTS.md names still exists', async () => {
   const requests = await fs.readFile(path.join(repo, 'REQUESTS.md'), 'utf8');
