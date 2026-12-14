@@ -85,6 +85,7 @@ the opposite of an earlier request, only the later one is listed.
 | Score or comment on anything in the playground by right-clicking it | interfaces guide, site |
 | Judge on a real phone when asked | SKILL: Instances |
 | Options that pan or zoom share the view, so the next option opens where the last one was zoomed to | `references/rounds.md`, site, `assets/graphs/kit.js` |
+| Nodes can't be dragged by hand unless arranging them is the point | graphs guide, `assets/graphs/kit.js` |
 | No length limit on the skill's files: each takes what it needs to work | SKILL: Changing this skill step 5 |
 
 ## Library

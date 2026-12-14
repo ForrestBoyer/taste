@@ -1,6 +1,6 @@
 // Graph kit for taste rounds: real data, a force simulation, a canvas view with
-// zoom, pan, drag, hover and selection, and label placement that never lets
-// labels overlap. An option supplies only its style.
+// zoom, pan, hover, selection and, when a style asks, dragging nodes, and label
+// placement that never lets labels overlap. An option supplies only its style.
 (function () {
   const K = {};
 
@@ -396,12 +396,21 @@
     canvas.addEventListener('pointerdown', (ev) => {
       canvas.setPointerCapture(ev.pointerId);
       const n = nodeAt(ev.clientX, ev.clientY);
-      if (n) drag = { n, moved: false, x: ev.clientX, y: ev.clientY };
+      if (n) drag = { n, moved: false, x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty };
       else pan = { x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty, moved: false };
     });
     canvas.addEventListener('pointermove', (ev) => {
       if (drag) {
         if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) <= 3) return;
+        // Nodes stay where the layout put them unless the style is for
+        // arranging them by hand: a drag that starts on a node pans instead.
+        if (!style.dragNodes) {
+          pan = { x: drag.x, y: drag.y, tx: drag.tx, ty: drag.ty, moved: true };
+          drag = null;
+          view.tx = pan.tx + ev.clientX - pan.x; view.ty = pan.ty + ev.clientY - pan.y;
+          dirty = true;
+          return;
+        }
         if (!drag.moved) {
           drag.moved = true;
           sim.alphaTarget = Math.max(sim.o.alphaFloor, 0.25);
