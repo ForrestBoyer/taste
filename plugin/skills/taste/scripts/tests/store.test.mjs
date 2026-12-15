@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
-  useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, withNamed, areaName, profileName,
+  useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, knownLibraries, tabDir, tabWorkDir, withNamed, areaName, profileName,
   consolidatedAt, stampConsolidated, sinceConsolidated, answeredAs,
 } from '../lib/store.mjs';
 
@@ -333,6 +333,8 @@ test('a command that names an instance works where that instance has its tab', a
   process.env.XDG_CONFIG_HOME = config;
   try {
     const library = await libraryWith(sampleRound(), 'recipes');
+    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
+    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
     assert.equal(readInstance('kitchen'), null);
     await writeInstance({ name: 'kitchen', library, area: 'recipes', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z' });
     assert.equal(useNamed({ instance: 'kitchen' }), library);
@@ -350,6 +352,36 @@ test('a command that names an instance works where that instance has its tab', a
     useInstance(null);
     useArea(null);
     useProfile(null);
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  }
+});
+
+test('a tab is kept with its library, its work by a path that holds on any machine', async () => {
+  const config = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-config-'));
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = config;
+  try {
+    const library = await libraryWith(sampleRound());
+    const other = await libraryWith(sampleRound());
+    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
+    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
+    const work = tabWorkDir(library, 'garden');
+    const folder = await writeInstance({ name: 'garden', library, area: 'interfaces', profile: 'one', work, openedAt: '2026-01-02T00:00:00.000Z' });
+    assert.equal(folder, tabDir(library, 'garden'));
+    const kept = JSON.parse(await fs.readFile(path.join(folder, 'tab.json'), 'utf8'));
+    assert.deepEqual(kept, { name: 'garden', area: 'interfaces', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z', work: 'work' });
+    assert.equal(readInstance('garden').work, work);
+    assert.equal(readInstance('garden').library, library);
+    // A tab opened in another library is remembered on this machine.
+    await writeInstance({ name: 'attic', library: other, area: 'interfaces', profile: 'one', openedAt: '2026-01-03T00:00:00.000Z' });
+    assert.deepEqual(knownLibraries(), [library, other]);
+    assert.deepEqual((await listInstances()).map((record) => [record.name, record.library]), [['garden', library], ['attic', other]]);
+    // Closing a tab takes the record of its work with it.
+    await fs.mkdir(work, { recursive: true });
+    assert.equal((await removeInstance('garden')).name, 'garden');
+    await assert.rejects(fs.access(tabDir(library, 'garden')));
+    assert.equal(await removeInstance('garden'), null);
+  } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
   }
 });

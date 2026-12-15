@@ -176,7 +176,9 @@ and context names before making new ones.
    [Rounds](references/rounds.md) describe, each naming your instance.
    Check each option off screen with a headless screenshot, then write its
    `round.json` last. The tab shows a round as soon as that file exists, so
-   the user starts on the first while you make the next.
+   the user starts on the first while you make the next. Commit and push
+   each round as soon as its `round.json` is written, so the user can
+   answer it from another machine.
 
 5. Listen in the background:
 
@@ -315,6 +317,15 @@ such as `wedding-invitations`. One agent trains its tab from start to end.
   the user asks, run `node scripts/site.mjs stop` and then
   `node scripts/server.mjs --host 0.0.0.0` in the background, and stop it
   when they are done, since anyone on that network can answer rounds.
+- Tabs travel with the library. Each tab's record is in `tabs/<name>/` at
+  the root of the library's repository. Opening, moving and closing a tab,
+  every answer and feedback, and `processed.mjs` are committed and pushed
+  at once, and the site pulls every 30 seconds, so every machine with the
+  library shows the same tabs, rounds and answers. When the user carries
+  on at another machine, the session there trains the tab: it reads the
+  answers it has not dealt with, as at the start of any session, and a
+  session still listening on the first machine stops when the user says
+  so.
 - Other agents write to the same checkout. Commit only the paths you wrote,
   never `git add -A`. Read a shared file such as `ideas.md` again just
   before changing it, then commit and push at once; when a push is refused,
