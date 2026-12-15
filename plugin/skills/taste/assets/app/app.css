@@ -179,6 +179,8 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent);
 .round .bottom { flex-wrap: wrap; }
 .round .bottom .dictate { min-width: 140px; }
 .round .bottom #submit { margin-left: auto; }
+/* An empty alert takes no room in the wrap, yet stays in place to be read. */
+.round .bottom .error:empty { position: absolute; }
 .card .dictate { width: 100%; }
 .bottom .primary { min-width: 120px; }
 .error { color: #c4302b; font-size: 13px; }
