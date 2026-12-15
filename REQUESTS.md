@@ -84,7 +84,7 @@ the opposite of an earlier request, only the later one is listed.
 | A playground and component library of everything settled, kept current | interfaces guide, `references/playground.md`, site |
 | Score or comment on anything in the playground by right-clicking it | interfaces guide, site |
 | Judge on a real phone when asked | SKILL: Instances |
-| Move between machines without losing open tabs, waiting rounds or answers | SKILL: Instances, Train step 4; `references/existing-work.md`; `scripts/lib/sync.mjs`, site |
+| Move between machines without losing open tabs, waiting rounds, their video and sound, or answers | SKILL: Instances, Train step 4; `references/existing-work.md`; `scripts/lib/sync.mjs`, site |
 | Options that pan or zoom share the view, so the next option opens where the last one was zoomed to | `references/rounds.md`, site, `assets/graphs/kit.js` |
 | Nodes can't be dragged by hand unless arranging them is the point | graphs guide, `assets/graphs/kit.js` |
 | Hovering an edge lights it and the two nodes it joins, as hovering a node does | graphs guide, `assets/graphs/kit.js` |

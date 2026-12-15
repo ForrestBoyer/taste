@@ -123,8 +123,8 @@ A picture, video or sound file placed in the round's folder is used from an
 option's HTML by its bare file name, such as `<video src="a.mp4">`. The
 server serves `.mp4`, `.m4v`, `.mov`, `.webm`, `.m4a`, `.mp3`, `.wav`,
 `.jpg`, `.png`, `.webp`, `.gif` and `.vtt` files this way, and nothing else
-from the folder. Video and sound files in rounds are kept out of Git by the
-library's `.gitignore`.
+from the folder. Commit them with the round, so it shows the same on every
+machine.
 
 In a round that holds video or sound, the page starts every option playing
 silently. The option the pointer is over is heard, and an option shown

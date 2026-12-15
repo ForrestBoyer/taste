@@ -43,9 +43,9 @@ const PARTS = ['rounds', 'notes', 'preferences', 'playground', 'components'];
 const FIRST_PROFILE = 'one';
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const WIDEST_ABOUT = 'Anything the person makes, uses or judges, in any walk of life.';
-// Video and sound in rounds stay out of Git: they are large, and each
-// option names where its original is kept.
-const IGNORED = ['.DS_Store', 'dist/', '**/rounds/**/*.mp4', '**/rounds/**/*.m4v', '**/rounds/**/*.mov', '**/rounds/**/*.webm', '**/rounds/**/*.m4a', '**/rounds/**/*.mp3', '**/rounds/**/*.wav'];
+// Video and sound in rounds are kept in Git like the rest of a round, so a
+// round plays on every machine with the library.
+const IGNORED = ['.DS_Store', 'dist/'];
 const templateDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../assets/library-template');
 
 const { values: args, positionals } = parseArgs({
