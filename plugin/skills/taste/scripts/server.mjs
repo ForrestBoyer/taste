@@ -200,6 +200,12 @@ async function tabs() {
   })));
 }
 
+// The site's light or dark: the one chosen at the top right, remembered in
+// the browser, or else the system's. It is set before the page paints, and
+// site-tabs.js keeps it.
+const APPEARANCE_FIRST = "(function(){var s=localStorage.getItem('taste-appearance');document.documentElement.dataset.appearance=s==='light'||s==='dark'?s:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})();";
+const APPEARANCE_SWITCH = '<button type="button" id="appearance" class="icon site-mode" aria-label="Light or dark, for the site"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg><span class="tip">Site light or dark</span></button>';
+
 // A page of the site, carrying the tabs as they are now so the row is
 // drawn with the page and not a moment after it.
 // Whether a tab has the sections that show components: it trains an area whose guide has a
@@ -235,7 +241,7 @@ async function sitePage(file, record) {
   const stage = COMPONENT_PAGES.includes(file) || file === 'playground.html'
     ? `window.stageData = ${JSON.stringify(await stageData(file, record)).replaceAll('<', '\\u003c')};`
     : '';
-  return html.replace('<head>', () => `<head>\n  <script>window.siteTabs = ${open};${work}${stage}</script>`).replace('<!--sections-->', sections);
+  return html.replace('<head>', () => `<head>\n  <script>${APPEARANCE_FIRST}window.siteTabs = ${open};${work}${stage}</script>`).replace('<!--sections-->', () => sections + APPEARANCE_SWITCH);
 }
 
 async function state(library, id, step = 0, withRound = true) {
