@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Opens and closes tabs on the training site, and says where it is. The
 // site is one server on this machine that shows every open instance, each
-// in a tab of its own.
+// in a tab of its own. A tab's record is pushed with its library, so the
+// tab is open on every machine that has the library.
 //
 //   node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>]
 //     Open a tab for an instance, or move the tab it has, and print the
@@ -10,7 +11,8 @@
 //     the existing work the tab's rounds improve, which gives the tab its
 //     Work page.
 //   node site.mjs close <instance>
-//     Close an instance's tab. Its rounds stay in the library.
+//     Close an instance's tab, with the record of its work when that is
+//     kept in the tab. Its rounds stay in the library.
 //   node site.mjs list
 //     Print the site's address and every open tab, with how many rounds
 //     wait in it and whether a session is listening to it.
@@ -27,9 +29,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   areaChain, areaName, listInstances, profileDir, profileName, readInstance, removeInstance,
-  requireLibrary, useArea, useInstance, useProfile, writeInstance,
+  requireLibrary, tabDir, useArea, useInstance, useProfile, writeInstance,
 } from './lib/store.mjs';
 import { siteNews } from './lib/listen.mjs';
+import { pullLibrary, share } from './lib/sync.mjs';
 import { readWork } from './lib/work.mjs';
 import { BACKLOG, ensureSite, liveListener, readWaits, runningSite, siteAddress, stopSite } from './lib/site.mjs';
 
@@ -50,6 +53,8 @@ function fail(message) {
 if (command === 'open') {
   if (!name) fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>]');
   if (RESERVED.includes(name)) fail(`"${name}" is an address of the site itself. Give the instance another name.`);
+  // A tab opened on another machine is picked up, not opened again.
+  await pullLibrary(requireLibrary(args.library ?? readInstance(name)?.library));
   const opened = readInstance(name);
   let record;
   try {
@@ -68,7 +73,7 @@ if (command === 'open') {
   } catch (error) {
     fail(error.message);
   }
-  await writeInstance(record);
+  await share(record.library, [await writeInstance(record)], `Open the tab ${name}`);
   const site = await ensureSite().catch((error) => fail(error.message));
   console.log(`Tab: ${siteAddress(site, name)}`);
   console.log(`Library: ${record.library}`);
@@ -78,7 +83,8 @@ if (command === 'open') {
 } else if (command === 'close') {
   if (!name) fail('Usage: node site.mjs close <instance>');
   if (!readInstance(name)) fail(`No instance "${name}" is open.`);
-  await removeInstance(name);
+  const record = await removeInstance(name);
+  await share(record.library, [tabDir(record.library, name)], `Close the tab ${name}`);
   console.log(`Closed the tab of "${name}". Its rounds stay in the library.`);
 } else if (command === 'list') {
   const site = await runningSite();

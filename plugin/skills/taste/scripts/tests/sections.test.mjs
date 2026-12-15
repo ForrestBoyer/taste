@@ -17,9 +17,10 @@ async function site(t, guide) {
   await fs.mkdir(path.join(profile, 'components'), { recursive: true });
   await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: [{ id: 'everything', about: 'Anything at all' }, { id: 'screens', about: 'Screens', within: ['everything'], ...(guide ? { guide } : {}) }] }));
   await fs.writeFile(path.join(profile, 'components', 'toggle.html'), '<!doctype html><html><head><title>Toggle</title><meta name="group" content="Fields"><meta name="devices" content="mobile"></head></html>');
-  const config = path.join(home, 'config', 'taste', 'instances');
-  await fs.mkdir(config, { recursive: true });
-  await fs.writeFile(path.join(config, 'kit.json'), JSON.stringify({ name: 'kit', library, area: 'screens', profile: 'one' }));
+  await fs.mkdir(path.join(home, 'config', 'taste'), { recursive: true });
+  await fs.writeFile(path.join(home, 'config', 'taste', 'library'), library);
+  await fs.mkdir(path.join(library, 'tabs', 'kit'), { recursive: true });
+  await fs.writeFile(path.join(library, 'tabs', 'kit', 'tab.json'), JSON.stringify({ name: 'kit', area: 'screens', profile: 'one' }));
   const port = 20_000 + Math.floor(Math.random() * 20_000);
   const child = spawn(process.execPath, [server, '--port', String(port)], { env: { ...process.env, XDG_CONFIG_HOME: path.join(home, 'config') }, stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => child.kill());

@@ -9,6 +9,7 @@
 // only the method.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -82,40 +83,113 @@ export function withNamed({ instance, area, profile }, work) {
   return forRequest.run({ instance: instance ?? null, area: area ?? null, profile: profile ?? null }, work);
 }
 
+// The root of the Git repository a library is in, or null when it is in
+// none.
+const repositories = new Map();
+export function repositoryOf(library) {
+  if (!repositories.has(library)) {
+    let root = null;
+    try {
+      root = path.resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: library, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim());
+    } catch {
+      // Not in a Git repository, or not there at all.
+    }
+    repositories.set(library, root);
+  }
+  return repositories.get(library);
+}
+
 // An instance is one piece of training: its own tab on the training site,
-// and its own rounds. Its record, kept on this machine and outside the
-// library, says which library, area and profile it trains in.
-export function instancesDir() {
-  return path.join(path.dirname(pointerPath()), 'instances');
+// and its own rounds. Its record says which area and profile it trains in.
+// The records are kept in tabs/ at the root of the library's repository:
+// beside the library and not in it, since a tab is not taste, but pushed
+// with it, so every machine with a clone of the library has the same tabs.
+// tabs/<name>/tab.json is the record, and tabs/<name>/work/ the record of
+// the existing work the tab improves, when it improves some. A library in
+// no repository keeps tabs/ in its own folder.
+export function tabsDir(library) {
+  return path.join(repositoryOf(library) ?? library, 'tabs');
 }
 
-export function instancePath(name) {
-  return path.join(instancesDir(), `${name}.json`);
+export function tabDir(library, name) {
+  return path.join(tabsDir(library), name);
 }
 
-export function readInstance(name) {
+export function tabWorkDir(library, name) {
+  return path.join(tabDir(library, name), 'work');
+}
+
+// The libraries other than the one this machine is pointed at that a tab
+// was opened in here, one a line, so their tabs show too.
+export function otherLibrariesPath() {
+  return path.join(path.dirname(pointerPath()), 'libraries');
+}
+
+export function knownLibraries() {
+  let others = [];
   try {
-    return JSON.parse(readFileSync(instancePath(name), 'utf8'));
+    others = readFileSync(otherLibrariesPath(), 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  return [...new Set([findLibrary(), ...others].filter(Boolean).map((library) => path.resolve(library)))];
+}
+
+// A tab's record as the scripts use it: with its library, and the folder of
+// its work as a full path. The file keeps a folder inside the repository
+// relative to the tab, so the record holds on every machine.
+function readTab(library, name) {
+  let text;
+  try {
+    text = readFileSync(path.join(tabDir(library, name), 'tab.json'), 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
+  const record = JSON.parse(text);
+  return { ...record, name, library, ...(record.work ? { work: path.resolve(tabDir(library, name), record.work) } : {}) };
 }
 
-export async function writeInstance(record) {
-  await fs.mkdir(instancesDir(), { recursive: true });
-  await fs.writeFile(instancePath(record.name), `${JSON.stringify(record, null, 2)}\n`);
+export function readInstance(name) {
+  for (const library of knownLibraries()) {
+    const record = readTab(library, name);
+    if (record) return record;
+  }
+  return null;
 }
 
+// Writes a tab's record and returns its folder.
+export async function writeInstance({ library, name, work, ...rest }) {
+  const folder = tabDir(library, name);
+  const fromRoot = work && path.relative(repositoryOf(library) ?? library, work);
+  const inside = fromRoot !== undefined && !fromRoot.startsWith('..') && !path.isAbsolute(fromRoot);
+  const kept = work ? { work: inside ? path.relative(folder, work).split(path.sep).join('/') || '.' : work } : {};
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(folder, 'tab.json'), `${JSON.stringify({ name, ...rest, ...kept }, null, 2)}\n`);
+  if (!knownLibraries().includes(path.resolve(library))) {
+    await fs.mkdir(path.dirname(otherLibrariesPath()), { recursive: true });
+    await fs.appendFile(otherLibrariesPath(), `${path.resolve(library)}\n`);
+  }
+  return folder;
+}
+
+// Removes a tab's folder, with the record of any work kept in it, and
+// returns the record it had, or null when no tab has the name.
 export async function removeInstance(name) {
-  await fs.rm(instancePath(name), { force: true });
+  const record = readInstance(name);
+  if (record) await fs.rm(tabDir(record.library, name), { recursive: true, force: true });
+  return record;
 }
 
-// Every instance open on this machine, in the order they were opened, so a
-// tab keeps its place as others come and go.
+// Every open instance, in the order they were opened, so a tab keeps its
+// place as others come and go.
 export async function listInstances() {
-  const files = await fs.readdir(instancesDir()).catch(() => []);
-  return files.filter((file) => file.endsWith('.json')).map((file) => readInstance(file.slice(0, -5)))
+  const records = [];
+  for (const library of knownLibraries()) {
+    const entries = await fs.readdir(tabsDir(library), { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) if (entry.isDirectory()) records.push(readTab(library, entry.name));
+  }
+  return records.filter(Boolean)
     .sort((a, b) => (a.openedAt ?? '').localeCompare(b.openedAt ?? '') || a.name.localeCompare(b.name));
 }
 

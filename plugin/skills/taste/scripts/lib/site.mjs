@@ -1,8 +1,8 @@
 // The training site: one server on this machine that shows every open
-// instance, each in a tab of its own. Its record, kept beside the
-// instances' records, says where it is. Whoever needs it starts it, and it
-// keeps running after that agent's session ends. Each tab is listened to by
-// the one agent training it, through wait.mjs.
+// instance, each in a tab of its own, as the library's repository has them.
+// Its record, kept on this machine, says where it is. Whoever needs it
+// starts it, and it keeps running after that agent's session ends. Each tab
+// is listened to by the one agent training it, through wait.mjs.
 
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -16,7 +16,7 @@ import { pointerPath } from './store.mjs';
 const scriptsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Everything the server runs from. The page's own files are read fresh for
 // each request, so a change to them needs no restart.
-const SERVER_FILES = ['server.mjs', 'lib/store.mjs', 'lib/site.mjs', 'lib/work.mjs', '../references/guides.json'];
+const SERVER_FILES = ['server.mjs', 'lib/store.mjs', 'lib/site.mjs', 'lib/sync.mjs', 'lib/work.mjs', '../references/guides.json'];
 const START_TRIES = 80;
 const TRY_MS = 100;
 // How many rounds a tab keeps waiting, so the user still has something to

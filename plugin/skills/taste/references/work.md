@@ -3,8 +3,9 @@
 A tab can be opened for a piece of existing work that its rounds improve,
 such as an app, a template or a document. The work's record is a folder
 that says which parts the work is made of and what has been decided for
-each. It is kept outside the library, because it is about the work and not
-about anyone's taste. The site shows it on the tab's Work page.
+each. It is kept in the tab's folder of the library's repository, outside
+the library, because it is about the work and not about anyone's taste.
+The site shows it on the tab's Work page.
 
 This file is the record's format. [Existing work](existing-work.md) says
 how the work is improved and who writes the record.
