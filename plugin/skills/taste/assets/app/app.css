@@ -173,7 +173,12 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent);
   border-top: 1px solid var(--line);
 }
 .bottom textarea { flex: 1; min-height: 36px; resize: none; }
+/* The why box keeps room for its text and mic; when a round's tools leave
+   too little, they wrap below it. */
 .bottom .dictate { flex: 1; min-width: 0; }
+.round .bottom { flex-wrap: wrap; }
+.round .bottom .dictate { min-width: 140px; }
+.round .bottom #submit { margin-left: auto; }
 .card .dictate { width: 100%; }
 .bottom .primary { min-width: 120px; }
 .error { color: #c4302b; font-size: 13px; }

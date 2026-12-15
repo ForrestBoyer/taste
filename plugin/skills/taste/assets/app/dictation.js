@@ -70,6 +70,7 @@
       field.dispatchEvent(new Event('input', { bubbles: true }));
     };
     recognition.onerror = (event) => {
+      if (mic.session !== session) return;
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') mic.dataset.blocked = 'true';
     };
     recognition.onend = () => {
