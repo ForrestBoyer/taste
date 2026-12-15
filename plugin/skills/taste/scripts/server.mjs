@@ -48,6 +48,7 @@ const staticFiles = {
   '/stage.css': ['stage.css', 'text/css; charset=utf-8'],
   '/stage.js': ['stage.js', 'text/javascript; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
+  '/dictation.js': ['dictation.js', 'text/javascript; charset=utf-8'],
 };
 // The pages of a tab, by what follows the instance in the address.
 const pages = { '/': 'index.html', '/playground': 'playground.html', '/library': 'library.html', '/kitchen-sink': 'library.html', '/work': 'work.html' };
@@ -339,7 +340,7 @@ async function serveInstance(request, response, url, record, rest) {
     // Every such page takes feedback: right-click anything on it. The theme
     // and volume are set before anything is drawn, so a dark page never
     // shows a light frame first.
-    const page = playgroundMatch[3] === 'html' ? `${String(file).replace(/<head>/i, () => `<head>${PAGE_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
+    const page = playgroundMatch[3] === 'html' ? `${String(file).replace(/<head>/i, () => `<head>${PAGE_FIRST}`)}<script src="/dictation.js"></script><script src="/playground-feedback.js"></script>` : file;
     return send(response, 200, page, playgroundTypes[`.${playgroundMatch[3]}`]);
   }
   // A round's own pictures, video and sound, for its options to use. The

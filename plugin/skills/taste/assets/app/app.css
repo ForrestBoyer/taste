@@ -179,6 +179,15 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent);
   border-top: 1px solid var(--line);
 }
 .bottom textarea { flex: 1; min-height: 36px; resize: none; }
+/* The why box keeps room for its text and mic; when a round's tools leave
+   too little, they wrap below it. */
+.bottom .dictate { flex: 1; min-width: 0; }
+.round .bottom { flex-wrap: wrap; }
+.round .bottom .dictate { min-width: 140px; }
+.round .bottom #submit { margin-left: auto; }
+/* An empty alert takes no room in the wrap, yet stays in place to be read. */
+.round .bottom .error:empty { position: absolute; }
+.card .dictate { width: 100%; }
 .bottom .primary { min-width: 120px; }
 .error { color: #c4302b; font-size: 13px; }
 
@@ -319,9 +328,9 @@ button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -
 :root[data-appearance="dark"] .site-mode .sun, :root:not([data-appearance="dark"]) .site-mode .moon { display: none; }
 
 /* On a narrow page the why box takes its own row above the buttons. */
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .bottom { flex-wrap: wrap; }
-  .bottom textarea { flex: 1 0 100%; }
+  .bottom textarea, .bottom .dictate { flex: 1 0 100%; }
   .bottom .sep { margin-left: auto; }
   .bottom button { white-space: nowrap; }
 }
