@@ -313,7 +313,7 @@ button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -
 .site-mode svg { width: 17px; height: 17px; }
 
 /* On a narrow page the why box takes its own row above the buttons. */
-@media (max-width: 640px) {
+@media (max-width: 860px) {
   .bottom { flex-wrap: wrap; }
   .bottom textarea, .bottom .dictate { flex: 1 0 100%; }
   .bottom .sep { margin-left: auto; }
