@@ -173,6 +173,8 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent);
   border-top: 1px solid var(--line);
 }
 .bottom textarea { flex: 1; min-height: 36px; resize: none; }
+.bottom .dictate { flex: 1; min-width: 0; }
+.card .dictate { width: 100%; }
 .bottom .primary { min-width: 120px; }
 .error { color: #c4302b; font-size: 13px; }
 
@@ -313,7 +315,7 @@ button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -
 /* On a narrow page the why box takes its own row above the buttons. */
 @media (max-width: 640px) {
   .bottom { flex-wrap: wrap; }
-  .bottom textarea { flex: 1 0 100%; }
+  .bottom textarea, .bottom .dictate { flex: 1 0 100%; }
   .bottom .sep { margin-left: auto; }
   .bottom button { white-space: nowrap; }
 }

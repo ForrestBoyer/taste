@@ -12,6 +12,8 @@
 .lib-search { margin: 0 12px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--well); color: var(--text); font: inherit; font-size: 13px; outline: 0; }
 .lib-search::placeholder { color: var(--muted); }
 .lib-search:focus-visible { box-shadow: 0 0 0 2px var(--mark); }
+.lib-side > .dictate { margin: 0 12px; }
+.dictate > .lib-search { margin: 0; }
 .lib-devices { margin: 0 12px; }
 .lib-devices button { flex: 1; padding: 0 6px; }
 .lib-groups { position: relative; z-index: 0; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 12px; border-top: 1px solid var(--line); }
