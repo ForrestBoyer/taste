@@ -1,11 +1,10 @@
 /* The Library page: filters and categories at the left, and every component
    that passes the filters on one page that scrolls. */
-/* The page takes the chosen appearance, so the components stand on it as they
-   would in an app. */
-.pg[data-theme="light"] { color-scheme: light; --bg: #f2f2f3; --surface: #ffffff; --text: #18181b; --muted: #6b6b73; --line: #dcdce0; --well: rgba(24, 24, 27, .07); --well-strong: rgba(24, 24, 27, .12); --thumb: var(--surface); }
-.pg[data-theme="dark"] { color-scheme: dark; --bg: #141416; --surface: #1e1e21; --text: #ececef; --muted: #9a9aa3; --line: #34343a; --well: rgba(236, 236, 239, .09); --well-strong: rgba(236, 236, 239, .16); --thumb: var(--line); }
-.pg[data-theme] { background: var(--bg); color: var(--text); }
-.pg[data-theme] .pg-seg .slide { background: var(--thumb); }
+/* Where the components stand takes the chosen appearance, so they stand on it
+   as they would in an app. The filters and the bar follow the site's. */
+.pg[data-theme="light"] .lib { color-scheme: light; --bg: #f2f2f3; --surface: #ffffff; --text: #18181b; --muted: #6b6b73; --line: #dcdce0; --well: rgba(24, 24, 27, .07); --well-strong: rgba(24, 24, 27, .12); --thumb: var(--surface); }
+.pg[data-theme="dark"] .lib { color-scheme: dark; --bg: #141416; --surface: #1e1e21; --text: #ececef; --muted: #9a9aa3; --line: #34343a; --well: rgba(236, 236, 239, .09); --well-strong: rgba(236, 236, 239, .16); --thumb: var(--line); }
+.pg[data-theme] .lib { background: var(--bg); color: var(--text); }
 .pg-bar { border-bottom: 1px solid var(--line); }
 
 .lib-side { position: relative; width: 232px; flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-right: 1px solid var(--line); background: var(--surface); }

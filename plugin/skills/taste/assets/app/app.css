@@ -1,7 +1,7 @@
 /* The trial chrome stays neutral so it does not compete with, or bias, the
    options it frames. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f2f2f3;
   --surface: #ffffff;
   --text: #18181b;
@@ -23,20 +23,22 @@
   color: var(--text);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141416;
-    --surface: #1e1e21;
-    --text: #ececef;
-    --muted: #9a9aa3;
-    --line: #34343a;
-    --accent: #ececef;
-    --accent-text: #141416;
-    --well: rgba(236, 236, 239, .09);
-    --mark: #5eb0ff;
-    --mark-tint: rgba(10, 132, 255, .24);
-    --well-strong: rgba(236, 236, 239, .16);
-  }
+/* The site's own appearance, from the switch at the top right of every page
+   or else the system's, set on the page before it paints. It leaves the
+   options and components alone: they have their own switch. */
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --bg: #141416;
+  --surface: #1e1e21;
+  --text: #ececef;
+  --muted: #9a9aa3;
+  --line: #34343a;
+  --accent: #ececef;
+  --accent-text: #141416;
+  --well: rgba(236, 236, 239, .09);
+  --mark: #5eb0ff;
+  --mark-tint: rgba(10, 132, 255, .24);
+  --well-strong: rgba(236, 236, 239, .16);
 }
 
 * { box-sizing: border-box; }
@@ -55,9 +57,13 @@ textarea, input { user-select: text; -webkit-user-select: text; }
 h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
 /* A round's own toggles, such as density or scale: every option takes the
    setting at once. */
-.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 10px; }
+.settings { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 10px; }
+.settings:not(:has(> :not([hidden]))) { display: none; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; }
 .controls[hidden] { display: none; }
 .control { display: flex; align-items: center; gap: 8px; }
+.control[hidden] { display: none; }
+.control > kbd { margin-left: 0; color: var(--muted); }
 .control-name { font-size: 13px; color: var(--muted); }
 .control-values { display: flex; padding: 2px; border-radius: 7px; background: var(--well); }
 .control-values button { min-height: 26px; padding: 0 10px; font-weight: 600; font-size: 13px; color: var(--muted); border-color: transparent; border-radius: 5px; white-space: nowrap; }
@@ -306,9 +312,11 @@ button[hidden], .focus-pick[hidden] { display: none; }
 #area-pick, #profile-pick { min-height: 26px; padding: 0 10px; font-size: 13px; font-weight: 500; white-space: nowrap; border-color: transparent; border-radius: 999px; background: var(--well-strong); }
 .profiles { top: calc(100% + 6px); bottom: auto; left: 0; right: auto; min-width: 140px; }
 .site-progress { right: 56px; }
+/* The site's light or dark, at the right of the tab row on every page. */
 button.icon.site-mode { position: absolute; right: 10px; top: 50%; margin-top: -15px; min-height: 30px; width: 32px; }
 .site-mode .tip { bottom: auto; top: calc(100% + 6px); left: auto; right: 0; transform: none; z-index: 6; }
 .site-mode svg { width: 17px; height: 17px; }
+:root[data-appearance="dark"] .site-mode .sun, :root:not([data-appearance="dark"]) .site-mode .moon { display: none; }
 
 /* On a narrow page the why box takes its own row above the buttons. */
 @media (max-width: 640px) {

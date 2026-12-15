@@ -274,12 +274,11 @@ function setMode(next) {
   layout();
   if (el('viewer').open) layoutViewer();
 }
+// The switch is under the question, with the round's own settings, since it
+// changes only the options; the one at the top right is the site's.
 function updateMode() {
   el('mode').hidden = !modal();
-  el('mode').setAttribute('aria-label', mode === 'dark' ? 'Showing dark. Switch to light' : 'Showing light. Switch to dark');
-  el('mode').firstElementChild.innerHTML = mode === 'dark'
-    ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'
-    : '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>';
+  for (const button of el('mode').querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
 }
 function fit(stage, frame, maxWidth, maxHeight, maxScale = 1, whole = false) {
   const { width, height } = round.viewport;
@@ -1444,7 +1443,7 @@ el('sketch-colors').querySelectorAll('.swatch').forEach(useSwatch);
 el('replay-all').addEventListener('click', replayAll);
 el('highlight').addEventListener('click', () => setHighlight(!highlighting));
 el('motion-play').addEventListener('click', togglePlay);
-el('mode').addEventListener('click', () => setMode(mode === 'dark' ? 'light' : 'dark'));
+for (const button of el('mode').querySelectorAll('button')) button.addEventListener('click', () => setMode(button.dataset.mode));
 el('area-pick').addEventListener('click', () => showAreas(el('areas').hidden));
 el('profile-pick').addEventListener('click', () => showProfiles(el('profiles').hidden));
 el('motion-speed').addEventListener('click', () => showSpeeds(el('motion-speeds').hidden));
