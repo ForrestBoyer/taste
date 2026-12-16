@@ -377,7 +377,9 @@ function renderViewPick(next) {
 // Arrange the options in whichever number of columns shows them largest,
 // preferring side by side when the sizes are close.
 function bestGrid(count, areaWidth, areaHeight, lineHeight, gapX, gapY) {
-  const { width, height } = round.viewport;
+  const { width } = round.viewport;
+  // One view of every option has its own shape to arrange.
+  const height = pickedView === null ? round.viewport.height : slicesShown(false)[0].height;
   let best = null;
   for (let cols = count; cols >= 1; cols -= 1) {
     const rows = Math.ceil(count / cols);
@@ -411,7 +413,10 @@ function layout() {
     }
     // Above each option sits its number and title, and the names of its
     // views when they sit side by side; below it, its controls.
-    const tallest = Math.max(...cards.map((card) => card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + card.querySelector('.view-names').offsetHeight + 8));
+    const tallest = Math.max(...cards.map((card) => {
+      const names = card.querySelector('.view-names');
+      return card.querySelector('.card-line').offsetHeight + card.querySelector('.card-head').offsetHeight + (names.hidden ? 0 : names.offsetHeight + 8) + 8;
+    }));
     if (tallest + 8 <= lineHeight) break;
     lineHeight = tallest + 8;
   }
