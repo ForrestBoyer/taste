@@ -626,9 +626,11 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
     // own error, there is nothing to add up to.
     const span = viewportOf(round, guide)?.height / (round.stacked === 2 ? 2 : 1);
     if (!Array.isArray(views) || views.length < 2 || views.length > 6) errors.push('views must name 2 to 6 views');
-    else if (!views.every((view) => typeof view?.label === 'string' && view.label.trim() && Number.isFinite(view.height) && view.height > 0)) errors.push('each view needs a label and a positive height');
+    else if (!views.every((view) => typeof view?.label === 'string' && view.label.trim() && Number.isInteger(view.height) && view.height > 0)) errors.push('each view needs a label and a positive height in whole pixels');
     else if (new Set(views.map((view) => view.label.trim())).size < views.length) errors.push('each view needs a label of its own');
-    else if (span > 0 && Math.abs(views.reduce((sum, view) => sum + view.height, 0) - span) > 0.5) errors.push(`the views' heights must add up to ${span}, the height of ${round.stacked === 2 ? 'each half of ' : ''}an option`);
+    // The page's own name for an option shown entire, beside the views' names.
+    else if (views.some((view) => view.label.trim().toLowerCase() === 'whole')) errors.push('a view cannot be named Whole, the page\'s name for the whole option');
+    else if (span > 0 && views.reduce((sum, view) => sum + view.height, 0) !== span) errors.push(`the views' heights must add up to ${span}, the height of ${round.stacked === 2 ? 'each half of ' : ''}an option`);
     if (round.stacked > 2) errors.push('a round has views or stacked parts, not both');
   }
   if (round.tester !== undefined) {

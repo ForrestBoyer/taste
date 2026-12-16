@@ -66,9 +66,22 @@ test('views name slices that fill each option, or each half of one stacked light
   assert.match(valid(sampleRound({ viewport, views: [views[0], { height: 300 }] })).join(), /a label and a positive height/);
   assert.match(valid(sampleRound({ viewport, views: [views[0], { label: 'Close up', height: '300' }] })).join(), /a label and a positive height/);
   assert.match(valid(sampleRound({ viewport, views: [views[0], { label: ' In place ', height: 300 }] })).join(), /a label of its own/);
+  assert.match(valid(sampleRound({ viewport, views: [views[0], { label: '  ', height: 300 }] })).join(), /a label and a positive height/);
+  assert.match(valid(sampleRound({ viewport, views: [{ label: 'whole', height: 700 }, views[1]] })).join(), /cannot be named Whole/);
+  for (const height of [0, -300, 299.5]) {
+    assert.match(valid(sampleRound({ viewport, views: [views[0], { label: 'Close up', height }] })).join(), /a positive height in whole pixels/);
+  }
+  assert.match(valid(sampleRound({ viewport, views: [{ label: 'In place', height: 700.5 }, { label: 'Close up', height: 299.5 }] })).join(), /whole pixels/);
+  const seven = Array.from({ length: 7 }, (_, i) => ({ label: `View ${i + 1}`, height: 100 }));
+  assert.match(valid(sampleRound({ viewport: { width: 400, height: 700 }, views: seven })).join(), /2 to 6 views/);
+  assert.deepEqual(valid(sampleRound({ viewport: { width: 400, height: 600 }, views: seven.slice(0, 6) })), []);
   assert.match(valid(sampleRound({ viewport: { width: 400, height: 1200 }, views })).join(), /add up to 1200/);
+  assert.match(valid(sampleRound({ viewport: { width: 400, height: 1001 }, views })).join(), /add up to 1001/);
   assert.deepEqual(valid(sampleRound({ viewport: { width: 400, height: 2000 }, stacked: 2, views })), []);
-  assert.match(valid(sampleRound({ viewport: { width: 400, height: 3000 }, stacked: 3, views })).join(), /views or stacked parts, not both/);
+  assert.match(valid(sampleRound({ viewport: { width: 400, height: 2001 }, stacked: 2, views })).join(), /add up to 1000\.5, the height of each half/);
+  for (const stacked of [3, 4]) {
+    assert.match(valid(sampleRound({ viewport: { width: 400, height: 1000 * stacked }, stacked, views })).join(), /views or stacked parts, not both/);
+  }
   // Without a viewport of its own, a round's views slice the area's screen.
   const { viewport: screen, ...bare } = sampleRound({ views });
   assert.deepEqual(valid(bare, { ...interfaces, viewports: { mobile: { width: 400, height: 1000 } } }), []);
