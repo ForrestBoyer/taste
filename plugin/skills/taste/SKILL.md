@@ -269,16 +269,14 @@ These hold in every area; the guide adds what its kind of thing needs.
   belongs to. The part being judged is what the user meets first, already
   doing what it does; they never hunt for it, trigger it or imagine it. A
   description of an option is not an option.
-- **Choose how to show it.** For every round, decide how its subject is
-  best seen before reaching for one frame per option, without waiting to
-  be asked. Ask what the user must see to judge it, and build each option
-  to show exactly that: the thing in place and up close, several together
-  and one alone, the moments of a sequence, or its states side by side.
-  A typeface might be judged as a paragraph, a headline and one large
-  letter; a card as one alone and a stack of its kind. Give each such part
-  a name in `views`, so the user can compare one view across the options
-  and see an option's views apart. Choose afresh each round: what showed
-  one subject best may hide another.
+- **Choose how to show it.** For every round, without waiting to be asked,
+  decide what the user must see to judge its subject, and build each
+  option to show exactly that: the thing in place and up close, several
+  together and one alone, the moments of a sequence, or its states side by
+  side. Name each such part in `views`, so the user can compare one view
+  across the options and see an option's views apart. Views add to the
+  way the thing is met and never stand in for it. Choose afresh each
+  round: what showed one subject best may hide another.
 - **Make every option good.** Each is something a capable maker would put
   out, and each follows the ideas already settled. An option with a flaw
   teaches nothing, because the user rejects it for the flaw. Break an idea
