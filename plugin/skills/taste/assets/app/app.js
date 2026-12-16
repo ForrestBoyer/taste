@@ -132,10 +132,10 @@ const controlsScript = () => round?.controls?.length
 // slides into the place of the next. And its page says how tall it is, so
 // a stacked page built taller than the round's viewport, such as each part
 // at the viewport's full height, is shown whole instead of cut. Views give
-// their own heights, so a round of views alone keeps its viewport.
+// their own heights, so a round with views keeps its viewport.
 const STACK_SCRIPT = '<style>html{overflow:hidden!important}</style><script>for(const type of ["DOMContentLoaded","load"])addEventListener(type,()=>parent.postMessage({optionHeight:document.documentElement.scrollHeight},"*"));</script>';
 function useOptionHeight(height) {
-  if (!(round?.stacked > 1 && height > round.viewport.height)) return;
+  if (!(round?.stacked > 1 && !round.views && height > round.viewport.height)) return;
   round.viewport = { ...round.viewport, height };
   for (const frame of allFrames()) frame.height = height;
   layout();
@@ -152,8 +152,12 @@ function mediaState(option) {
   const alone = shown.length === 1 || focused === index;
   return { shown: focused === null || focused === index, alone, heard: alone || hovered === option };
 }
+// An option with views is in several frames, each a copy of it: a copy not
+// on screen stops, and only the first is heard.
 function tellMedia(frame) {
-  frame.contentWindow?.postMessage({ ...(mediaStill ? STILL : mediaState(frame.option)), scale: frame.scale ?? 1 }, '*');
+  const state = mediaStill || frame.hidden ? STILL : mediaState(frame.option);
+  const first = frame === frame.parentElement?.querySelector('iframe');
+  frame.contentWindow?.postMessage({ ...state, heard: state.heard && first, scale: frame.scale ?? 1 }, '*');
 }
 function postMediaState(still = false) {
   if (!round?.media) return;
@@ -328,8 +332,12 @@ function fit(stage, maxWidth, maxHeight, maxScale = 1, slices = slicesShown(fals
   stage.classList.toggle('split', parts > 1);
   const radius = (el('options').classList.contains('mobile') ? 22 : 6) / scale;
   frames.forEach((frame, i) => {
-    frame.hidden = i >= parts;
-    if (frame.hidden) return;
+    const hide = i >= parts;
+    if (frame.hidden !== hide) {
+      frame.hidden = hide;
+      if (round.media && frame.option) tellMedia(frame);
+    }
+    if (hide) return;
     setScale(frame, scale);
     const { top, height: sliceHeight } = slices[i];
     const whole = top === 0 && sliceHeight === height;
@@ -514,7 +522,7 @@ function renderRound(next, counts) {
       // Shown alone, an option has its views side by side, each in a frame
       // of its own. They are made once, so switching options is instant.
       for (let part = 1; part < viewsOf(next).length; part += 1) {
-        const extra = makeFrame(option);
+        const extra = makeFrame(option, motion.time, true);
         extra.hidden = true;
         card.querySelector('.stage').append(extra);
       }
@@ -727,7 +735,7 @@ function replay(frame, startAt = 0) {
     return;
   }
   frame.srcdoc = '';
-  frame.srcdoc = frameHtml(frame.option, startAt);
+  frame.srcdoc = frameHtml(frame.option, startAt, frame.hidden);
 }
 
 function allFrames() {
@@ -1178,6 +1186,8 @@ let sketchColor = PEN_COLORS[0][0];
 // The option being drawn on, in place; the idea is drawn in its own dialog.
 let sketching = null;
 let stroke = null;
+// The column of its stage the stroke began in; see stageMap.
+let strokePart = 0;
 let playingBeforeSketch = false;
 
 const penSwatches = () => PEN_COLORS.map(([color, name, meaning]) =>
@@ -1223,13 +1233,12 @@ function stageMap(stage) {
     height: height * scale,
     toStage: ([x, y]) => [x * scale + i * step, (y - top) * scale],
   }));
+  const partAt = ([x, y]) => columns.findIndex((column) => x >= column.left && x <= column.left + column.width && y >= 0 && y <= column.height);
   return {
     scale,
     columns,
-    toOption: ([x, y]) => {
-      const part = columns.findIndex((column) => x >= column.left && x <= column.left + column.width && y >= 0 && y <= column.height);
-      return part < 0 ? null : [(x - columns[part].left) / scale, y / scale + stage.slices[part].top];
-    },
+    partAt,
+    toOption: ([x, y], part = partAt([x, y])) => (part < 0 ? null : [(x - columns[part].left) / scale, y / scale + stage.slices[part].top]),
   };
 }
 
@@ -1268,10 +1277,11 @@ function drawLayer(card) {
   if (!strokes?.length) return;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   const map = stageMap(stage);
-  const frame = stage.querySelector('iframe');
+  const frames = stage.querySelectorAll('iframe');
   // Each column shows the drawing over its own slice and no more, as the
-  // frame under it shows that slice of the option.
-  for (const column of map.columns) {
+  // frame under it shows that slice of the option, zoomed as that frame is.
+  for (const [part, column] of map.columns.entries()) {
+    const frame = frames[part];
     context.save();
     context.beginPath();
     context.rect(column.left, 0, column.width, column.height);
@@ -1326,10 +1336,13 @@ function startStroke(event) {
   if (card.dataset.option !== sketching) return;
   const stage = card.querySelector('.stage');
   const map = stageMap(stage);
-  const point = map.toOption(pointOf(event));
-  if (!point) return;
+  const at = pointOf(event);
+  const part = map.partAt(at);
+  if (part < 0) return;
+  const point = map.toOption(at, part);
+  strokePart = part;
   event.currentTarget.setPointerCapture(event.pointerId);
-  const view = stage.querySelector('iframe').view;
+  const view = stage.querySelectorAll('iframe')[part].view;
   stroke = { color: sketchColor, width: tenth(PEN_PX / map.scale), points: [point.map(tenth)], ...(view ? { view } : {}) };
   (sketches[sketching] ??= []).push(stroke);
   drawLayer(card);
@@ -1339,8 +1352,12 @@ function extendStroke(event) {
   if (!stroke) return;
   const card = event.currentTarget.closest('.card');
   const map = stageMap(card.querySelector('.stage'));
-  const point = map.toOption(pointOf(event))?.map(tenth);
-  if (!point) return;
+  const at = pointOf(event);
+  // A stroke stays in the column it began in. Each column is another part
+  // of the option, so a point in the next one is far off in the option, and
+  // a line to it would cross what the pen never touched.
+  if (map.partAt(at) !== strokePart) return;
+  const point = map.toOption(at, strokePart).map(tenth);
   const last = stroke.points.at(-1);
   if (Math.hypot(point[0] - last[0], point[1] - last[1]) * map.scale < 1.5) return;
   stroke.points.push(point);
@@ -1355,11 +1372,12 @@ function endStroke() {
 function passWheel(event) {
   const card = event.currentTarget.closest('.card');
   const stage = card.querySelector('.stage');
-  const at = stageMap(stage).toOption(pointOf(event));
+  const map = stageMap(stage);
+  const part = map.partAt(pointOf(event));
   event.preventDefault();
-  if (!at) return;
-  const [x, y] = at;
-  stage.querySelector('iframe').contentWindow?.postMessage({
+  if (part < 0) return;
+  const [x, y] = map.toOption(pointOf(event), part);
+  stage.querySelectorAll('iframe')[part].contentWindow?.postMessage({
     wheel: { x, y, deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode, ctrlKey: event.ctrlKey },
   }, '*');
 }
@@ -1586,6 +1604,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.target.closest('textarea, input') || event.metaKey || event.ctrlKey || event.altKey) return;
+  // Enter on a view's button picks that view; it is not an answer.
+  if (event.key === 'Enter' && event.target.closest('#view-pick')) return;
   if (el('viewer').open && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     stepViewer(event.key === 'ArrowLeft' ? -1 : 1);
     return;
