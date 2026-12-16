@@ -45,6 +45,7 @@ the opposite of an earlier request, only the later one is listed.
 | Always clear what the user is looking at; the part judged is met first, already working | SKILL: Designing rounds |
 | Show a part on its whole, real screen; a mark of state beside what it applies to | interfaces guide |
 | Show small things at their own size, and an icon or drawing large | interfaces guide |
+| Choose for every round, without being asked, how its subject is best shown; compare one named view across the options, and see an option's views side by side | SKILL: Designing rounds; `references/rounds.md`, site |
 | Light and dark in one option, one shown at a time, switched with Tab | interfaces guide, site |
 | Controls work; motion can be triggered, slowed, paused and scrubbed | interfaces guide, `references/rounds.md`, site |
 | A tester holds the whole component when a round shows one part | interfaces guide, site |
