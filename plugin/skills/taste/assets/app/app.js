@@ -368,6 +368,7 @@ function renderViewPick(next) {
       button.type = 'button';
       button.textContent = index === null ? 'Whole' : views[index].label;
       button.title = index === null ? 'Show each option whole (V)' : `Show only ${views[index].label} of every option (V)`;
+      button.setAttribute('aria-pressed', String(index === pickedView));
       button.addEventListener('click', () => setView(index));
       return button;
     }),
@@ -557,7 +558,6 @@ function renderRound(next, counts) {
   );
   el('focus-pick').hidden = shown.length < 2;
   renderViewPick(next);
-  setView(null);
   setFocus(null);
   updateProgress(counts);
   updateSelection();
