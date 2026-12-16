@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The training site: serves every open instance, each in a tab of its own
-// at /<instance>/, and records answers into each one's library.
+// at /<instance>/, and records answers into each one's library. What it
+// records is pushed at once, and it pulls every little while, so another
+// machine's site shows the same tabs, rounds and answers.
 // Usage: node server.mjs [--port <n>] [--host 127.0.0.1]
 // Agents do not run this themselves: `site.mjs open` starts it when it is
 // not running. It takes the port it had last time when that is free, so a
@@ -14,11 +16,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { playgroundDir, componentsDir, listComponents, declaredIn, guideOf, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer,
   visitOrder, loadSketchStrokes, isPending, roundsDir,
-  savePlaygroundFeedback, profileName, profilesDir,
+  savePlaygroundFeedback, playgroundFeedbackPath, profileName, profilesDir, knownLibraries,
   areaName, readAreas, guideName, roundMediaPath, MEDIA_TYPES,
   withNamed, instanceName, isOwn, readInstance, writeInstance, listInstances, answeredAs } from './lib/store.mjs';
 import { askSite, liveListener, readSite, serverCode, waitsPath, writeSite } from './lib/site.mjs';
-import { saveRequest, workFilePath, workView } from './lib/work.mjs';
+import { PULL_MS, pullLibrary, share } from './lib/sync.mjs';
+import { requestsPath, saveRequest, workFilePath, workView } from './lib/work.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -45,6 +48,7 @@ const staticFiles = {
   '/stage.css': ['stage.css', 'text/css; charset=utf-8'],
   '/stage.js': ['stage.js', 'text/javascript; charset=utf-8'],
   '/playground-feedback.js': ['playground-feedback.js', 'text/javascript; charset=utf-8'],
+  '/dictation.js': ['dictation.js', 'text/javascript; charset=utf-8'],
 };
 // The pages of a tab, by what follows the instance in the address.
 const pages = { '/': 'index.html', '/playground': 'playground.html', '/library': 'library.html', '/kitchen-sink': 'library.html', '/work': 'work.html' };
@@ -196,6 +200,12 @@ async function tabs() {
   })));
 }
 
+// The site's light or dark: the one chosen at the top right, remembered in
+// the browser, or else the system's. It is set before the page paints, and
+// site-tabs.js keeps it.
+const APPEARANCE_FIRST = "(function(){var s=localStorage.getItem('taste-appearance');document.documentElement.dataset.appearance=s==='light'||s==='dark'?s:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})();";
+const APPEARANCE_SWITCH = '<button type="button" id="appearance" class="icon site-mode" aria-label="Light or dark, for the site"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg><span class="tip">Site light or dark</span></button>';
+
 // A page of the site, carrying the tabs as they are now so the row is
 // drawn with the page and not a moment after it.
 // Whether a tab has the sections that show components: it trains an area whose guide has a
@@ -231,7 +241,7 @@ async function sitePage(file, record) {
   const stage = COMPONENT_PAGES.includes(file) || file === 'playground.html'
     ? `window.stageData = ${JSON.stringify(await stageData(file, record)).replaceAll('<', '\\u003c')};`
     : '';
-  return html.replace('<head>', () => `<head>\n  <script>window.siteTabs = ${open};${work}${stage}</script>`).replace('<!--sections-->', sections);
+  return html.replace('<head>', () => `<head>\n  <script>${APPEARANCE_FIRST}window.siteTabs = ${open};${work}${stage}</script>`).replace('<!--sections-->', () => sections + APPEARANCE_SWITCH);
 }
 
 async function state(library, id, step = 0, withRound = true) {
@@ -316,6 +326,7 @@ async function serveInstance(request, response, url, record, rest) {
     if (request.method === 'POST' && rest === '/api/work/ask') {
       const entry = await saveRequest(record.work, await readBody(request));
       console.log(`${record.name}: asked ${JSON.stringify(entry)}`);
+      share(record.library, [requestsPath(record.work)], `${record.name}: ask about the part ${entry.part}`);
       return send(response, 200, await workView(record));
     }
   }
@@ -329,7 +340,7 @@ async function serveInstance(request, response, url, record, rest) {
     // Every such page takes feedback: right-click anything on it. The theme
     // and volume are set before anything is drawn, so a dark page never
     // shows a light frame first.
-    const page = playgroundMatch[3] === 'html' ? `${String(file).replace(/<head>/i, () => `<head>${PAGE_FIRST}`)}<script src="/playground-feedback.js"></script>` : file;
+    const page = playgroundMatch[3] === 'html' ? `${String(file).replace(/<head>/i, () => `<head>${PAGE_FIRST}`)}<script src="/dictation.js"></script><script src="/playground-feedback.js"></script>` : file;
     return send(response, 200, page, playgroundTypes[`.${playgroundMatch[3]}`]);
   }
   // A round's own pictures, video and sound, for its options to use. The
@@ -382,6 +393,7 @@ async function serveInstance(request, response, url, record, rest) {
     const answer = await saveAnswer(library, answerMatch[1], await readBody(request));
     recentRounds.clear();
     console.log(`${record.name}: answered ${answerMatch[1]} (${answer.verdict} ${answer.chosen.join(', ')})`.trim());
+    share(library, [path.join(roundsDir(library), answerMatch[1])], `${record.name}: answer ${answerMatch[1]}`);
     // On to the round after this one, which for a new answer is the next
     // one waiting.
     return send(response, 200, await state(library, answerMatch[1], 1));
@@ -395,19 +407,20 @@ async function serveInstance(request, response, url, record, rest) {
     if (!readAreas(library).some((area) => area.id === name)) throw Object.assign(new Error(`No area "${name}"`), { status: 404 });
     // The profile is the new area's own current one.
     const profile = withNamed({ instance: record.name, area: name }, () => profileName(library));
-    await writeInstance({ ...record, area: name, profile });
+    share(library, [await writeInstance({ ...record, area: name, profile })], `${record.name}: train in the area ${name}`);
     console.log(`${record.name}: area ${name}`);
     return send(response, 200, { ok: true });
   }
   if (request.method === 'POST' && rest === '/api/profile') {
     const { name } = await readBody(request);
     if (!(await profileNames(library)).includes(name)) throw Object.assign(new Error(`No profile "${name}"`), { status: 404 });
-    await writeInstance({ ...record, profile: name });
+    share(library, [await writeInstance({ ...record, profile: name })], `${record.name}: train in the profile ${name}`);
     console.log(`${record.name}: profile ${name}`);
     return send(response, 200, { ok: true });
   }
   if (request.method === 'POST' && rest === '/api/playground/feedback') {
     const entry = await savePlaygroundFeedback(library, await readBody(request));
+    share(library, [playgroundFeedbackPath(library)], `${record.name}: feedback on ${entry.component ?? entry.page}`);
     console.log(`${record.name}: feedback${entry.component ? ` on ${entry.component}` : ''} (${entry.kind}${entry.score ? ` ${entry.score}` : ''}) on ${entry.target.name}`);
     return send(response, 200, { ok: true });
   }
@@ -475,5 +488,11 @@ server.once('listening', async () => {
   const { port } = server.address();
   await writeSite({ host: shownHost, port, pid: process.pid, code: CODE, startedAt: new Date().toISOString() });
   console.log(`Taste training at http://${shownHost}:${port}`);
+  const pull = async () => {
+    for (const library of knownLibraries()) await pullLibrary(library);
+    recentRounds.clear();
+  };
+  pull();
+  setInterval(pull, PULL_MS).unref();
 });
 listen();

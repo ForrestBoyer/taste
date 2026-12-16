@@ -9,6 +9,7 @@
 // only the method.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -82,40 +83,113 @@ export function withNamed({ instance, area, profile }, work) {
   return forRequest.run({ instance: instance ?? null, area: area ?? null, profile: profile ?? null }, work);
 }
 
+// The root of the Git repository a library is in, or null when it is in
+// none.
+const repositories = new Map();
+export function repositoryOf(library) {
+  if (!repositories.has(library)) {
+    let root = null;
+    try {
+      root = path.resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: library, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim());
+    } catch {
+      // Not in a Git repository, or not there at all.
+    }
+    repositories.set(library, root);
+  }
+  return repositories.get(library);
+}
+
 // An instance is one piece of training: its own tab on the training site,
-// and its own rounds. Its record, kept on this machine and outside the
-// library, says which library, area and profile it trains in.
-export function instancesDir() {
-  return path.join(path.dirname(pointerPath()), 'instances');
+// and its own rounds. Its record says which area and profile it trains in.
+// The records are kept in tabs/ at the root of the library's repository:
+// beside the library and not in it, since a tab is not taste, but pushed
+// with it, so every machine with a clone of the library has the same tabs.
+// tabs/<name>/tab.json is the record, and tabs/<name>/work/ the record of
+// the existing work the tab improves, when it improves some. A library in
+// no repository keeps tabs/ in its own folder.
+export function tabsDir(library) {
+  return path.join(repositoryOf(library) ?? library, 'tabs');
 }
 
-export function instancePath(name) {
-  return path.join(instancesDir(), `${name}.json`);
+export function tabDir(library, name) {
+  return path.join(tabsDir(library), name);
 }
 
-export function readInstance(name) {
+export function tabWorkDir(library, name) {
+  return path.join(tabDir(library, name), 'work');
+}
+
+// The libraries other than the one this machine is pointed at that a tab
+// was opened in here, one a line, so their tabs show too.
+export function otherLibrariesPath() {
+  return path.join(path.dirname(pointerPath()), 'libraries');
+}
+
+export function knownLibraries() {
+  let others = [];
   try {
-    return JSON.parse(readFileSync(instancePath(name), 'utf8'));
+    others = readFileSync(otherLibrariesPath(), 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  return [...new Set([findLibrary(), ...others].filter(Boolean).map((library) => path.resolve(library)))];
+}
+
+// A tab's record as the scripts use it: with its library, and the folder of
+// its work as a full path. The file keeps a folder inside the repository
+// relative to the tab, so the record holds on every machine.
+function readTab(library, name) {
+  let text;
+  try {
+    text = readFileSync(path.join(tabDir(library, name), 'tab.json'), 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;
   }
+  const record = JSON.parse(text);
+  return { ...record, name, library, ...(record.work ? { work: path.resolve(tabDir(library, name), record.work) } : {}) };
 }
 
-export async function writeInstance(record) {
-  await fs.mkdir(instancesDir(), { recursive: true });
-  await fs.writeFile(instancePath(record.name), `${JSON.stringify(record, null, 2)}\n`);
+export function readInstance(name) {
+  for (const library of knownLibraries()) {
+    const record = readTab(library, name);
+    if (record) return record;
+  }
+  return null;
 }
 
+// Writes a tab's record and returns its folder.
+export async function writeInstance({ library, name, work, ...rest }) {
+  const folder = tabDir(library, name);
+  const fromRoot = work && path.relative(repositoryOf(library) ?? library, work);
+  const inside = fromRoot !== undefined && !fromRoot.startsWith('..') && !path.isAbsolute(fromRoot);
+  const kept = work ? { work: inside ? path.relative(folder, work).split(path.sep).join('/') || '.' : work } : {};
+  await fs.mkdir(folder, { recursive: true });
+  await fs.writeFile(path.join(folder, 'tab.json'), `${JSON.stringify({ name, ...rest, ...kept }, null, 2)}\n`);
+  if (!knownLibraries().includes(path.resolve(library))) {
+    await fs.mkdir(path.dirname(otherLibrariesPath()), { recursive: true });
+    await fs.appendFile(otherLibrariesPath(), `${path.resolve(library)}\n`);
+  }
+  return folder;
+}
+
+// Removes a tab's folder, with the record of any work kept in it, and
+// returns the record it had, or null when no tab has the name.
 export async function removeInstance(name) {
-  await fs.rm(instancePath(name), { force: true });
+  const record = readInstance(name);
+  if (record) await fs.rm(tabDir(record.library, name), { recursive: true, force: true });
+  return record;
 }
 
-// Every instance open on this machine, in the order they were opened, so a
-// tab keeps its place as others come and go.
+// Every open instance, in the order they were opened, so a tab keeps its
+// place as others come and go.
 export async function listInstances() {
-  const files = await fs.readdir(instancesDir()).catch(() => []);
-  return files.filter((file) => file.endsWith('.json')).map((file) => readInstance(file.slice(0, -5)))
+  const records = [];
+  for (const library of knownLibraries()) {
+    const entries = await fs.readdir(tabsDir(library), { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) if (entry.isDirectory()) records.push(readTab(library, entry.name));
+  }
+  return records.filter(Boolean)
     .sort((a, b) => (a.openedAt ?? '').localeCompare(b.openedAt ?? '') || a.name.localeCompare(b.name));
 }
 
@@ -559,6 +633,7 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
     if (typeof file !== 'string' || file.includes('/') || !file.endsWith('.html')) errors.push('tester needs an .html file in the round folder');
     if (!(viewport?.width > 0 && viewport?.height > 0)) errors.push('tester needs a viewport with positive width and height');
   }
+  if (round.controls !== undefined) errors.push(...controlErrors(round.controls));
   if (round.subject !== undefined && (typeof round.subject !== 'string' || !round.subject.trim())) errors.push('subject must be a few words');
   if (round.priority !== undefined && !Number.isFinite(round.priority)) errors.push('priority must be a number');
   const current = (Array.isArray(round.options) ? round.options : []).filter((option) => option.current);
@@ -573,6 +648,38 @@ export function validateRound(round, folderName, guide = NO_GUIDE) {
   }
   if (round.answer != null) errors.push(...validateAnswer(round, round.answer));
   return errors;
+}
+
+// A round's own toggles: each control has an id, an optional label, two to
+// eight values (ids, or { id, label }) and an optional default among them.
+function controlErrors(controls) {
+  if (!Array.isArray(controls) || controls.length < 1 || controls.length > 6) return ['controls must list 1 to 6 controls'];
+  const errors = [];
+  const seen = new Set();
+  for (const control of controls) {
+    if (!ID_PATTERN.test(control?.id ?? '')) { errors.push('each control needs an id in lowercase words joined by hyphens'); continue; }
+    if (seen.has(control.id)) errors.push(`control "${control.id}" is repeated`);
+    seen.add(control.id);
+    if (control.label !== undefined && (typeof control.label !== 'string' || !control.label.trim())) errors.push(`control "${control.id}" label must be a few words`);
+    const values = Array.isArray(control.values) ? control.values.map((value) => (typeof value === 'string' ? value : value?.id)) : [];
+    if (values.length < 2 || values.length > 8) errors.push(`control "${control.id}" needs 2 to 8 values`);
+    if (!values.every((value) => ID_PATTERN.test(value ?? ''))) errors.push(`control "${control.id}" values must be lowercase words joined by hyphens`);
+    if (new Set(values).size !== values.length) errors.push(`control "${control.id}" repeats a value`);
+    if (control.default !== undefined && !values.includes(control.default)) errors.push(`control "${control.id}" default must be one of its values`);
+  }
+  return errors;
+}
+
+// The settings the user had each control at when they answered, kept only
+// for the round's own controls and values.
+function cleanControls(round, controls) {
+  if (!round.controls?.length || !controls || typeof controls !== 'object') return undefined;
+  const kept = {};
+  for (const control of round.controls) {
+    const values = control.values.map((value) => (typeof value === 'string' ? value : value.id));
+    if (values.includes(controls[control.id])) kept[control.id] = controls[control.id];
+  }
+  return Object.keys(kept).length ? kept : undefined;
 }
 
 export function validateAnswer(round, answer) {
@@ -605,6 +712,8 @@ export function validateAnswer(round, answer) {
     const stored = typeof strokes === 'string' && strokes === `sketch-${key}.svg`;
     if (!stored && !validStrokes(strokes)) errors.push(`sketch for "${key}" is not a list of strokes`);
   }
+  const view = answer?.feedback?.view;
+  if (view !== undefined && !validView(view)) errors.push('view is a small object an option gave');
   const optionFeedback = answer?.feedback?.options ?? {};
   for (const id of Object.keys(optionFeedback)) {
     if (!optionIds.includes(id)) errors.push(`feedback names unknown option "${id}"`);
@@ -613,6 +722,12 @@ export function validateAnswer(round, answer) {
 }
 
 const COLOR = /^#[0-9a-f]{6}$/i;
+
+// The view a round's options shared when it was answered, as an option gave
+// it; see "Option files" in references/rounds.md.
+function validView(view) {
+  return view !== null && typeof view === 'object' && !Array.isArray(view) && JSON.stringify(view).length <= 2000;
+}
 
 function validStrokes(strokes) {
   return Array.isArray(strokes) && strokes.length > 0 && strokes.length <= 2000 && strokes.every((stroke) =>
@@ -629,10 +744,15 @@ function sketchSvg(strokes, { width, height }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">\n${marks.join('\n')}\n</svg>\n`;
 }
 
-// An option with its sketch laid over it, to open and see both together.
-function sketchedOption(html, svg) {
+// An option with its sketch laid over it, to open and see both together,
+// at the view it was drawn on.
+function sketchedOption(html, svg, view) {
   const overlay = `<div style="position:fixed;inset:0;pointer-events:none;z-index:2147483647">${svg}</div>`;
-  return html.includes('</body>') ? html.replace('</body>', `${overlay}</body>`) : html + overlay;
+  const drawn = html.includes('</body>') ? html.replace('</body>', `${overlay}</body>`) : html + overlay;
+  if (!view) return drawn;
+  const script = `<script>window.tasteView=${JSON.stringify(view).replaceAll('<', '\\u003c')};</script>`;
+  const head = drawn.match(/<head[^>]*>/i);
+  return head ? drawn.slice(0, head.index + head[0].length) + script + drawn.slice(head.index + head[0].length) : script + drawn;
 }
 
 // Answers once named a single chosen option, or null, rather than a list.
@@ -748,9 +868,13 @@ export async function loadSketchStrokes(library, round) {
 }
 
 // The size a round's options show at: its own, or else the guide's for
-// its platform or for every round.
+// its platform or for every round. A round's own viewport holds every part
+// of a stacked option; the guide's is one screen, so a stacked option
+// without one of its own is that screen once for each part.
 export function viewportOf(round, guide = NO_GUIDE) {
-  return round.viewport ?? guide.viewports?.[round.platform] ?? guide.viewport ?? null;
+  if (round.viewport) return round.viewport;
+  const screen = guide.viewports?.[round.platform] ?? guide.viewport ?? null;
+  return screen && round.stacked > 1 ? { ...screen, height: screen.height * round.stacked } : screen;
 }
 
 // Pictures, video and sound an option can use by name from its round's
@@ -806,11 +930,15 @@ export async function saveAnswer(library, id, answer) {
       ),
     },
   };
+  const controls = cleanControls(round, answer?.controls);
+  if (controls) clean.controls = controls;
   const sketches = answer?.feedback?.sketches ?? {};
-  const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches } });
+  const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches, view: answer?.feedback?.view } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   const folder = path.join(roundsDir(library), id);
   const viewport = viewportOf(round, guideOf(library));
+  const view = answer?.feedback?.view;
+  if (view) clean.feedback.view = view;
   if (Object.keys(sketches).length) clean.feedback.sketches = {};
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
@@ -823,7 +951,7 @@ export async function saveAnswer(library, id, answer) {
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
     const html = await fs.readFile(path.join(folder, option.file), 'utf8');
-    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg));
+    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg, view));
   }
   const file = path.join(folder, 'round.json');
   const temporary = `${file}.${process.pid}.tmp`;

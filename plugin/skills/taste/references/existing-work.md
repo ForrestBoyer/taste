@@ -1,9 +1,11 @@
 # Existing work
 
 How to change something that already exists so it is the way the user
-likes: an app, a screen, a flow, a template, a video, a document.
-[Apply to existing work](../SKILL.md#apply-to-existing-work) says what this
-is for and how it differs from training.
+likes: an app, a screen, a flow, a template, a video, a document. Training
+asks what the user likes; this changes real work, part by part, to what
+they pick. Each answer is recorded in the library like any other. What
+happened to the work, such as what changed and what is left, is not taste:
+it stays in the work's [record](work.md) and never enters the library.
 
 The user never has to say what is wrong or describe a fix. This process
 finds what could be better, shows each improvement beside the part as it is
@@ -42,11 +44,12 @@ The record is a folder with a `work.json` that lists the parts of the work,
 in the format [Work records](work.md) gives, and a picture or video of each
 part. Only the agent training the work's tab writes it.
 
-Keep it outside the library and outside the work itself: it is working
-material for one exercise, and what lasts is the changed work and the
-taste. Use the place the project or environment keeps working files that
-need not last, or else `~/.config/taste/work/<work>/`, beside the site's
-own records.
+Keep it in `tabs/<name>/work/` at the root of the library's repository,
+where `<name>` is the tab's: outside the library and outside the work
+itself, since it is working material for one exercise and what lasts is
+the changed work and the taste, but pushed with the library, so the user
+can carry on from another machine. Commit and push it whenever you change
+it. Closing the tab removes it; Git keeps it.
 
 ## The work
 

@@ -42,7 +42,7 @@ It creates the round's folder if needed and writes three files there:
 
 | File | What it is |
 | --- | --- |
-| `<option>.mp4` | A small copy with its sound, which the page plays. Video and sound files in rounds are kept out of Git by the library's `.gitignore`: they are large, and can be made again from the source. |
+| `<option>.mp4` | A small copy with its sound, which the page plays. It is committed with the round, so the round plays on every machine. |
 | `<option>.jpg` | A strip of eight stills across the option. It is kept in Git, so the option can still be read where the video is not, and is what to look at to check an option yourself. |
 | `<option>.html` | The option's page: the video, filling the frame. |
 
@@ -116,6 +116,5 @@ treat the rest as options to put up against alternatives.
 ## Applying
 
 Before making or reviewing a video, read the chain's ideas and the
-profile's `specifics.md`, then the preference for the format and for each
-part and concept the video involves. Check the finished video against
+profile's `specifics.md`. Check the finished video against
 each idea's bad examples by watching it, start to finish, with sound.

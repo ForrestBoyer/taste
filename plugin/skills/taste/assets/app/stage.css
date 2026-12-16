@@ -15,7 +15,7 @@
 .slide { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; }
 .slide.moves { transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1); }
 .pg-seg .slide { border-radius: 6px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
-@media (prefers-color-scheme: dark) { .pg-seg .slide { background: var(--line); box-shadow: none; } }
+:root[data-appearance="dark"] .pg-seg .slide { background: var(--line); box-shadow: none; }
 .pg-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 /* A page not in view keeps its size, so it draws itself rightly while away. */
 .pg-view { position: absolute; inset: 0 16px 16px; display: flex; align-items: center; justify-content: center; }

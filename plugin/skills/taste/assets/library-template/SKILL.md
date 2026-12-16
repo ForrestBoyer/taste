@@ -34,7 +34,6 @@ choices built from them.
 | `areas/<area>/topics.json` | The ground to cover in that area, when it has a map of its own |
 | `areas/<area>/profiles/current` | The name of the profile in use in that area |
 | `areas/<area>/profiles/<name>/specifics.md` | What that profile settled on: the concrete choices and their values |
-| `areas/<area>/profiles/<name>/preferences/<topic>.md` | What is preferred for each topic, from the whole area down to each context |
 | `areas/<area>/profiles/<name>/notes/` | What the person said outside rounds |
 | `areas/<area>/profiles/<name>/rounds/` | Every question asked and how it was answered: the evidence |
 | `areas/<area>/profiles/<name>/playground/` | Where the area has one, everything settled working together |
@@ -55,12 +54,11 @@ Otherwise:
 3. Choose one profile of the area: the one the user or the project names,
    otherwise the one in its `profiles/current`. Read its `specifics.md`,
    and never mix the specifics of two profiles in one piece of work.
-4. Read the file in that profile's `preferences/` for each topic the work
-   involves, and use the narrowest scope that fits.
-5. For a part the profile does not cover, do not copy the nearest thing.
-   Make it from the ideas, using each one's "For something new" line, and
-   check it against each one's bad examples.
-6. When reporting, name the ideas and specifics that shaped the work, and
+4. Where the specifics settle a part, use them. Make everything else from
+   the ideas, using each one's "For something new" line, and check it
+   against each one's bad examples. Do not copy the nearest settled thing
+   instead.
+5. When reporting, name the ideas and specifics that shaped the work, and
    the area each came from.
 
 ## Changing it

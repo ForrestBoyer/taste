@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
-  useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, withNamed, areaName, profileName,
+  useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, knownLibraries, tabDir, tabWorkDir, withNamed, areaName, profileName,
   consolidatedAt, stampConsolidated, sinceConsolidated, answeredAs,
 } from '../lib/store.mjs';
 
@@ -172,12 +172,37 @@ test('a round may name the ideas it was built from', () => {
   assert.match(valid(sampleRound({ ideas: ['Not An Id'] })).join(), /ideas must list/);
 });
 
+test('a round may give controls every option takes, and the answer keeps their settings', async () => {
+  const controls = [
+    { id: 'density', values: ['sparse', 'dense'], default: 'dense' },
+    { id: 'scale', label: 'Scale', values: [{ id: 'small', label: '12 nodes' }, { id: 'large' }] },
+  ];
+  assert.deepEqual(valid(sampleRound({ controls })), []);
+  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['only'] }] })).join(), /2 to 8 values/);
+  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['a', 'b'], default: 'c' }] })).join(), /default must be one/);
+  assert.match(valid(sampleRound({ controls: [] })).join(), /1 to 6 controls/);
+  const library = await libraryWith(sampleRound({ controls }));
+  await saveAnswer(library, '2026-01-01-001-toggle', {
+    verdict: 'chosen', chosen: ['a'], shownOrder: ['a', 'b', 'c'],
+    controls: { density: 'sparse', scale: 'nowhere', extra: 'x' },
+  });
+  const [round] = await listRounds(library);
+  assert.deepEqual(round.answer.controls, { density: 'sparse' });
+});
+
 test('rounds load with their option HTML and default viewport', async () => {
   const library = await libraryWith(sampleRound());
   const [round] = await listRounds(library);
   const loaded = await loadRoundWithHtml(library, round);
   assert.equal(loaded.options[1].html, '<p>b</p>');
   assert.deepEqual(loaded.viewport, { width: 390, height: 844 });
+});
+
+test('a stacked round without a viewport of its own holds one default screen per part', async () => {
+  const library = await libraryWith(sampleRound({ stacked: 2 }));
+  const [round] = await listRounds(library);
+  const loaded = await loadRoundWithHtml(library, round);
+  assert.deepEqual(loaded.viewport, { width: 390, height: 1688 });
 });
 
 test('an answer records the choice, the order shown and trimmed feedback', async () => {
@@ -235,6 +260,22 @@ test('sketches are saved as drawings and over their option', async () => {
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.svg'), 'utf8'), /points="10,10 40,30"/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8'), /<p>b<\/p><div style="position:fixed/);
   assert.match(await fs.readFile(path.join(folder, 'sketch-overall.svg'), 'utf8'), /<circle cx="5"/);
+});
+
+test('a sketch opens at the view it was drawn on', async () => {
+  const library = await libraryWith(sampleRound());
+  const id = '2026-01-01-001-toggle';
+  const view = { scale: 'whole', node: 'n</script>', x: 0.5, y: 0.5, zoom: 3 };
+  await saveAnswer(library, id, {
+    verdict: 'none', shownOrder: ['a', 'b', 'c'],
+    feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[10, 10]] }] }, view },
+  });
+  const [round] = await listRounds(library);
+  assert.deepEqual(round.answer.feedback.view, view);
+  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
+  const html = await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8');
+  assert.match(html, /<script>window\.tasteView=\{"scale":"whole","node":"n\\u003c\/script>"/);
+  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { view: [1] } }), { status: 400 });
 });
 
 test('malformed sketches are refused', async () => {
@@ -303,6 +344,8 @@ test('a command that names an instance works where that instance has its tab', a
   process.env.XDG_CONFIG_HOME = config;
   try {
     const library = await libraryWith(sampleRound(), 'recipes');
+    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
+    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
     assert.equal(readInstance('kitchen'), null);
     await writeInstance({ name: 'kitchen', library, area: 'recipes', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z' });
     assert.equal(useNamed({ instance: 'kitchen' }), library);
@@ -320,6 +363,36 @@ test('a command that names an instance works where that instance has its tab', a
     useInstance(null);
     useArea(null);
     useProfile(null);
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
+  }
+});
+
+test('a tab is kept with its library, its work by a path that holds on any machine', async () => {
+  const config = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-config-'));
+  const before = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = config;
+  try {
+    const library = await libraryWith(sampleRound());
+    const other = await libraryWith(sampleRound());
+    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
+    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
+    const work = tabWorkDir(library, 'garden');
+    const folder = await writeInstance({ name: 'garden', library, area: 'interfaces', profile: 'one', work, openedAt: '2026-01-02T00:00:00.000Z' });
+    assert.equal(folder, tabDir(library, 'garden'));
+    const kept = JSON.parse(await fs.readFile(path.join(folder, 'tab.json'), 'utf8'));
+    assert.deepEqual(kept, { name: 'garden', area: 'interfaces', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z', work: 'work' });
+    assert.equal(readInstance('garden').work, work);
+    assert.equal(readInstance('garden').library, library);
+    // A tab opened in another library is remembered on this machine.
+    await writeInstance({ name: 'attic', library: other, area: 'interfaces', profile: 'one', openedAt: '2026-01-03T00:00:00.000Z' });
+    assert.deepEqual(knownLibraries(), [library, other]);
+    assert.deepEqual((await listInstances()).map((record) => [record.name, record.library]), [['garden', library], ['attic', other]]);
+    // Closing a tab takes the record of its work with it.
+    await fs.mkdir(work, { recursive: true });
+    assert.equal((await removeInstance('garden')).name, 'garden');
+    await assert.rejects(fs.access(tabDir(library, 'garden')));
+    assert.equal(await removeInstance('garden'), null);
+  } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
   }
 });

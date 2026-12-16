@@ -9,10 +9,14 @@
 <body>
   <nav id="instances" class="instance-tabs" aria-label="Training tabs" hidden></nav>
   <script src="/site-tabs.js"></script>
-  <nav class="site-tabs" aria-label="Sections"><div class="site-left"><div class="speed area"><button type="button" id="area-pick" aria-haspopup="true" aria-expanded="false" aria-controls="areas" title="Switch area" hidden></button><div id="areas" class="speeds profiles" role="group" aria-label="Area" hidden></div></div><div class="speed profile"><button type="button" id="profile-pick" aria-haspopup="true" aria-expanded="false" aria-controls="profiles" title="Switch profile" hidden></button><div id="profiles" class="speeds profiles" role="group" aria-label="Profile" hidden></div></div><span id="meta" class="site-meta"></span></div><!--sections--><span id="progress" class="site-edge site-progress"></span><button type="button" id="mode" class="icon site-mode" aria-label="Light or dark" hidden><svg viewBox="0 0 24 24"></svg><span class="tip">Light or dark <kbd>Tab</kbd></span></button></nav>
+  <nav class="site-tabs" aria-label="Sections"><div class="site-left"><div class="speed area"><button type="button" id="area-pick" aria-haspopup="true" aria-expanded="false" aria-controls="areas" title="Switch area" hidden></button><div id="areas" class="speeds profiles" role="group" aria-label="Area" hidden></div></div><div class="speed profile"><button type="button" id="profile-pick" aria-haspopup="true" aria-expanded="false" aria-controls="profiles" title="Switch profile" hidden></button><div id="profiles" class="speeds profiles" role="group" aria-label="Profile" hidden></div></div><span id="meta" class="site-meta"></span></div><!--sections--><span id="progress" class="site-edge site-progress"></span></nav>
   <main id="round" class="round" hidden>
     <header class="top">
       <h1 id="question"></h1>
+      <div class="settings">
+        <div id="mode" class="control" role="group" aria-label="Light or dark, for the options" hidden><div class="control-values"><button type="button" data-mode="light" aria-pressed="false">Light</button><button type="button" data-mode="dark" aria-pressed="false">Dark</button></div><kbd>Tab</kbd></div>
+        <div id="controls" class="controls" aria-label="Settings every option shows" hidden></div>
+      </div>
     </header>
 
     <div class="work">
@@ -77,13 +81,9 @@
 
   <dialog id="sketch" class="viewer" aria-label="Sketch">
     <div class="viewer-bar">
-      <span id="sketch-title"></span>
+      <span>Sketch an idea</span>
       <span class="spacer"></span>
-      <div id="sketch-colors" class="colors" role="group" aria-label="Pen colour">
-        <button type="button" class="swatch" data-color="#ff3b30" aria-label="Red" aria-pressed="true"></button>
-        <button type="button" class="swatch" data-color="#1d1d1f" aria-label="Black" aria-pressed="false"></button>
-        <button type="button" class="swatch" data-color="#0a84ff" aria-label="Blue" aria-pressed="false"></button>
-      </div>
+      <div id="sketch-colors" class="colors" role="group" aria-label="Pen color"></div>
       <button type="button" id="sketch-undo" class="quiet">Undo <kbd>⌘Z</kbd></button>
       <button type="button" id="sketch-clear" class="quiet">Clear</button>
       <button type="button" id="sketch-done" class="primary">Done <kbd>Esc</kbd></button>
@@ -91,6 +91,7 @@
     <div id="sketch-stage" class="viewer-stage"></div>
   </dialog>
 
+  <script src="/dictation.js" data-watch></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

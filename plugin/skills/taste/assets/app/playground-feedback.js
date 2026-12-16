@@ -1,6 +1,7 @@
 // Feedback on the playground and the component library: right-click anything
 // to say what you think of it. The server adds this script to their pages; what is
-// sent is appended to the library's playground/feedback.jsonl.
+// sent is appended to the library's playground/feedback.jsonl. The feedback
+// box takes dictation when the server has added dictation.js too.
 (() => {
 
   const host = document.createElement('div');
@@ -109,6 +110,7 @@
         if (key.key === 'Enter' && !key.shiftKey) { key.preventDefault(); go.click(); }
       });
       menu.append(field, go);
+      window.dictation?.attach(field);
       field.focus();
     });
     menu.append(scale, say);

@@ -40,6 +40,23 @@
     draw(site.tabs);
   }
 
+  // The site's light or dark, from the switch at the top right. Until one is
+  // chosen it follows the system's; a choice reaches every open page.
+  const KEY = 'taste-appearance';
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const appear = () => {
+    const chosen = localStorage.getItem(KEY);
+    document.documentElement.dataset.appearance = chosen === 'light' || chosen === 'dark' ? chosen : system.matches ? 'dark' : 'light';
+  };
+  system.addEventListener('change', appear);
+  addEventListener('storage', (event) => { if (event.key === KEY) appear(); });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('#appearance')) return;
+    localStorage.setItem(KEY, document.documentElement.dataset.appearance === 'dark' ? 'light' : 'dark');
+    appear();
+  });
+  appear();
+
   draw(window.siteTabs ?? []);
   setInterval(refresh, POLL_MS);
   window.site = { here, refresh };
