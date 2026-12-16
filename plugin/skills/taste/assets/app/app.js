@@ -127,11 +127,12 @@ const viewScript = () => `<script>window.tasteView=${JSON.stringify(sharedView)}
 const controlsScript = () => round?.controls?.length
   ? `<script>(()=>{const set=(v)=>{window.tasteControls=v;for(const[k,x]of Object.entries(v))document.documentElement.setAttribute('data-control-'+k,x);dispatchEvent(new CustomEvent('taste-controls',{detail:v}))};set(${JSON.stringify(controlValues)});addEventListener('message',(e)=>{if(e.data&&e.data.controls)set(e.data.controls)})})();</script>`
   : '';
-// A stacked option is shown one part at a time by clipping its frame, so
-// the frame must never scroll: scrolled, a part slides into the place of
-// the next. And its page says how tall it is, so a page built taller than
-// the round's viewport, such as each part at the viewport's full height,
-// is shown whole instead of cut.
+// An option with stacked parts or views is shown one slice at a time by
+// clipping its frame, so the frame must never scroll: scrolled, a slice
+// slides into the place of the next. And its page says how tall it is, so
+// a stacked page built taller than the round's viewport, such as each part
+// at the viewport's full height, is shown whole instead of cut. Views give
+// their own heights, so a round of views alone keeps its viewport.
 const STACK_SCRIPT = '<style>html{overflow:hidden!important}</style><script>for(const type of ["DOMContentLoaded","load"])addEventListener(type,()=>parent.postMessage({optionHeight:document.documentElement.scrollHeight},"*"));</script>';
 function useOptionHeight(height) {
   if (!(round?.stacked > 1 && height > round.viewport.height)) return;
@@ -234,7 +235,7 @@ function frameHtml(option, startAt, still = false) {
   const media = round.media
     ? `<script>window.__optionMedia=${JSON.stringify(still ? STILL : mediaState(option))};\n${mediaSource}</script>`
     : '';
-  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + viewScript() + highlightScript() + KEYS_SCRIPT + (round.stacked > 1 ? STACK_SCRIPT : '');
+  const script = (round.timelineMs ? `<script>window.__motionClock=${config};\n${clockSource}</script>` : '') + media + controlsScript() + viewScript() + highlightScript() + KEYS_SCRIPT + (round.stacked > 1 || round.views ? STACK_SCRIPT : '');
   const head = option.html.match(/<head[^>]*>/i);
   if (!head) return script + option.html;
   const at = head.index + head[0].length;
