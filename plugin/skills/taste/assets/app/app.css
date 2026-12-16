@@ -184,7 +184,9 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent);
 /* The why box keeps room for its text and mic; when a round's tools leave
    too little, they wrap below it. */
 .bottom .dictate { flex: 1; min-width: 0; }
-.round .bottom { flex-wrap: wrap; }
+/* A tool that wraps to the end of a line keeps its unseen tip inside the
+   page, so the page gains no sideways scroll. */
+.round .bottom { flex-wrap: wrap; overflow-x: clip; }
 .round .bottom .dictate { min-width: 140px; }
 .round .bottom #submit { margin-left: auto; }
 /* An empty alert takes no room in the wrap, yet stays in place to be read. */
@@ -221,6 +223,10 @@ button.icon:hover .tip { visibility: visible; transition: visibility 0s .35s; }
 .focus-pick button { min-height: 32px; min-width: 34px; padding: 0 9px; font-size: 13px; font-weight: 600; color: var(--muted); border-color: transparent; border-radius: 5px; font-variant-numeric: tabular-nums; }
 .focus-pick button:hover { color: var(--text); }
 .focus-pick button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+/* A round names its own views, so their picker gives way before it passes
+   the edge of the page: it narrows, and a name too long for its place is cut. */
+#view-pick { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+#view-pick button { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.icon[aria-pressed="true"] { color: var(--mark); background: var(--mark-tint); }
 /* An option that is not shown stays laid out, out of sight, so its frame and
    the video in it keep their size. */
