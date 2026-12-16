@@ -64,9 +64,16 @@ test('views name slices that fill each option, or each half of one stacked light
   assert.deepEqual(valid(sampleRound({ viewport, views })), []);
   assert.match(valid(sampleRound({ viewport, views: [views[0]] })).join(), /2 to 6 views/);
   assert.match(valid(sampleRound({ viewport, views: [views[0], { height: 300 }] })).join(), /a label and a positive height/);
+  assert.match(valid(sampleRound({ viewport, views: [views[0], { label: 'Close up', height: '300' }] })).join(), /a label and a positive height/);
+  assert.match(valid(sampleRound({ viewport, views: [views[0], { label: ' In place ', height: 300 }] })).join(), /a label of its own/);
   assert.match(valid(sampleRound({ viewport: { width: 400, height: 1200 }, views })).join(), /add up to 1200/);
   assert.deepEqual(valid(sampleRound({ viewport: { width: 400, height: 2000 }, stacked: 2, views })), []);
   assert.match(valid(sampleRound({ viewport: { width: 400, height: 3000 }, stacked: 3, views })).join(), /views or stacked parts, not both/);
+  // Without a viewport of its own, a round's views slice the area's screen.
+  const { viewport: screen, ...bare } = sampleRound({ views });
+  assert.deepEqual(valid(bare, { ...interfaces, viewports: { mobile: { width: 400, height: 1000 } } }), []);
+  assert.match(valid(bare, { ...interfaces, viewports: { mobile: { width: 400, height: 800 } } }).join(), /add up to 800/);
+  assert.deepEqual(valid(bare, { ...interfaces, viewports: undefined }).filter((error) => /view/.test(error)), ['viewport is required: this area has no size its options show at by default']);
 });
 
 test('an interface round needs a medium, a platform, a context and topics of its kinds', () => {
