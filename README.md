@@ -24,8 +24,17 @@ Ask Claude to run a taste training session in the area you name. With no
 library yet, the skill starts an empty one where you choose
 (`library.mjs init <folder>`), adds the area, then opens a tab for the work
 on the training site, one local address shared by every agent that is
-training, and gives you the tab's address. Training needs that local site,
-so it runs on a machine you sit at.
+training, and gives you the tab's address.
+
+## Train from your phone
+
+The site runs on whichever computer you train from: a Mac, a PC or Linux.
+To answer rounds from your phone anywhere, or from another computer, ask
+Claude to make the site remote. It walks you through
+[Tailscale](https://tailscale.com) (free for personal use) on that computer
+and your phone, then serves the site at the computer's private address.
+Only devices signed in to your Tailscale account can open it, and nothing
+is hosted or open to the internet. The computer has to stay on.
 
 ## Improve something that exists
 

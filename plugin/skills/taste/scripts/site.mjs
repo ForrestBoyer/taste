@@ -21,6 +21,11 @@
 //     older code than is here.
 //   node site.mjs stop
 //     Stop the site. Every tab stays open and shows when it next starts.
+//   node site.mjs remote [off]
+//     Serve the site at this computer's private Tailscale address, so a
+//     phone or another computer on the same tailnet can open it from
+//     anywhere, and print that address. With off, stop. It stays on, across
+//     restarts of the site, until turned off. See references/remote.md.
 //   node site.mjs waits [--days <n>]
 //     Print how long the user sat with nothing to answer, by day and tab.
 
@@ -34,6 +39,7 @@ import {
 import { siteNews } from './lib/listen.mjs';
 import { pullLibrary, share } from './lib/sync.mjs';
 import { readWork } from './lib/work.mjs';
+import { remoteAddress, serveRemote, stopRemote } from './lib/remote.mjs';
 import { BACKLOG, ensureSite, liveListener, readWaits, runningSite, siteAddress, stopSite } from './lib/site.mjs';
 
 // The site's own addresses begin with this, so no tab can have it as a name.
@@ -76,6 +82,7 @@ if (command === 'open') {
   await share(record.library, [await writeInstance(record)], `Open the tab ${name}`);
   const site = await ensureSite().catch((error) => fail(error.message));
   console.log(`Tab: ${siteAddress(site, name)}`);
+  if (remoteAddress()) console.log(`Remote: ${remoteAddress(name)}`);
   console.log(`Library: ${record.library}`);
   console.log(`Area: ${record.area}`);
   console.log(`Profile: ${record.profile}`);
@@ -89,17 +96,32 @@ if (command === 'open') {
 } else if (command === 'list') {
   const site = await runningSite();
   console.log(site ? `Site: ${siteAddress(site)}` : 'The site is not running. `node scripts/site.mjs open <instance>` starts it.');
+  if (remoteAddress()) console.log(`Remote: ${remoteAddress()}`);
   const { tabs } = await siteNews(await listInstances());
   if (!tabs.length) console.log('No tab is open.');
   for (const { record, pending, first, error } of tabs) {
     const waiting = error ? 'rounds cannot be read' : `${pending} waiting${pending < BACKLOG ? `, wants ${BACKLOG - pending} more` : ''}${first ? `, first ${first}` : ''}`;
     const listener = liveListener(record.name);
     const heard = listener ? `trained by a session listening since ${listener.since}` : 'nobody listening';
-    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}area ${record.area}, profile ${record.profile}, ${waiting}, ${heard}, ${record.library}`);
+    const remote = remoteAddress(record.name);
+    console.log(`- ${record.name} — ${site ? `${siteAddress(site, record.name)}, ` : ''}${remote ? `${remote}, ` : ''}area ${record.area}, profile ${record.profile}, ${waiting}, ${heard}, ${record.library}`);
   }
 } else if (command === 'start') {
   const site = await ensureSite().catch((error) => fail(error.message));
   console.log(`Site: ${siteAddress(site)}`);
+  if (remoteAddress()) console.log(`Remote: ${remoteAddress()}`);
+} else if (command === 'remote') {
+  if (name === 'off') {
+    const was = await stopRemote().catch((error) => fail(error.message));
+    console.log(was ? 'The site is no longer served remotely. It still runs here.' : 'The site was not being served remotely.');
+  } else if (name) {
+    fail('Usage: node site.mjs remote [off]');
+  } else {
+    const site = await ensureSite().catch((error) => fail(error.message));
+    const address = await serveRemote(site.port).catch((error) => fail(error.message));
+    console.log(`Remote: ${address}`);
+    console.log('Open it on any device signed in to the same Tailscale account. It stays on until `node scripts/site.mjs remote off`.');
+  }
 } else if (command === 'stop') {
   console.log(await stopSite() ? 'Stopped the site. Its tabs stay open and show when it next starts.' : 'The site is not running.');
 } else if (command === 'waits') {
@@ -119,5 +141,5 @@ if (command === 'open') {
     }
   }
 } else {
-  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>] | close <instance> | list | start | stop | waits [--days <n>]');
+  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>] | close <instance> | list | start | stop | remote [off] | waits [--days <n>]');
 }

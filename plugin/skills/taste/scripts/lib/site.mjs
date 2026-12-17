@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { followSite } from './remote.mjs';
 import { pointerPath } from './store.mjs';
 
 const scriptsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -147,7 +148,8 @@ export async function stopSite() {
 // Makes sure the site is running, on the code that is here: starts it when
 // it is not running, and replaces it when it runs older code. Nothing is
 // lost by replacing it, since every answer is in the library and open pages
-// reload themselves. Returns its record.
+// reload themselves. A site that comes up on another port while remote use
+// is on is served remotely there. Returns its record.
 export async function ensureSite() {
   const code = serverCode();
   let site = await runningSite();
@@ -159,7 +161,10 @@ export async function ensureSite() {
   for (let tries = 0; tries < START_TRIES; tries += 1) {
     await sleep(TRY_MS);
     site = await runningSite();
-    if (site?.code === code) return site;
+    if (site?.code === code) {
+      await followSite(site);
+      return site;
+    }
   }
   throw new Error(`The training site did not start. See ${siteLogPath()}.`);
 }

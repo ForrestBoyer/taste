@@ -313,10 +313,12 @@ such as `wedding-invitations`. One agent trains its tab from start to end.
   listening, so open a tab of your own. Take one over with `--take-over`
   only when the user says to.
 - Never start `server.mjs` yourself; `site.mjs open` and `wait.mjs` start
-  the site. Stop it only when the user asks. To judge on a real phone, when
-  the user asks, run `node scripts/site.mjs stop` and then
-  `node scripts/server.mjs --host 0.0.0.0` in the background, and stop it
-  when they are done, since anyone on that network can answer rounds.
+  the site. Stop it only when the user asks.
+- To answer from a phone, away from home or not, or from another
+  computer, the site is served privately through Tailscale with
+  `node scripts/site.mjs remote`. Follow
+  [references/remote.md](references/remote.md) when the user asks, or when
+  setting it up.
 - Tabs travel with the library. Each tab's record is in `tabs/<name>/` at
   the root of the library's repository. Opening, moving and closing a tab,
   every answer and feedback, and `processed.mjs` are committed and pushed

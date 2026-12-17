@@ -83,7 +83,8 @@ the opposite of an earlier request, only the later one is listed.
 | Keep a backlog of rounds so the user is never left waiting | SKILL: Train step 8; `scripts/wait.mjs` |
 | A playground and component library of everything settled, kept current | interfaces guide, `references/playground.md`, site |
 | Score or comment on anything in the playground by right-clicking it | interfaces guide, site |
-| Judge on a real phone when asked | SKILL: Instances |
+| Judge on a real phone when asked | SKILL: Instances; `references/remote.md` |
+| Answer from a phone away from home, served by whichever computer runs the site, with no hosted service to maintain; only the user's own devices can open it | SKILL: Instances; `references/remote.md`, `scripts/lib/remote.mjs` |
 | Move between machines without losing open tabs, waiting rounds, their video and sound, or answers | SKILL: Instances, Train step 4; `references/existing-work.md`; `scripts/lib/sync.mjs`, site |
 | Options that pan or zoom share the view, so the next option opens where the last one was zoomed to | `references/rounds.md`, site, `assets/graphs/kit.js` |
 | Nodes can't be dragged by hand unless arranging them is the point | graphs guide, `assets/graphs/kit.js` |
