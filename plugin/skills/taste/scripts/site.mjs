@@ -21,11 +21,12 @@
 //     older code than is here.
 //   node site.mjs stop
 //     Stop the site. Every tab stays open and shows when it next starts.
-//   node site.mjs remote [off]
-//     Serve the site at this computer's private Tailscale address, so a
-//     phone or another computer on the same tailnet can open it from
-//     anywhere, and print that address. With off, stop. It stays on, across
-//     restarts of the site, until turned off. See references/remote.md.
+//   node site.mjs remote [off] [--hostname <name>]
+//     Only when the user asks: serve the site at a hostname on their own
+//     domain through a Cloudflare Tunnel, behind Cloudflare Access, so they
+//     can open it from a phone or another computer anywhere, and print that
+//     address. The hostname is remembered after the first time. It stays on,
+//     across restarts, until `remote off`. See references/remote.md.
 //   node site.mjs waits [--days <n>]
 //     Print how long the user sat with nothing to answer, by day and tab.
 
@@ -47,7 +48,7 @@ const RESERVED = ['api'];
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' }, work: { type: 'string' }, days: { type: 'string', default: '7' } },
+  options: { area: { type: 'string' }, profile: { type: 'string' }, library: { type: 'string' }, work: { type: 'string' }, days: { type: 'string', default: '7' }, hostname: { type: 'string' } },
 });
 const [command = 'list', name] = positionals;
 
@@ -115,12 +116,12 @@ if (command === 'open') {
     const was = await stopRemote().catch((error) => fail(error.message));
     console.log(was ? 'The site is no longer served remotely. It still runs here.' : 'The site was not being served remotely.');
   } else if (name) {
-    fail('Usage: node site.mjs remote [off]');
+    fail('Usage: node site.mjs remote [off] [--hostname <name>]');
   } else {
     const site = await ensureSite().catch((error) => fail(error.message));
-    const address = await serveRemote(site.port).catch((error) => fail(error.message));
+    const address = await serveRemote(site.port, args.hostname).catch((error) => fail(error.message));
     console.log(`Remote: ${address}`);
-    console.log('Open it on any device signed in to the same Tailscale account. It stays on until `node scripts/site.mjs remote off`.');
+    console.log('Only the people Cloudflare Access allows can open it. It stays on until `node scripts/site.mjs remote off`.');
   }
 } else if (command === 'stop') {
   console.log(await stopSite() ? 'Stopped the site. Its tabs stay open and show when it next starts.' : 'The site is not running.');
@@ -141,5 +142,5 @@ if (command === 'open') {
     }
   }
 } else {
-  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>] | close <instance> | list | start | stop | remote [off] | waits [--days <n>]');
+  fail('Usage: node site.mjs open <instance> [--area <id>] [--profile <name>] [--library <dir>] [--work <folder>] | close <instance> | list | start | stop | remote [off] [--hostname <name>] | waits [--days <n>]');
 }

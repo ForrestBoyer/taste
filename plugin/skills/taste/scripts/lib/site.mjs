@@ -148,12 +148,15 @@ export async function stopSite() {
 // Makes sure the site is running, on the code that is here: starts it when
 // it is not running, and replaces it when it runs older code. Nothing is
 // lost by replacing it, since every answer is in the library and open pages
-// reload themselves. A site that comes up on another port while remote use
-// is on is served remotely there. Returns its record.
+// reload themselves. While remote use is on, the tunnel is kept running and
+// pointed at the site. Returns its record.
 export async function ensureSite() {
   const code = serverCode();
   let site = await runningSite();
-  if (site?.code === code) return site;
+  if (site?.code === code) {
+    await followSite(site);
+    return site;
+  }
   if (site) await stopSite();
   await fs.mkdir(path.dirname(sitePath()), { recursive: true });
   const log = openSync(siteLogPath(), 'a');

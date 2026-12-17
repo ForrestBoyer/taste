@@ -28,13 +28,14 @@ training, and gives you the tab's address.
 
 ## Train from your phone
 
-The site runs on whichever computer you train from: a Mac, a PC or Linux.
-To answer rounds from your phone anywhere, or from another computer, ask
-Claude to make the site remote. It walks you through
-[Tailscale](https://tailscale.com) (free for personal use) on that computer
-and your phone, then serves the site at the computer's private address.
-Only devices signed in to your Tailscale account can open it, and nothing
-is hosted or open to the internet. The computer has to stay on.
+The site runs on whichever computer you train from: a Mac, a PC or Linux,
+and by default only that computer can open it. When you want to answer
+rounds from your phone anywhere, or from another computer, ask Claude to
+make the site remote. It serves the site at a hostname on your own domain
+through a Cloudflare Tunnel, and Cloudflare Access lets only you sign in.
+Your phone needs only its browser. The setup is free apart from the domain,
+and Claude walks you through it the first time. The computer has to stay
+on. Ask Claude to turn it off when you are back.
 
 ## Improve something that exists
 
