@@ -10,10 +10,12 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const referencesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../references');
@@ -819,6 +821,37 @@ function firstAnsweredAt(round) {
   return round.earlier?.[0]?.answeredAt ?? round.answer?.answeredAt ?? '';
 }
 
+// The site and the scripts change rounds from processes of their own. Each
+// reads and writes a round alone, so neither writes over what the other
+// just wrote. The lock is kept with this machine's settings, since a
+// round's folder is pushed.
+const LOCK_WAIT_MS = 20;
+// Changing a round takes a moment. A lock this old was left by a process
+// that ended.
+const LOCK_STALE_MS = 10_000;
+export async function aloneWith(library, id, work) {
+  const key = createHash('sha1').update(path.join(roundsDir(library), id)).digest('hex');
+  const lock = path.join(path.dirname(pointerPath()), 'locks', key);
+  await fs.mkdir(path.dirname(lock), { recursive: true });
+  for (let refused = 0; ;) {
+    try {
+      await fs.mkdir(lock);
+      break;
+    } catch (error) {
+      // Windows refuses for a moment while the last holder removes it.
+      if (error.code !== 'EEXIST' && !(error.code === 'EPERM' && (refused += 1) < 50)) throw error;
+      const held = await fs.stat(lock).catch(() => null);
+      if (held && Date.now() - held.mtimeMs > LOCK_STALE_MS) await fs.rmdir(lock).catch(() => {});
+      else await sleep(LOCK_WAIT_MS);
+    }
+  }
+  try {
+    return await work();
+  } finally {
+    await fs.rmdir(lock).catch(() => {});
+  }
+}
+
 // Marks answered rounds as processed: recorded and acted on. With no ids,
 // every answered round of the named instance. `wasTold` says whether the
 // agent knows a round's answer as it stands; one it does not is left.
@@ -828,12 +861,13 @@ export async function markProcessed(library, ids = [], wasTold = () => true) {
   for (const round of await listOwnRounds(library)) {
     if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id))) continue;
     const file = path.join(roundsDir(library), round.id, 'round.json');
-    // The user may have changed the answer since the rounds were read, so the
-    // round is read again and written with nothing in between.
-    const now = JSON.parse(readFileSync(file, 'utf8'));
-    if (isPending(now) || !wasTold(now)) continue;
-    writeFileSync(file, `${JSON.stringify({ ...now, processed: true }, null, 2)}\n`);
-    marked.push(round.id);
+    // The user may have changed the answer since the rounds were read.
+    await aloneWith(library, round.id, async () => {
+      const now = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (isPending(now) || !wasTold(now)) return;
+      await fs.writeFile(file, `${JSON.stringify({ ...now, processed: true }, null, 2)}\n`);
+      marked.push(round.id);
+    });
   }
   return marked;
 }
@@ -909,7 +943,11 @@ export async function loadRoundWithHtml(library, round) {
   return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
-export async function saveAnswer(library, id, answer) {
+export function saveAnswer(library, id, answer) {
+  return aloneWith(library, id, () => replaceAnswer(library, id, answer));
+}
+
+async function replaceAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
   if (!round) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });

@@ -30,6 +30,14 @@ const keyOf = (record, kind, id) => [kind, record.library, record.area, record.p
 // undefined when it was told of none.
 export const toldAnswer = (heard, record, id) => heard[keyOf(record, 'answer', id)];
 
+// What was told of the tab's rounds in areas and profiles it is not in now.
+// It is kept, so an answer handled there can still be marked processed, and
+// is not told again when the tab goes back.
+export function toldElsewhere(heard, record) {
+  const here = keyOf(record, '', '');
+  return Object.fromEntries(Object.entries(heard).filter(([key]) => !key.startsWith('idle|') && !key.slice(key.indexOf('|')).startsWith(here)));
+}
+
 // Every open tab as it stands: how many of its rounds wait, which is shown
 // first, and the answers and playground feedback not yet told. `heard` is
 // what was told before; the `heard` returned is what will have been told
