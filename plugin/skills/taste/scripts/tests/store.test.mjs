@@ -306,6 +306,17 @@ test('a changed sketch is a new answer, and the drawing it replaces is kept', as
   assert.match(await read('sketch-b-1.html'), /<p>b<\/p>.*\n?.*points="1,1 /);
 });
 
+test('a drawing replaced before drawings were kept is named as lost, not shown as a later one', async () => {
+  const sketched = (verdict) => ({ answeredAt: '2026-01-01T00:00:00.000Z', verdict, chosen: [], shownOrder: ['a', 'b', 'c'], scores: {}, feedback: { overall: '', options: {}, sketches: { b: 'sketch-b.svg' } } });
+  const library = await libraryWith(sampleRound({ earlier: [sketched('none')], answer: sketched('skipped') }));
+  await fs.writeFile(path.join(roundFolder(library), 'sketch-b.svg'), 'the second');
+  await saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[1, 1]] }] } } });
+  const [{ earlier: [first, second] }] = await listRounds(library);
+  assert.deepEqual([first.feedback.sketches, first.feedback.lostSketches], [{}, ['b']]);
+  assert.deepEqual([second.feedback.sketches, second.feedback.lostSketches], [{ b: 'sketch-b-2.svg' }, undefined]);
+  assert.equal(await fs.readFile(path.join(roundFolder(library), 'sketch-b-2.svg'), 'utf8'), 'the second');
+});
+
 test('the drawing of an answer moved to earlier, to ask the round again, is kept too', async () => {
   const library = await libraryWith(sampleRound());
   const draw = (x) => saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[x, x], [40, 30]] }] } } });
