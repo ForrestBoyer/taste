@@ -904,38 +904,6 @@ export async function loadRoundWithHtml(library, round) {
   return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
-// Gives the drawings of the answers a new one replaces names of their own,
-// such as sketch-b-1.svg for the first answer, before the new drawings take
-// theirs. Only the last answer to draw on an option still has its files: a
-// drawing replaced before they were kept is gone, and is named as lost
-// rather than left pointing at a later one.
-async function keepSketches(folder, answers) {
-  const kept = [...answers];
-  const seen = new Set();
-  for (let at = kept.length - 1; at >= 0; at -= 1) {
-    const sketches = { ...kept[at].feedback?.sketches };
-    const lost = [...(kept[at].feedback?.lostSketches ?? [])];
-    for (const [key, name] of Object.entries(sketches)) {
-      if (name !== `sketch-${key}.svg`) continue;
-      if (seen.has(key)) {
-        delete sketches[key];
-        lost.push(key);
-        continue;
-      }
-      seen.add(key);
-      const own = `sketch-${key}-${at + 1}`;
-      for (const type of ['svg', 'json', 'html']) {
-        await fs.copyFile(path.join(folder, `sketch-${key}.${type}`), path.join(folder, `${own}.${type}`)).catch((error) => {
-          if (error.code !== 'ENOENT') throw error;
-        });
-      }
-      sketches[key] = `${own}.svg`;
-    }
-    if (kept[at].feedback?.sketches) kept[at] = { ...kept[at], feedback: { ...kept[at].feedback, sketches, ...(lost.length ? { lostSketches: lost } : {}) } };
-  }
-  return kept;
-}
-
 export async function saveAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
@@ -990,6 +958,38 @@ export async function saveAnswer(library, id, answer) {
   await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...(earlier.length ? { earlier } : {}), answer: clean }, null, 2)}\n`);
   await fs.rename(temporary, file);
   return clean;
+}
+
+// Gives the drawings of the answers a new one replaces names of their own,
+// such as sketch-b-1.svg for the first answer, before the new drawings take
+// theirs. Only the last answer to draw on an option still has its files: a
+// drawing replaced before they were kept is gone, and is named as lost
+// rather than left pointing at a later one.
+async function keepSketches(folder, answers) {
+  const kept = [...answers];
+  const seen = new Set();
+  for (let at = kept.length - 1; at >= 0; at -= 1) {
+    const sketches = { ...kept[at].feedback?.sketches };
+    const lost = [...(kept[at].feedback?.lostSketches ?? [])];
+    for (const [key, name] of Object.entries(sketches)) {
+      if (name !== `sketch-${key}.svg`) continue;
+      if (seen.has(key)) {
+        delete sketches[key];
+        lost.push(key);
+        continue;
+      }
+      seen.add(key);
+      const own = `sketch-${key}-${at + 1}`;
+      for (const type of ['svg', 'json', 'html']) {
+        await fs.copyFile(path.join(folder, `sketch-${key}.${type}`), path.join(folder, `${own}.${type}`)).catch((error) => {
+          if (error.code !== 'ENOENT') throw error;
+        });
+      }
+      sketches[key] = `${own}.svg`;
+    }
+    if (kept[at].feedback?.sketches) kept[at] = { ...kept[at], feedback: { ...kept[at].feedback, sketches, ...(lost.length ? { lostSketches: lost } : {}) } };
+  }
+  return kept;
 }
 
 function trimText(value) {
