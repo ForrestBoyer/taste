@@ -92,6 +92,20 @@ test('an answer that lands at the moment its round is marked stands, and is told
   assert.deepEqual(await listen(), ['r-1 b']);
 });
 
+test('an answer is not taken as told while its tab cannot be read', async () => {
+  const { record, answer, listen, processed } = await tab('r-1', 'r-2');
+  await answer('r-1', 'a');
+  await listen();
+  await answer('r-2', 'b');
+  record.work = path.join(record.library, 'no-work-here');
+  assert.deepEqual(await listen(), []);
+  delete record.work;
+  await run('processed.mjs', '--instance', 'cards');
+  // What was told before still counts, and is not told again.
+  assert.deepEqual(await processed(), ['r-1']);
+  assert.deepEqual(await listen(), ['r-2 b']);
+});
+
 test('an answer written by hand without a time is told once and can be processed', async () => {
   const { library, listen, processed } = await tab('r-1');
   const file = path.join(library, 'areas', 'everything', 'profiles', 'one', 'rounds', 'r-1', 'round.json');

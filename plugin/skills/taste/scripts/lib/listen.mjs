@@ -48,6 +48,8 @@ export async function siteNews(records, heard = {}) {
   const next = {};
   const tabs = [];
   for (const record of records) {
+    // Only a tab that could be read has been told.
+    const told = {};
     try {
       const { rounds, said } = await inTab(record, async (library) => ({
         rounds: (await listRounds(library)).filter(isOwn),
@@ -58,13 +60,13 @@ export async function siteNews(records, heard = {}) {
         if (isPending(round) || round.processed) continue;
         const key = keyOf(record, 'answer', round.id);
         if (heard[key] !== answerTime(round)) answers.push(round);
-        next[key] = answerTime(round);
+        told[key] = answerTime(round);
       }
       const feedback = [];
       for (const entry of said) {
         const key = keyOf(record, 'feedback', entry.at);
         if (!heard[key]) feedback.push(entry);
-        next[key] = true;
+        told[key] = true;
       }
       const requests = [];
       if (record.work) {
@@ -72,12 +74,15 @@ export async function siteNews(records, heard = {}) {
         for (const request of (await listRequests(record.work)).filter((each) => !each.handled)) {
           const key = keyOf(record, 'request', request.at);
           if (!heard[key]) requests.push({ ...request, name: names.get(request.part) ?? request.part });
-          next[key] = true;
+          told[key] = true;
         }
       }
       const pending = pendingQueue(rounds);
       tabs.push({ record, pending: pending.length, first: pending[0]?.id ?? null, answers, feedback, requests });
+      Object.assign(next, told);
     } catch (error) {
+      const here = keyOf(record, '', '');
+      for (const [key, value] of Object.entries(heard)) if (key.slice(key.indexOf('|')).startsWith(here)) next[key] = value;
       tabs.push({ record, pending: null, first: null, answers: [], feedback: [], requests: [], error: error.message });
     }
   }
