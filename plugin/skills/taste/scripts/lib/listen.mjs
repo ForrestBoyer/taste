@@ -5,7 +5,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
+import { answerTime, inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
 import { listRequests, readWork } from './work.mjs';
 
 // What a tab's agent has been told already, kept on this machine between
@@ -26,6 +26,18 @@ export async function writeHeard(instance, heard) {
 
 const keyOf = (record, kind, id) => [kind, record.library, record.area, record.profile, id].join('|');
 
+// The answer time the agent was last told of for a round of this tab, or
+// undefined when it was told of none.
+export const toldAnswer = (heard, record, id) => heard[keyOf(record, 'answer', id)];
+
+// What was told of the tab's rounds in areas and profiles it is not in now.
+// It is kept, so an answer handled there can still be marked processed, and
+// is not told again when the tab goes back.
+export function toldElsewhere(heard, record) {
+  const here = keyOf(record, '', '');
+  return Object.fromEntries(Object.entries(heard).filter(([key]) => !key.startsWith('idle|') && !key.slice(key.indexOf('|')).startsWith(here)));
+}
+
 // Every open tab as it stands: how many of its rounds wait, which is shown
 // first, and the answers and playground feedback not yet told. `heard` is
 // what was told before; the `heard` returned is what will have been told
@@ -36,6 +48,8 @@ export async function siteNews(records, heard = {}) {
   const next = {};
   const tabs = [];
   for (const record of records) {
+    // Only a tab that could be read has been told.
+    const told = {};
     try {
       const { rounds, said } = await inTab(record, async (library) => ({
         rounds: (await listRounds(library)).filter(isOwn),
@@ -45,14 +59,14 @@ export async function siteNews(records, heard = {}) {
       for (const round of rounds) {
         if (isPending(round) || round.processed) continue;
         const key = keyOf(record, 'answer', round.id);
-        if (heard[key] !== round.answer.answeredAt) answers.push(round);
-        next[key] = round.answer.answeredAt;
+        if (heard[key] !== answerTime(round)) answers.push(round);
+        told[key] = answerTime(round);
       }
       const feedback = [];
       for (const entry of said) {
         const key = keyOf(record, 'feedback', entry.at);
         if (!heard[key]) feedback.push(entry);
-        next[key] = true;
+        told[key] = true;
       }
       const requests = [];
       if (record.work) {
@@ -60,12 +74,15 @@ export async function siteNews(records, heard = {}) {
         for (const request of (await listRequests(record.work)).filter((each) => !each.handled)) {
           const key = keyOf(record, 'request', request.at);
           if (!heard[key]) requests.push({ ...request, name: names.get(request.part) ?? request.part });
-          next[key] = true;
+          told[key] = true;
         }
       }
       const pending = pendingQueue(rounds);
       tabs.push({ record, pending: pending.length, first: pending[0]?.id ?? null, answers, feedback, requests });
+      Object.assign(next, told);
     } catch (error) {
+      const here = keyOf(record, '', '');
+      for (const [key, value] of Object.entries(heard)) if (key.slice(key.indexOf('|')).startsWith(here)) next[key] = value;
       tabs.push({ record, pending: null, first: null, answers: [], feedback: [], requests: [], error: error.message });
     }
   }
