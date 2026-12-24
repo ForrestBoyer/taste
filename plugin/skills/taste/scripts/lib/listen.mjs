@@ -26,6 +26,10 @@ export async function writeHeard(instance, heard) {
 
 const keyOf = (record, kind, id) => [kind, record.library, record.area, record.profile, id].join('|');
 
+// The answer time the agent was last told of for a round of this tab, or
+// undefined when it was told of none.
+export const toldAnswer = (heard, record, id) => heard[keyOf(record, 'answer', id)];
+
 // Every open tab as it stands: how many of its rounds wait, which is shown
 // first, and the answers and playground feedback not yet told. `heard` is
 // what was told before; the `heard` returned is what will have been told

@@ -213,7 +213,8 @@ it is processed; submitting again keeps the answer it replaces under
 `earlier`, so read `earlier` as well as `answer`. Once an answer is
 recorded and acted on, run
 `node scripts/processed.mjs <round-id> --instance <name>` and the round
-leaves the page.
+leaves the page. An answer the user changed after `wait.mjs` told you is
+not marked: listen again, act on the new answer, then mark it.
 
 To ask a round again after changing its options, act on its answer first,
 then move `answer` into `earlier` and set `answer` to `null`. It comes up

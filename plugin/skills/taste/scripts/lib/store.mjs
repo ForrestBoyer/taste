@@ -10,7 +10,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -820,13 +820,19 @@ function firstAnsweredAt(round) {
 }
 
 // Marks answered rounds as processed: recorded and acted on. With no ids,
-// every answered round of the named instance. Returns the ids it marked.
-export async function markProcessed(library, ids = []) {
+// every answered round of the named instance. `wasTold` says whether the
+// agent knows a round's answer as it stands; one it does not is left.
+// Returns the ids it marked.
+export async function markProcessed(library, ids = [], wasTold = () => true) {
   const marked = [];
   for (const round of await listOwnRounds(library)) {
     if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id))) continue;
     const file = path.join(roundsDir(library), round.id, 'round.json');
-    await fs.writeFile(file, `${JSON.stringify({ ...round, processed: true }, null, 2)}\n`);
+    // The user may have changed the answer since the rounds were read, so the
+    // round is read again and written with nothing in between.
+    const now = JSON.parse(readFileSync(file, 'utf8'));
+    if (isPending(now) || !wasTold(now)) continue;
+    writeFileSync(file, `${JSON.stringify({ ...now, processed: true }, null, 2)}\n`);
     marked.push(round.id);
   }
   return marked;
