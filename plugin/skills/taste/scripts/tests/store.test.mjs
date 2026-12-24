@@ -322,6 +322,21 @@ test('an answer that could not be saved leaves the drawings before it whole, and
   assert.deepEqual(drawings, ['1', '2', '3']);
 });
 
+test('answers sent at the same moment are each kept, with their own drawings', async () => {
+  const library = await libraryWith(sampleRound());
+  const draw = (x) => saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { overall: String(x), sketches: { b: [{ color: '#ff3b30', width: 3, points: [[x, x], [40, 30]] }] } } });
+  await Promise.all([1, 2, 3, 4].map(draw));
+  const [{ earlier = [], answer }] = await listRounds(library);
+  const all = [...earlier, answer];
+  assert.deepEqual(all.map((each) => each.feedback.overall).sort(), ['1', '2', '3', '4']);
+  for (const { feedback } of all) {
+    for (const type of ['svg', 'html']) assert.match(await fs.readFile(path.join(roundFolder(library), feedback.sketches.b.replace('svg', type)), 'utf8'), new RegExp(`points="${feedback.overall},`));
+  }
+  // One that is refused does not hold up the next.
+  await Promise.all([assert.rejects(saveAnswer(library, ID, { verdict: 'maybe' })), draw(5)]);
+  assert.equal((await listRounds(library))[0].answer.feedback.overall, '5');
+});
+
 test('a drawing replaced before drawings were kept is named as lost, not shown as a later one', async () => {
   const sketched = (verdict) => ({ answeredAt: '2026-01-01T00:00:00.000Z', verdict, chosen: [], shownOrder: ['a', 'b', 'c'], scores: {}, feedback: { overall: '', options: {}, sketches: { b: 'sketch-b.svg' } } });
   const library = await libraryWith(sampleRound({ earlier: [sketched('none')], answer: sketched('skipped') }));

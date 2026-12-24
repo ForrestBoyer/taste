@@ -904,7 +904,20 @@ export async function loadRoundWithHtml(library, round) {
   return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
-export async function saveAnswer(library, id, answer) {
+// Answers to a round are saved one after another, so each keeps the one
+// before it, however close together they are sent.
+const saving = new Map();
+export function saveAnswer(library, id, answer) {
+  const key = path.join(roundsDir(library), id);
+  const save = () => replaceAnswer(library, id, answer);
+  const turn = (saving.get(key) ?? Promise.resolve()).then(save, save);
+  saving.set(key, turn);
+  const done = () => { if (saving.get(key) === turn) saving.delete(key); };
+  turn.then(done, done);
+  return turn;
+}
+
+async function replaceAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
   if (!round) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
