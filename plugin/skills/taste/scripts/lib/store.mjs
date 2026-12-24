@@ -15,6 +15,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const referencesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../references');
 
@@ -903,6 +904,30 @@ export async function loadRoundWithHtml(library, round) {
   return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
+// Gives the drawings of the answers a new one replaces names of their own,
+// such as sketch-b-1.svg for the first answer, before the new drawings take
+// theirs. Only the last answer to draw on an option still has its files.
+async function keepSketches(folder, answers) {
+  const kept = [...answers];
+  const seen = new Set();
+  for (let at = kept.length - 1; at >= 0; at -= 1) {
+    const sketches = { ...kept[at].feedback?.sketches };
+    for (const [key, name] of Object.entries(sketches)) {
+      if (name !== `sketch-${key}.svg` || seen.has(key)) continue;
+      seen.add(key);
+      const own = `sketch-${key}-${at + 1}`;
+      for (const type of ['svg', 'json', 'html']) {
+        await fs.copyFile(path.join(folder, `sketch-${key}.${type}`), path.join(folder, `${own}.${type}`)).catch((error) => {
+          if (error.code !== 'ENOENT') throw error;
+        });
+      }
+      sketches[key] = `${own}.svg`;
+    }
+    if (kept[at].feedback?.sketches) kept[at] = { ...kept[at], feedback: { ...kept[at].feedback, sketches } };
+  }
+  return kept;
+}
+
 export async function saveAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
@@ -928,6 +953,8 @@ export async function saveAnswer(library, id, answer) {
   const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches, view: answer?.feedback?.view } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   const folder = path.join(roundsDir(library), id);
+  const file = path.join(folder, 'round.json');
+  const temporary = `${file}.${process.pid}.tmp`;
   const viewport = viewportOf(round, guideOf(library));
   const view = answer?.feedback?.view;
   if (view) clean.feedback.view = view;
@@ -935,26 +962,24 @@ export async function saveAnswer(library, id, answer) {
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
   if (moments.length) clean.feedback.sketchAt = Object.fromEntries(moments);
+  for (const key of Object.keys(sketches)) clean.feedback.sketches[key] = `sketch-${key}.svg`;
+  // Answering a round again keeps the answer it replaces, unless nothing
+  // but the time differs, in its drawings too.
+  const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
+  if (round.answer && same(round.answer, clean) && isDeepStrictEqual(await loadSketchStrokes(library, round), sketches)) return round.answer;
+  const earlier = await keepSketches(folder, [...(round.earlier ?? []), ...(round.answer ? [round.answer] : [])]);
   for (const [key, strokes] of Object.entries(sketches)) {
     const svg = sketchSvg(strokes, viewport);
     await fs.writeFile(path.join(folder, `sketch-${key}.svg`), svg);
     await fs.writeFile(path.join(folder, `sketch-${key}.json`), JSON.stringify(strokes));
-    clean.feedback.sketches[key] = `sketch-${key}.svg`;
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
     const html = await fs.readFile(path.join(folder, option.file), 'utf8');
     await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg, view));
   }
-  const file = path.join(folder, 'round.json');
-  const temporary = `${file}.${process.pid}.tmp`;
-  // Answering a round again keeps the answer it replaces, unless nothing
-  // but the time differs.
-  const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
-  if (round.answer && same(round.answer, clean)) return round.answer;
-  const earlier = round.answer ? { earlier: [...(round.earlier ?? []), round.answer] } : {};
   // A new answer has not been processed yet.
   const { processed, ...rest } = round;
-  await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...earlier, answer: clean }, null, 2)}\n`);
+  await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...(earlier.length ? { earlier } : {}), answer: clean }, null, 2)}\n`);
   await fs.rename(temporary, file);
   return clean;
 }

@@ -277,6 +277,48 @@ test('sketches are saved as drawings and over their option, at the view they wer
   assert.match(await read('sketch-b.html'), /^<p>b<\/p><div style="position:fixed/);
 });
 
+test('a changed sketch is a new answer, and the drawing it replaces is kept', async () => {
+  const library = await libraryWith(sampleRound());
+  const read = (file) => fs.readFile(path.join(roundFolder(library), file), 'utf8');
+  const draw = (x) => saveAnswer(library, ID, {
+    verdict: 'chosen', chosen: ['a'], shownOrder: ['a', 'b', 'c'],
+    feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[x, x], [40, 30]] }], overall: [{ color: '#ff3b30', width: 3, points: [[x, x], [50, 50]] }] } },
+  });
+  await draw(1);
+  await markProcessed(library);
+  // The same drawing again is the same answer.
+  await draw(1);
+  assert.equal((await listRounds(library))[0].processed, true);
+  await draw(2);
+  const [changed] = await listRounds(library);
+  assert.equal(changed.processed, undefined);
+  assert.equal(changed.earlier.length, 1);
+  await draw(3);
+  const [round] = await listRounds(library);
+  assert.deepEqual(round.answer.feedback.sketches, { b: 'sketch-b.svg', overall: 'sketch-overall.svg' });
+  assert.deepEqual(round.earlier.map((answer) => answer.feedback.sketches), [
+    { b: 'sketch-b-1.svg', overall: 'sketch-overall-1.svg' }, { b: 'sketch-b-2.svg', overall: 'sketch-overall-2.svg' },
+  ]);
+  for (const [name, x] of [['b-1', 1], ['b-2', 2], ['b', 3], ['overall-1', 1], ['overall-2', 2], ['overall', 3]]) {
+    assert.match(await read(`sketch-${name}.svg`), new RegExp(`points="${x},${x} `), name);
+    assert.equal(JSON.parse(await read(`sketch-${name}.json`))[0].points[0][0], x, name);
+  }
+  assert.match(await read('sketch-b-1.html'), /<p>b<\/p>.*\n?.*points="1,1 /);
+});
+
+test('the drawing of an answer moved to earlier, to ask the round again, is kept too', async () => {
+  const library = await libraryWith(sampleRound());
+  const draw = (x) => saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[x, x], [40, 30]] }] } } });
+  await draw(1);
+  const { answer, ...round } = (await listRounds(library))[0];
+  await writeRound(library, 'interfaces', { ...round, earlier: [answer], answer: null });
+  await draw(2);
+  const [again] = await listRounds(library);
+  assert.deepEqual(again.earlier[0].feedback.sketches, { b: 'sketch-b-1.svg' });
+  assert.match(await fs.readFile(path.join(roundFolder(library), 'sketch-b-1.svg'), 'utf8'), /points="1,1 /);
+  assert.match(await fs.readFile(path.join(roundFolder(library), 'sketch-b.svg'), 'utf8'), /points="2,2 /);
+});
+
 test('pending rounds queue by priority, then id', () => {
   const rounds = [
     sampleRound({ id: 'a-1' }), sampleRound({ id: 'a-2', priority: 1 }),
