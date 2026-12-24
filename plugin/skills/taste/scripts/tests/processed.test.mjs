@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { aloneWith, inTab, listRounds, markProcessed, saveAnswer, writeInstance } from '../lib/store.mjs';
+import { inTab, listRounds, markProcessed, saveAnswer, writeInstance } from '../lib/store.mjs';
 import { readHeard, siteNews, toldElsewhere, writeHeard } from '../lib/listen.mjs';
 import { makeLibrary, newMachine, run } from './home.mjs';
 
@@ -78,58 +78,33 @@ test('an answer not told on this machine is told there before it is processed', 
   assert.deepEqual(await processed(), ['r-1', 'r-2']);
 });
 
-test('the site and an agent never write over each other in one round', async () => {
-  const { library, record, answer } = await tab('r-1');
+test('an answer that lands at the moment its round is marked stands, and is told', async () => {
+  const { library, record, answer, listen, processed } = await tab('r-1');
   await answer('r-1', 'a');
-  // The agent is between reading and writing the round when the user
-  // changes the answer; the answer waits for it, and stands.
+  await listen();
+  // The rounds have been read and this one is about to be marked.
   let changing;
-  await inTab(record, () => aloneWith(library, 'r-1', async () => {
-    let landed = false;
-    changing = answer('r-1', 'b').then(() => { landed = true; });
-    await sleep(300);
-    assert.equal(landed, false);
-  }));
+  await inTab(record, () => markProcessed(library, [], () => { changing = answer('r-1', 'b'); return true; }));
   await changing;
-  // And the agent waits for an answer being saved.
-  let marking;
-  await inTab(record, () => aloneWith(library, 'r-1', async () => {
-    let marked = false;
-    marking = markProcessed(library).then(() => { marked = true; });
-    await sleep(300);
-    assert.equal(marked, false);
-  }));
-  await marking;
   const [round] = await inTab(record, () => listRounds(library));
-  assert.deepEqual([round.answer.chosen, round.processed, round.earlier.length], [['b'], true, 1]);
+  assert.deepEqual([round.answer.chosen, round.earlier.length], [['b'], 1]);
+  assert.deepEqual(await processed(), []);
+  assert.deepEqual(await listen(), ['r-1 b']);
 });
 
-test('a lock left by a process that ended does not hold a round for good', async () => {
-  const { library, record, answer } = await tab('r-1');
-  let lock;
-  await inTab(record, () => aloneWith(library, 'r-1', async () => {
-    const locks = path.join(process.env.XDG_CONFIG_HOME, 'taste', 'locks');
-    lock = path.join(locks, (await fs.readdir(locks))[0]);
-  }));
-  await fs.mkdir(lock);
-  const old = new Date(Date.now() - 60_000);
-  await fs.utimes(lock, old, old);
-  await answer('r-1', 'b');
-  assert.deepEqual((await inTab(record, () => listRounds(library)))[0].answer.chosen, ['b']);
-  await assert.rejects(fs.access(lock));
-});
-
-test('an answer that lands while rounds are being marked is not written over', async () => {
-  const { library, answer } = await tab('r-1', 'r-2');
-  await answer('r-1', 'a');
-  await answer('r-2', 'a');
-  const file = path.join(library, 'areas', 'everything', 'profiles', 'one', 'rounds', 'r-2', 'round.json');
-  const changed = JSON.parse(await fs.readFile(file, 'utf8'));
-  changed.answer.chosen = ['b'];
-  const { writeFileSync } = await import('node:fs');
-  await inTab({ name: 'cards', library, area: 'everything', profile: 'one' }, () => markProcessed(library, [], (each) => {
-    if (each.id === 'r-1') writeFileSync(file, JSON.stringify(changed));
-    return each.answer.chosen[0] === 'a';
-  }));
-  assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')), changed);
+test('an answer written by hand without a time is told once and can be processed', async () => {
+  const { library, listen, processed } = await tab('r-1');
+  const file = path.join(library, 'areas', 'everything', 'profiles', 'one', 'rounds', 'r-1', 'round.json');
+  const written = { ...round('r-1'), answer: { verdict: 'none', shownOrder: ['a', 'b'] } };
+  await fs.writeFile(file, JSON.stringify(written));
+  await run('processed.mjs', 'r-1', '--instance', 'cards');
+  assert.deepEqual(await processed(), []);
+  assert.deepEqual(await listen(), ['r-1 ']);
+  assert.deepEqual(await listen(), []);
+  await run('processed.mjs', 'r-1', '--instance', 'cards');
+  assert.deepEqual(await processed(), ['r-1']);
+  // Marked the way it was before the mark had a file of its own.
+  await fs.rm(path.join(path.dirname(file), 'processed.json'));
+  await fs.writeFile(file, JSON.stringify({ ...written, processed: true }));
+  assert.deepEqual(await processed(), ['r-1']);
 });

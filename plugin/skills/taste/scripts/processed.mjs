@@ -10,7 +10,7 @@
 
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { areaName, markProcessed, profileName, roundsDir, useOwn } from './lib/store.mjs';
+import { answerTime, areaName, markProcessed, profileName, roundsDir, useOwn } from './lib/store.mjs';
 import { readHeard, toldAnswer } from './lib/listen.mjs';
 import { share } from './lib/sync.mjs';
 
@@ -20,7 +20,7 @@ const record = { library, area: areaName(library), profile: profileName(library)
 const heard = await readHeard(args.instance);
 const unheard = [];
 const marked = await markProcessed(library, positionals, (round) => {
-  const known = toldAnswer(heard, record, round.id) === round.answer.answeredAt;
+  const known = toldAnswer(heard, record, round.id) === answerTime(round);
   if (!known) unheard.push(round.id);
   return known;
 });

@@ -5,7 +5,7 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
+import { answerTime, inTab, isOwn, isPending, listPlaygroundFeedback, listRounds, pendingQueue, pointerPath } from './store.mjs';
 import { listRequests, readWork } from './work.mjs';
 
 // What a tab's agent has been told already, kept on this machine between
@@ -57,8 +57,8 @@ export async function siteNews(records, heard = {}) {
       for (const round of rounds) {
         if (isPending(round) || round.processed) continue;
         const key = keyOf(record, 'answer', round.id);
-        if (heard[key] !== round.answer.answeredAt) answers.push(round);
-        next[key] = round.answer.answeredAt;
+        if (heard[key] !== answerTime(round)) answers.push(round);
+        next[key] = answerTime(round);
       }
       const feedback = [];
       for (const entry of said) {
