@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import net from 'node:net';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -58,14 +57,9 @@ before(async () => {
   git(root, 'remote', 'add', 'origin', remote);
   git(root, 'push', '-q', '-u', 'origin', 'main');
 
-  const free = net.createServer().listen(0, '127.0.0.1');
-  await once(free, 'listening');
-  const { port } = free.address();
-  free.close();
-  await once(free, 'close');
-  server = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url)), '--port', String(port)], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
-  await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => assert.fail('The site did not start'))]);
-  origin = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url)), '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  const [said] = await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => assert.fail('The site did not start'))]);
+  origin = String(said).match(/http:\/\/127\.0\.0\.1:\d+/)[0];
 
   const opened = await run('site.mjs', 'open', 'garden', '--area', 'letters', '--work', work);
   assert.equal(opened.code, 0, opened.stderr);
@@ -73,7 +67,8 @@ before(async () => {
 });
 
 after(async () => {
-  if (!server || server.exitCode !== null) return;
+  if (!server) return;
+  assert.equal(server.exitCode, null, 'The site stopped during the tests');
   server.kill();
   await once(server, 'exit');
 });
@@ -85,6 +80,7 @@ test('every page of a tab opens with all it needs, and a section the tab lacks l
     const html = await response.text();
     assert.equal(response.status, 200, at);
     assert.match(html, new RegExp(`aria-current="page">${current}</a>`), at);
+    if (at.startsWith('/kit/')) assert.match(html, /<a href="\.\/">Training<\/a><a href="playground".*><a href="library"/, at);
     if (current === 'Library') assert.match(html, /window\.stageData = \[\{"id":"toggle","name":"Toggle","group":"Fields"/, at);
     if (current === 'Work') assert.match(html, /window\.work = \{"name":"Garden plan"/);
     for (const [, src] of html.matchAll(/(?:src|href)="(\/[a-z-]+\.(?:js|css))"/g)) assets.add(src);
@@ -112,6 +108,17 @@ test('an answer given on the site is kept, pushed, and leads to the next round o
   assert.deepEqual([next.id, pending], ['r-2', 1]);
   assert.deepEqual((await roundOf('r-1')).answer.chosen, ['b']);
   await until(() => git(remote, 'log', '--format=%s', 'main').split('\n').includes('cards: answer r-1'), 'the answer to be pushed');
+});
+
+test('what the user asks for on the Work page and says of a component is kept', async () => {
+  const { parts } = await (await post('/garden/api/work/ask', { part: 'beds', next: true })).json();
+  assert.equal(parts[0].next, true);
+  const { stdout } = await run('work.mjs', '--instance', 'garden');
+  assert.match(stdout, /beds — Raised beds — not asked, asked for next/);
+
+  assert.equal((await post('/kit/api/playground/feedback', { kind: 'feedback', text: 'Too loud', component: 'toggle' })).status, 200);
+  const said = JSON.parse(await fs.readFile(path.join(library, 'areas', 'screens', 'profiles', 'one', 'playground', 'feedback.jsonl'), 'utf8'));
+  assert.deepEqual([said.instance, said.component, said.text], ['kit', 'toggle', 'Too loud']);
 });
 
 test('only media is served from a round, whole or in the part asked for', async () => {

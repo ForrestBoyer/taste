@@ -241,15 +241,18 @@ test('a wrong answer is refused, saying why, and nothing is written', async () =
   assert.deepEqual((await fs.readdir(roundFolder(library))).sort(), ['a.html', 'b.html', 'c.html', 'round.json']);
 });
 
-test('a changed answer keeps the one before, and the same one again changes nothing', async () => {
+test('a changed answer keeps every one before, and the same one again changes nothing', async () => {
   const library = await libraryWith(sampleRound());
   const none = { verdict: 'none', shownOrder: ['a', 'b', 'c'] };
   await saveAnswer(library, ID, none);
   await saveAnswer(library, ID, none);
   await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'] });
+  // The same choice with another score, or something else said, is a change.
+  await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'], scores: { b: 7 } });
+  await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'], scores: { b: 7 }, feedback: { overall: 'Softer' } });
   const [again] = await listRounds(library);
-  assert.equal(again.answer.verdict, 'chosen');
-  assert.deepEqual(again.earlier.map((answer) => answer.verdict), ['none']);
+  assert.equal(again.answer.feedback.overall, 'Softer');
+  assert.deepEqual(again.earlier.map((answer) => [answer.verdict, answer.scores]), [['none', {}], ['chosen', {}], ['chosen', { b: 7 }]]);
 });
 
 test('sketches are saved as drawings and over their option, at the view they were drawn on', async () => {
@@ -268,6 +271,10 @@ test('sketches are saved as drawings and over their option, at the view they wer
   assert.match(await read('sketch-b.svg'), /points="10,10 40,30"/);
   assert.match(await read('sketch-overall.svg'), /<circle cx="5"/);
   assert.match(await read('sketch-b.html'), /^<script>window\.tasteView=\{"scale":"whole","node":"n\\u003c\/script>".*<p>b<\/p><div style="position:fixed/);
+  // Most options share no view.
+  await saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches: { b: [stroke] } } });
+  assert.equal((await listRounds(library))[0].answer.feedback.view, undefined);
+  assert.match(await read('sketch-b.html'), /^<p>b<\/p><div style="position:fixed/);
 });
 
 test('pending rounds queue by priority, then id', () => {
