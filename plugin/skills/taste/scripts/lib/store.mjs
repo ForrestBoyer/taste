@@ -754,6 +754,29 @@ function chosenList(chosen) {
   return typeof chosen === 'string' ? [chosen] : chosen;
 }
 
+// When a round was answered, which tells one answer to it from another. One
+// written by hand may lack a time.
+export const answerTime = (round) => round.answer.answeredAt ?? 'untimed';
+
+// Which answer to a round was processed, kept in a file of its own beside
+// round.json. The user may change the answer at the moment it is marked:
+// apart, neither write can undo the other, and the mark holds only for the
+// answer it names. Rounds marked before this say so in round.json.
+const processedPath = (folder) => path.join(folder, 'processed.json');
+
+async function processedTime(folder) {
+  const text = await fs.readFile(processedPath(folder), 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  try {
+    return JSON.parse(text)?.answeredAt ?? null;
+  } catch {
+    // Still being written, so not processed yet.
+    return null;
+  }
+}
+
 // A folder with no round.json yet is a round still being made: its options
 // are written first. It is no round until the file is there, so the rounds
 // around it go on working meanwhile.
@@ -768,6 +791,7 @@ async function readRound(library, folderName, guide) {
   // Rounds learned before media existed were all of the guide's first one.
   if (guide.defaultMedium) round.medium ??= guide.defaultMedium;
   if (round.answer) round.answer.chosen = chosenList(round.answer.chosen);
+  if (round.answer && await processedTime(path.dirname(file)) === answerTime(round)) round.processed = true;
   const errors = validateRound(round, folderName, guide);
   if (errors.length) throw new Error(`Round ${folderName} is invalid: ${errors.join('; ')}`);
   return round;
@@ -821,13 +845,14 @@ function firstAnsweredAt(round) {
 }
 
 // Marks answered rounds as processed: recorded and acted on. With no ids,
-// every answered round of the named instance. Returns the ids it marked.
-export async function markProcessed(library, ids = []) {
+// every answered round of the named instance. `wasTold` says whether the
+// agent knows a round's answer as it stands; one it does not is left.
+// Returns the ids it marked.
+export async function markProcessed(library, ids = [], wasTold = () => true) {
   const marked = [];
   for (const round of await listOwnRounds(library)) {
-    if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id))) continue;
-    const file = path.join(roundsDir(library), round.id, 'round.json');
-    await fs.writeFile(file, `${JSON.stringify({ ...round, processed: true }, null, 2)}\n`);
+    if (isPending(round) || round.processed || (ids.length && !ids.includes(round.id)) || !wasTold(round)) continue;
+    await fs.writeFile(processedPath(path.join(roundsDir(library), round.id)), `${JSON.stringify({ answeredAt: answerTime(round) })}\n`);
     marked.push(round.id);
   }
   return marked;

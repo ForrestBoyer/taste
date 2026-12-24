@@ -215,7 +215,9 @@ has its own number in the names of its drawings, such as `sketch-b-2.svg` and
 `sketch-b-2.html`, and `lostSketches` lists any that were replaced before
 drawings were kept. Once an answer is recorded and acted on, run
 `node scripts/processed.mjs <round-id> --instance <name>` and the round
-leaves the page.
+leaves the page. Only an answer `wait.mjs` has told you on this
+machine, and the user has not changed since, is marked. For any other, listen
+again, act on what it says, then mark it.
 
 To ask a round again after changing its options, act on its answer first,
 then move `answer` into `earlier` and set `answer` to `null`. It comes up

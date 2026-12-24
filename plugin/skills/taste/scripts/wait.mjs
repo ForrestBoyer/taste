@@ -19,7 +19,7 @@
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readInstance } from './lib/store.mjs';
-import { describeAnswer, describeFeedback, describeRequest, readHeard, siteNews, writeHeard } from './lib/listen.mjs';
+import { describeAnswer, describeFeedback, describeRequest, readHeard, siteNews, toldElsewhere, writeHeard } from './lib/listen.mjs';
 import { BACKLOG, askSite, ensureSite, keepListening, liveListener, readListener, stopListening } from './lib/site.mjs';
 
 const { values: args } = parseArgs({
@@ -123,5 +123,5 @@ for (const round of tab.answers) for (const line of describeAnswer(round)) conso
 for (const entry of tab.feedback) console.log(`  ${describeFeedback(entry)}`);
 for (const request of tab.requests) console.log(`  ${describeRequest(request)}`);
 if (idle) console.log(`  The user has been at this tab with nothing to answer for ${Math.round((Date.now() - Date.parse(idle)) / 1000)} seconds.`);
-await writeHeard(name, { ...now.heard, ...(idle ? { [`idle|${idle}`]: true } : {}) });
+await writeHeard(name, { ...toldElsewhere(heard, record), ...now.heard, ...(idle ? { [`idle|${idle}`]: true } : {}) });
 stopListening(name);
