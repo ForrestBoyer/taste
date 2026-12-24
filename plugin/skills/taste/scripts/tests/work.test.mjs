@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { listRequests, markRequestsHandled, partState, saveRequest, validateWork, workFilePath, workView } from '../lib/work.mjs';
+import { describeRequest, siteNews } from '../lib/listen.mjs';
+import { folder, makeLibrary } from './home.mjs';
 
 const AREAS = [{ id: 'everything', about: 'Anything at all' }];
 
@@ -36,19 +37,9 @@ function round(id, part, answer = null) {
 // A tab that improves a piece of work: its library with the rounds given,
 // and the work's folder.
 async function tabWith(rounds, record = work()) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-work-'));
-  const library = path.join(root, 'library');
-  const folder = path.join(root, 'work');
-  await fs.mkdir(path.join(library, 'areas', 'everything', 'profiles', 'one', 'rounds'), { recursive: true });
-  await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: AREAS }));
-  for (const each of rounds) {
-    const at = path.join(library, 'areas', 'everything', 'profiles', 'one', 'rounds', each.id);
-    await fs.mkdir(at);
-    await fs.writeFile(path.join(at, 'round.json'), JSON.stringify(each));
-  }
-  await fs.mkdir(folder);
-  await fs.writeFile(path.join(folder, 'work.json'), JSON.stringify(record));
-  return { name: 'garden', library, area: 'everything', profile: 'one', work: folder };
+  const at = folder('work');
+  await fs.writeFile(path.join(at, 'work.json'), JSON.stringify(record));
+  return { name: 'garden', library: await makeLibrary(AREAS, { everything: rounds }), area: 'everything', profile: 'one', work: at };
 }
 
 const chose = (id, at) => ({ answeredAt: at, verdict: 'chosen', chosen: [id], shownOrder: ['a', 'b'] });
@@ -88,7 +79,7 @@ test('each part is shown with its rounds, waiting and answered', async () => {
   assert.deepEqual(view.left, []);
 });
 
-test('what the user asks for shows at once, and the last word stands', async () => {
+test('what the user asks for shows at once and is told once, and the last word stands', async () => {
   const record = await tabWith([]);
   await saveRequest(record.work, { part: 'beds', next: true });
   await saveRequest(record.work, { part: 'path', out: true });
@@ -103,6 +94,14 @@ test('what the user asks for shows at once, and the last word stands', async () 
   await saveRequest(record.work, { part: 'beds', next: false });
   view = await workView(record);
   assert.equal(view.parts[0].next, false);
+  const news = await siteNews([record]);
+  assert.deepEqual(news.tabs[0].requests.map(describeRequest), [
+    'On the Work page: asked for this part next: Raised beds (beds)',
+    'On the Work page: wants this part left out: Path (path)',
+    'On the Work page: wants this part brought back: Shed (shed)',
+    'On the Work page: no longer asks for this part next: Raised beds (beds)',
+  ]);
+  assert.deepEqual((await siteNews([record], news.heard)).tabs[0].requests, []);
   // Once acted on, the record alone says how each part stands.
   assert.equal(await markRequestsHandled(record.work), 4);
   assert.equal((await listRequests(record.work)).every((request) => request.handled), true);

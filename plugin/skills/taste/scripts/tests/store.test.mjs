@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import {
   isPending, pendingQueue, listRounds, loadRoundWithHtml, saveAnswer, validateRound, markProcessed, visitOrder, useProfile,
   useArea, areaChain, guideName, validateAreas, roundMediaPath, roundsDir, GUIDES,
   useInstance, useNamed, listOwnRounds, writeInstance, readInstance, removeInstance, listInstances, knownLibraries, tabDir, tabWorkDir, withNamed, areaName, profileName,
-  consolidatedAt, stampConsolidated, sinceConsolidated, answeredAs,
+  consolidatedAt, stampConsolidated, sinceConsolidated, answeredAs, loadSketchStrokes,
 } from '../lib/store.mjs';
+import { makeLibrary, newMachine, writeRound } from './home.mjs';
 
 const interfaces = GUIDES.interfaces;
 const valid = (round, guide = interfaces) => validateRound(round, round.id ?? '2026-01-01-001-toggle', guide);
@@ -41,27 +41,47 @@ const AREAS = [
   { id: 'recipes', about: 'Written steps for cooking', within: ['everything'] },
 ];
 
-async function libraryWith(round, area = 'interfaces') {
-  const library = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-'));
-  const profiles = path.join(library, 'areas', area, 'profiles');
-  const folder = path.join(profiles, 'one', 'rounds', round.id);
-  await fs.mkdir(folder, { recursive: true });
-  await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: AREAS }));
-  await fs.writeFile(path.join(library, 'areas', 'current'), `${area}\n`);
-  await fs.writeFile(path.join(profiles, 'current'), 'one\n');
-  await fs.writeFile(path.join(folder, 'round.json'), JSON.stringify(round));
-  for (const option of round.options) await fs.writeFile(path.join(folder, option.file), `<p>${option.id}</p>`);
-  return library;
-}
+const ID = sampleRound().id;
+const libraryWith = (round, area = 'interfaces') => makeLibrary(AREAS, { [area]: [round] });
+const roundFolder = (library, id = ID) => path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
 
-test('a well-formed round validates', () => {
-  assert.deepEqual(valid(sampleRound()), []);
-});
-
-test('an interface round needs a medium, a platform, a context and topics of its kinds', () => {
-  const errors = valid(sampleRound({ medium: 'print', platform: 'fridge', context: 'Settings List', topics: ['toggle'] }));
-  assert.equal(errors.length, 4);
-  assert.match(valid(sampleRound({ topics: ['formats/countdown'] })).join(), /one of the kinds components/);
+test('a round that is wrong is refused, saying what is wrong and nothing else', () => {
+  const two = [{ id: 'density', values: ['sparse', 'dense'] }];
+  const [a, b] = sampleRound().options;
+  for (const good of [
+    {}, { ideas: ['feedback-where-the-action-happened'] }, { controls: two }, { stacked: 2 }, { instance: 'kitchen' },
+    { kind: 'rating', options: [a] }, { improves: { app: 'notes-app', part: 'toolbar' }, options: [{ ...a, current: true }, b] },
+  ]) assert.deepEqual(valid(sampleRound(good)), [], JSON.stringify(good));
+  for (const [wrong, says] of [
+    [{ medium: 'print' }, /medium must be one of/],
+    [{ platform: 'fridge' }, /platform must be one of/],
+    [{ context: 'Settings List' }, /context must name/],
+    [{ topics: ['toggle'] }, /must look like <kind>/],
+    [{ topics: ['formats/countdown'] }, /one of the kinds components/],
+    [{ topics: [] }, /at least one topic/],
+    [{ question: ' ' }, /question is required/],
+    [{ instance: 'Not A Name' }, /instance must be/],
+    [{ ideas: ['Not An Id'] }, /ideas must list/],
+    [{ options: [] }, /1 to 8 options/],
+    [{ options: [a, { ...b, id: 'a' }] }, /"a" is repeated/],
+    [{ options: [{ ...a, file: '../a.html' }] }, /in the round folder/],
+    [{ tester: { file: '../a.html', viewport: { width: 1, height: 1 } } }, /in the round folder/],
+    [{ viewport: { width: 0, height: 10 } }, /positive width and height/],
+    [{ stacked: 1 }, /from 2 to 4/],
+    [{ kind: 'ranking' }, /kind, when given, is rating/],
+    [{ kind: 'rating' }, /one option/],
+    [{ controls: [] }, /1 to 6 controls/],
+    [{ controls: [{ id: 'density', values: ['only'] }] }, /2 to 8 values/],
+    [{ controls: [{ ...two[0], default: 'c' }] }, /default must be one/],
+    [{ options: [{ ...a, current: true }, b] }, /needs improves/],
+    [{ improves: { app: 'x', part: 'y' }, options: [{ ...a, current: true }, { ...b, current: true }] }, /only one option/],
+    [{ improves: { app: 'x' } }, /names the app and the part/],
+  ]) {
+    const errors = valid(sampleRound(wrong));
+    assert.equal(errors.length, 1, `${JSON.stringify(wrong)}: ${errors.join('; ')}`);
+    assert.match(errors[0], says);
+  }
+  assert.match(validateRound(sampleRound(), 'another-folder', interfaces).join(), /does not match folder/);
 });
 
 test('a round is checked against the guide of its area', () => {
@@ -109,67 +129,42 @@ test('a round folder with no round.json yet is left out', async () => {
   assert.deepEqual((await listRounds(library)).map((round) => round.id), [whole.id]);
 });
 
-test('rounds stay in their own area', async () => {
+test('rounds stay in their own area and profile', async () => {
   const library = await libraryWith(sampleRound());
-  assert.equal((await listRounds(library)).length, 1);
-  await fs.mkdir(path.join(library, 'areas', 'recipes', 'profiles', 'one', 'rounds'), { recursive: true });
-  await fs.writeFile(path.join(library, 'areas', 'recipes', 'profiles', 'current'), 'one\n');
-  useArea('recipes');
+  const ids = async () => (await listRounds(library)).map((round) => round.id);
+  assert.deepEqual(await ids(), [ID]);
   try {
-    assert.deepEqual(await listRounds(library), []);
+    useArea('recipes');
+    assert.deepEqual(await ids(), []);
+    useArea(null);
+    useProfile('two');
+    assert.deepEqual(await ids(), []);
   } finally {
     useArea(null);
+    useProfile(null);
   }
-  assert.equal((await listRounds(library)).length, 1);
+  assert.deepEqual(await ids(), [ID]);
+  await assert.rejects(listRounds(path.join(library, 'missing')), /names no current area/);
 });
 
 test('a round serves only media files from its own folder', async () => {
   const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
-  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
+  const id = ID;
+  const folder = roundFolder(library);
   assert.equal(roundMediaPath(library, id, 'cut-a.mp4'), path.join(folder, 'cut-a.mp4'));
   assert.equal(roundMediaPath(library, id, 'round.json'), null);
-  assert.equal(roundMediaPath(library, id, '..%2Fsecret.mp4'), null);
+  for (const outside of ['../secret.mp4', '..\\secret.mp4', '..%2Fsecret.mp4']) assert.equal(roundMediaPath(library, id, outside), null);
   assert.equal(roundMediaPath(library, '../other', 'cut-a.mp4'), null);
   assert.equal((await loadRoundWithHtml(library, (await listRounds(library))[0])).media, false);
   await fs.writeFile(path.join(folder, 'cut-a.mp4'), '');
   assert.equal((await loadRoundWithHtml(library, (await listRounds(library))[0])).media, true);
 });
 
-test('rounds from before media existed read as web', async () => {
-  const { medium, ...round } = sampleRound();
-  const library = await libraryWith(round);
-  const [loaded] = await listRounds(library);
-  assert.equal(loaded.medium, 'web');
-});
-
-test('a missing library names no area', async () => {
-  await assert.rejects(listRounds(path.join(os.tmpdir(), 'taste-missing')), /names no current area/);
-});
-
-test('a profile with no rounds has none, and rounds stay in their own profile', async () => {
-  const library = await libraryWith(sampleRound());
-  assert.equal((await listRounds(library)).length, 1);
-  useProfile('two');
-  assert.deepEqual(await listRounds(library), []);
-  useProfile(null);
-  assert.equal((await listRounds(library)).length, 1);
-});
-
-test('a round may name the ideas it was built from', () => {
-  assert.deepEqual(valid(sampleRound({ ideas: ['feedback-where-the-action-happened'] })), []);
-  assert.match(valid(sampleRound({ ideas: ['Not An Id'] })).join(), /ideas must list/);
-});
-
-test('a round may give controls every option takes, and the answer keeps their settings', async () => {
+test('an answer keeps the settings of the round\'s own controls', async () => {
   const controls = [
     { id: 'density', values: ['sparse', 'dense'], default: 'dense' },
     { id: 'scale', label: 'Scale', values: [{ id: 'small', label: '12 nodes' }, { id: 'large' }] },
   ];
-  assert.deepEqual(valid(sampleRound({ controls })), []);
-  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['only'] }] })).join(), /2 to 8 values/);
-  assert.match(valid(sampleRound({ controls: [{ id: 'density', values: ['a', 'b'], default: 'c' }] })).join(), /default must be one/);
-  assert.match(valid(sampleRound({ controls: [] })).join(), /1 to 6 controls/);
   const library = await libraryWith(sampleRound({ controls }));
   await saveAnswer(library, '2026-01-01-001-toggle', {
     verdict: 'chosen', chosen: ['a'], shownOrder: ['a', 'b', 'c'],
@@ -179,19 +174,23 @@ test('a round may give controls every option takes, and the answer keeps their s
   assert.deepEqual(round.answer.controls, { density: 'sparse' });
 });
 
-test('rounds load with their option HTML and default viewport', async () => {
-  const library = await libraryWith(sampleRound());
-  const [round] = await listRounds(library);
-  const loaded = await loadRoundWithHtml(library, round);
-  assert.equal(loaded.options[1].html, '<p>b</p>');
-  assert.deepEqual(loaded.viewport, { width: 390, height: 844 });
+test('rounds load with their option HTML, at one default screen for each stacked part', async () => {
+  for (const [round, height] of [[sampleRound(), 844], [sampleRound({ stacked: 2 }), 1688]]) {
+    const library = await libraryWith(round);
+    const loaded = await loadRoundWithHtml(library, (await listRounds(library))[0]);
+    assert.deepEqual(loaded.options.map((option) => option.html), ['<p>a</p>', '<p>b</p>', '<p>c</p>']);
+    assert.deepEqual(loaded.viewport, { width: 390, height });
+  }
 });
 
-test('a stacked round without a viewport of its own holds one default screen per part', async () => {
-  const library = await libraryWith(sampleRound({ stacked: 2 }));
-  const [round] = await listRounds(library);
-  const loaded = await loadRoundWithHtml(library, round);
-  assert.deepEqual(loaded.viewport, { width: 390, height: 1688 });
+test('rounds kept in older forms still read', async () => {
+  // Before media existed, and when one chosen option was named alone.
+  const { medium, ...round } = sampleRound({
+    answer: { answeredAt: '2026-01-01T00:00:00.000Z', verdict: 'chosen', chosen: 'b', shownOrder: ['a', 'b', 'c'], feedback: { overall: '', options: {} } },
+  });
+  const [read] = await listRounds(await libraryWith(round));
+  assert.equal(read.medium, 'web');
+  assert.deepEqual(read.answer.chosen, ['b']);
 });
 
 test('an answer records the choice, the order shown and trimmed feedback', async () => {
@@ -211,79 +210,71 @@ test('an answer records the choice, the order shown and trimmed feedback', async
   assert.deepEqual(round.answer.feedback, { overall: 'softer', options: { a: 'too round' } });
 });
 
-test('invalid answers are refused, and a repeated one keeps the one before', async () => {
+test('a wrong answer is refused, saying why, and nothing is written', async () => {
   const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
-  await assert.rejects(saveAnswer(library, id, { verdict: 'chosen', chosen: ['z'], shownOrder: ['a', 'b', 'c'] }), { status: 400 });
-  await assert.rejects(saveAnswer(library, id, { verdict: 'chosen', chosen: [], shownOrder: ['a', 'b', 'c'] }), { status: 400 });
-  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b'] }), { status: 400 });
-  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], scores: { a: 11 } }), { status: 400 });
-  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], scores: { a: 6.5 } }), { status: 400 });
-  await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
-  await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
-  await saveAnswer(library, id, { verdict: 'chosen', chosen: ['b'], shownOrder: ['a', 'b', 'c'] });
+  const before = await fs.readFile(path.join(roundFolder(library), 'round.json'), 'utf8');
+  const stroke = { color: '#000000', width: 2, points: [[1, 1]] };
+  for (const [wrong, says] of [
+    [{ verdict: 'maybe' }, /verdict must be one of/],
+    [{ verdict: 'unknown' }, /only a rating round/],
+    [{ verdict: 'chosen', chosen: ['z'] }, /unknown option "z"/],
+    [{ verdict: 'chosen', chosen: [] }, /at least one option/],
+    [{ verdict: 'chosen', chosen: ['a', 'a'] }, /each option once/],
+    [{ shownOrder: ['a', 'b'] }, /lists every option once/],
+    [{ scores: { a: 11 } }, /from 1 to 10/],
+    [{ scores: { a: 6.5 } }, /from 1 to 10/],
+    [{ scores: { z: 5 } }, /unknown option "z"/],
+    [{ feedback: { options: { z: 'x' } } }, /unknown option "z"/],
+    [{ feedback: { sketches: { z: [stroke] } } }, /unknown option "z"/],
+    [{ feedback: { sketches: { a: [{ ...stroke, color: 'red' }] } } }, /not a list of strokes/],
+    [{ feedback: { sketches: { a: [{ ...stroke, points: [['1', 1]] }] } } }, /not a list of strokes/],
+    [{ feedback: { view: [1] } }, /view is a small object/],
+  ]) {
+    await assert.rejects(saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], ...wrong }), (error) => {
+      assert.equal(error.status, 400, JSON.stringify(wrong));
+      assert.match(error.message, says);
+      return true;
+    });
+  }
+  await assert.rejects(saveAnswer(library, '2026-01-01-009-gone', { verdict: 'none', shownOrder: ['a', 'b', 'c'] }), { status: 404 });
+  assert.equal(await fs.readFile(path.join(roundFolder(library), 'round.json'), 'utf8'), before);
+  assert.deepEqual((await fs.readdir(roundFolder(library))).sort(), ['a.html', 'b.html', 'c.html', 'round.json']);
+});
+
+test('a changed answer keeps every one before, and the same one again changes nothing', async () => {
+  const library = await libraryWith(sampleRound());
+  const none = { verdict: 'none', shownOrder: ['a', 'b', 'c'] };
+  await saveAnswer(library, ID, none);
+  await saveAnswer(library, ID, none);
+  await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'] });
+  // The same choice with another score, or something else said, is a change.
+  await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'], scores: { b: 7 } });
+  await saveAnswer(library, ID, { ...none, verdict: 'chosen', chosen: ['b'], scores: { b: 7 }, feedback: { overall: 'Softer' } });
   const [again] = await listRounds(library);
-  assert.equal(again.answer.verdict, 'chosen');
-  assert.deepEqual(again.earlier.map((answer) => answer.verdict), ['none']);
+  assert.equal(again.answer.feedback.overall, 'Softer');
+  assert.deepEqual(again.earlier.map((answer) => [answer.verdict, answer.scores]), [['none', {}], ['chosen', {}], ['chosen', { b: 7 }]]);
 });
 
-test('answers naming a single chosen option read as a list', async () => {
-  const library = await libraryWith(sampleRound({
-    answer: { answeredAt: '2026-01-01T00:00:00.000Z', verdict: 'chosen', chosen: 'b', shownOrder: ['a', 'b', 'c'], feedback: { overall: '', options: {} } },
-  }));
-  const [round] = await listRounds(library);
-  assert.deepEqual(round.answer.chosen, ['b']);
-});
-
-test('sketches are saved as drawings and over their option', async () => {
+test('sketches are saved as drawings and over their option, at the view they were drawn on', async () => {
   const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
   const stroke = { color: '#ff3b30', width: 3, points: [[10, 10], [40, 30]] };
-  await saveAnswer(library, id, {
+  const view = { scale: 'whole', node: 'n</script>', x: 0.5, y: 0.5, zoom: 3 };
+  await saveAnswer(library, ID, {
     verdict: 'none', shownOrder: ['a', 'b', 'c'],
-    feedback: { sketches: { b: [stroke], overall: [{ ...stroke, points: [[5, 5]] }] } },
+    feedback: { sketches: { b: [stroke], overall: [{ ...stroke, points: [[5, 5]] }] }, view },
   });
   const [round] = await listRounds(library);
   assert.deepEqual(round.answer.feedback.sketches, { b: 'sketch-b.svg', overall: 'sketch-overall.svg' });
-  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
-  assert.match(await fs.readFile(path.join(folder, 'sketch-b.svg'), 'utf8'), /points="10,10 40,30"/);
-  assert.match(await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8'), /<p>b<\/p><div style="position:fixed/);
-  assert.match(await fs.readFile(path.join(folder, 'sketch-overall.svg'), 'utf8'), /<circle cx="5"/);
-});
-
-test('a sketch opens at the view it was drawn on', async () => {
-  const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
-  const view = { scale: 'whole', node: 'n</script>', x: 0.5, y: 0.5, zoom: 3 };
-  await saveAnswer(library, id, {
-    verdict: 'none', shownOrder: ['a', 'b', 'c'],
-    feedback: { sketches: { b: [{ color: '#ff3b30', width: 3, points: [[10, 10]] }] }, view },
-  });
-  const [round] = await listRounds(library);
   assert.deepEqual(round.answer.feedback.view, view);
-  const folder = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds', id);
-  const html = await fs.readFile(path.join(folder, 'sketch-b.html'), 'utf8');
-  assert.match(html, /<script>window\.tasteView=\{"scale":"whole","node":"n\\u003c\/script>"/);
-  await assert.rejects(saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { view: [1] } }), { status: 400 });
-});
-
-test('malformed sketches are refused', async () => {
-  const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
-  const bad = (sketches) => saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches } });
-  await assert.rejects(bad({ z: [{ color: '#000000', width: 2, points: [[1, 1]] }] }), { status: 400 });
-  await assert.rejects(bad({ a: [{ color: 'red', width: 2, points: [[1, 1]] }] }), { status: 400 });
-  await assert.rejects(bad({ a: [{ color: '#000000', width: 2, points: [['1', 1]] }] }), { status: 400 });
-});
-
-test('a round that improves an app names it and has at most one current option', () => {
-  const improves = { app: 'notes-app', part: 'toolbar' };
-  const options = sampleRound().options.map((option, index) => ({ ...option, current: index === 0 }));
-  assert.deepEqual(valid(sampleRound({ improves, options })), []);
-  assert.match(valid(sampleRound({ options })).join(), /needs improves/);
-  const both = options.map((option) => ({ ...option, current: true }));
-  assert.match(valid(sampleRound({ improves, options: both })).join(), /only one option/);
-  assert.match(valid(sampleRound({ improves: { app: 'x' } })).join(), /names the app and the part/);
+  assert.deepEqual((await loadSketchStrokes(library, round)).b, [stroke]);
+  const read = (file) => fs.readFile(path.join(roundFolder(library), file), 'utf8');
+  assert.match(await read('sketch-b.svg'), /points="10,10 40,30"/);
+  assert.match(await read('sketch-overall.svg'), /<circle cx="5"/);
+  assert.match(await read('sketch-b.html'), /^<script>window\.tasteView=\{"scale":"whole","node":"n\\u003c\/script>".*<p>b<\/p><div style="position:fixed/);
+  // Most options share no view.
+  await saveAnswer(library, ID, { verdict: 'none', shownOrder: ['a', 'b', 'c'], feedback: { sketches: { b: [stroke] } } });
+  assert.equal((await listRounds(library))[0].answer.feedback.view, undefined);
+  assert.match(await read('sketch-b.html'), /^<p>b<\/p><div style="position:fixed/);
 });
 
 test('pending rounds queue by priority, then id', () => {
@@ -294,21 +285,23 @@ test('pending rounds queue by priority, then id', () => {
   assert.deepEqual(pendingQueue(rounds).map((round) => round.id), ['a-2', 'a-4', 'a-1']);
 });
 
-test('a processed round leaves the rounds the user can step through', async () => {
+test('a processed round leaves the rounds the user can step through, until its answer changes', async () => {
   const library = await libraryWith(sampleRound());
-  const id = '2026-01-01-001-toggle';
+  const id = ID;
   await saveAnswer(library, id, { verdict: 'none', shownOrder: ['a', 'b', 'c'] });
   assert.equal(visitOrder(await listRounds(library)).length, 1);
   assert.deepEqual(await markProcessed(library), [id]);
   assert.equal(visitOrder(await listRounds(library)).length, 0);
+  // An answer changed after that has not been processed.
+  await saveAnswer(library, id, { verdict: 'skipped', shownOrder: ['a', 'b', 'c'] });
+  assert.equal(visitOrder(await listRounds(library)).length, 1);
 });
 
 test('an instance waits on and marks only its own rounds', async () => {
   const library = await libraryWith(sampleRound({ instance: 'kitchen' }));
-  const rounds = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds');
+  const rounds = roundsDir(library);
   for (const [id, instance] of [['2026-01-01-002-garden', 'garden'], ['2026-01-01-003-nobody', undefined]]) {
-    await fs.mkdir(path.join(rounds, id));
-    await fs.writeFile(path.join(rounds, id, 'round.json'), JSON.stringify(sampleRound({ id, instance })));
+    await writeRound(library, 'interfaces', sampleRound({ id, instance }));
   }
   const own = async () => (await listOwnRounds(library)).map((round) => round.id);
   try {
@@ -324,17 +317,12 @@ test('an instance waits on and marks only its own rounds', async () => {
   } finally {
     useInstance(null);
   }
-  assert.match(valid(sampleRound({ instance: 'Not A Name' })).join(';'), /instance must be/);
 });
 
 test('a command that names an instance works where that instance has its tab', async () => {
-  const config = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-config-'));
-  const before = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = config;
   try {
     const library = await libraryWith(sampleRound(), 'recipes');
-    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
-    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
+    newMachine(library);
     assert.equal(readInstance('kitchen'), null);
     await writeInstance({ name: 'kitchen', library, area: 'recipes', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z' });
     assert.equal(useNamed({ instance: 'kitchen' }), library);
@@ -352,45 +340,34 @@ test('a command that names an instance works where that instance has its tab', a
     useInstance(null);
     useArea(null);
     useProfile(null);
-    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
   }
 });
 
 test('a tab is kept with its library, its work by a path that holds on any machine', async () => {
-  const config = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-config-'));
-  const before = process.env.XDG_CONFIG_HOME;
-  process.env.XDG_CONFIG_HOME = config;
-  try {
-    const library = await libraryWith(sampleRound());
-    const other = await libraryWith(sampleRound());
-    await fs.mkdir(path.join(config, 'taste'), { recursive: true });
-    await fs.writeFile(path.join(config, 'taste', 'library'), `${library}\n`);
-    const work = tabWorkDir(library, 'garden');
-    const folder = await writeInstance({ name: 'garden', library, area: 'interfaces', profile: 'one', work, openedAt: '2026-01-02T00:00:00.000Z' });
-    assert.equal(folder, tabDir(library, 'garden'));
-    const kept = JSON.parse(await fs.readFile(path.join(folder, 'tab.json'), 'utf8'));
-    assert.deepEqual(kept, { name: 'garden', area: 'interfaces', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z', work: 'work' });
-    assert.equal(readInstance('garden').work, work);
-    assert.equal(readInstance('garden').library, library);
-    // A tab opened in another library is remembered on this machine.
-    await writeInstance({ name: 'attic', library: other, area: 'interfaces', profile: 'one', openedAt: '2026-01-03T00:00:00.000Z' });
-    assert.deepEqual(knownLibraries(), [library, other]);
-    assert.deepEqual((await listInstances()).map((record) => [record.name, record.library]), [['garden', library], ['attic', other]]);
-    // Closing a tab takes the record of its work with it.
-    await fs.mkdir(work, { recursive: true });
-    assert.equal((await removeInstance('garden')).name, 'garden');
-    await assert.rejects(fs.access(tabDir(library, 'garden')));
-    assert.equal(await removeInstance('garden'), null);
-  } finally {
-    if (before === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = before;
-  }
+  const library = await libraryWith(sampleRound());
+  const other = await libraryWith(sampleRound());
+  newMachine(library);
+  const work = tabWorkDir(library, 'garden');
+  const folder = await writeInstance({ name: 'garden', library, area: 'interfaces', profile: 'one', work, openedAt: '2026-01-02T00:00:00.000Z' });
+  assert.equal(folder, tabDir(library, 'garden'));
+  const kept = JSON.parse(await fs.readFile(path.join(folder, 'tab.json'), 'utf8'));
+  assert.deepEqual(kept, { name: 'garden', area: 'interfaces', profile: 'one', openedAt: '2026-01-02T00:00:00.000Z', work: 'work' });
+  assert.equal(readInstance('garden').work, work);
+  assert.equal(readInstance('garden').library, library);
+  // A tab opened in another library is remembered on this machine.
+  await writeInstance({ name: 'attic', library: other, area: 'interfaces', profile: 'one', openedAt: '2026-01-03T00:00:00.000Z' });
+  assert.deepEqual(knownLibraries(), [library, other]);
+  assert.deepEqual((await listInstances()).map((record) => [record.name, record.library]), [['garden', library], ['attic', other]]);
+  // Closing a tab takes the record of its work with it.
+  await fs.mkdir(work, { recursive: true });
+  assert.equal((await removeInstance('garden')).name, 'garden');
+  await assert.rejects(fs.access(tabDir(library, 'garden')));
+  assert.equal(await removeInstance('garden'), null);
 });
 
 test('the site names an instance for each request without disturbing the others', async () => {
   const library = await libraryWith(sampleRound({ instance: 'kitchen' }));
-  const rounds = path.join(library, 'areas', 'interfaces', 'profiles', 'one', 'rounds');
-  await fs.mkdir(path.join(rounds, '2026-01-01-002-garden'));
-  await fs.writeFile(path.join(rounds, '2026-01-01-002-garden', 'round.json'), JSON.stringify(sampleRound({ id: '2026-01-01-002-garden', instance: 'garden' })));
+  await writeRound(library, 'interfaces', sampleRound({ id: '2026-01-01-002-garden', instance: 'garden' }));
   const own = (instance) => withNamed({ instance, area: 'interfaces', profile: 'one' }, async () => {
     // Let the other request run in between, as two requests to a server do.
     await new Promise((done) => setTimeout(done, 5));
@@ -418,12 +395,8 @@ test('an area counts what it has gained since it was consolidated, in every prof
   const answered = (at) => ({ answeredAt: at, verdict: 'skipped', chosen: [], scores: {}, feedback: { overall: '', options: {} } });
   const library = await libraryWith(sampleRound({ answer: answered('2026-01-02T09:00:00.000Z') }));
   const area = path.join(library, 'areas', 'interfaces');
-  const later = path.join(area, 'profiles', 'two', 'rounds', '2026-02-10-001-toggle');
-  await fs.mkdir(later, { recursive: true });
-  await fs.writeFile(path.join(later, 'round.json'), JSON.stringify(sampleRound({ id: '2026-02-10-001-toggle', answer: answered('2026-02-10T09:00:00.000Z') })));
-  const waiting = path.join(area, 'profiles', 'two', 'rounds', '2026-02-11-002-toggle');
-  await fs.mkdir(waiting, { recursive: true });
-  await fs.writeFile(path.join(waiting, 'round.json'), JSON.stringify(sampleRound({ id: '2026-02-11-002-toggle' })));
+  await writeRound(library, 'interfaces', sampleRound({ id: '2026-02-10-001-toggle', answer: answered('2026-02-10T09:00:00.000Z') }), 'two');
+  await writeRound(library, 'interfaces', sampleRound({ id: '2026-02-11-002-toggle' }), 'two');
   await fs.mkdir(path.join(area, 'profiles', 'one', 'notes'), { recursive: true });
   await fs.writeFile(path.join(area, 'profiles', 'one', 'notes', '2026-01-05-early.md'), '---\ndate: 2026-01-05\n---\n\n> Early.\n');
   await fs.writeFile(path.join(area, 'profiles', 'one', 'notes', '2026-02-12-late.md'), '---\ndate: 2026-02-12\n---\n\n> Late.\n');
@@ -435,10 +408,6 @@ test('an area counts what it has gained since it was consolidated, in every prof
 
 test('a rating round shows one thing and is answered with its score', async () => {
   const rating = sampleRound({ kind: 'rating', options: [{ id: 'a', file: 'a.html', label: 'Fern' }] });
-  assert.deepEqual(valid(rating), []);
-  assert.match(valid(sampleRound({ kind: 'rating' })).join(), /one option/);
-  assert.match(valid(sampleRound({ kind: 'ranking' })).join(), /kind, when given, is rating/);
-
   const library = await libraryWith(rating);
   const shown = { shownOrder: ['a'] };
   // The score is the answer, so a rating without one is refused.
@@ -450,8 +419,4 @@ test('a rating round shows one thing and is answered with its score', async () =
   // Not knowing the thing is an answer too, and replaces the score.
   await saveAnswer(library, rating.id, { verdict: 'unknown', ...shown });
   assert.equal(answeredAs((await listRounds(library))[0]), 'Don\'t know it');
-
-  // A round of options is never answered as a rating.
-  const choice = await libraryWith(sampleRound());
-  await assert.rejects(saveAnswer(choice, '2026-01-01-001-toggle', { verdict: 'unknown', shownOrder: ['a', 'b', 'c'] }), /only a rating round/);
 });
