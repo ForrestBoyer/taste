@@ -78,7 +78,7 @@ test('a tab whose rounds cannot be read says so and the others are still heard',
 
 test('an answer is described as the user saw it', () => {
   const answered = round('2026-01-01-001-opening', 'cards', {
-    answer: { verdict: 'chosen', chosen: ['b'], shownOrder: ['b', 'a'], scores: { a: 4, b: 8 }, feedback: { overall: 'Warmer is better', options: { a: 'Too curt' }, sketches: { a: 'sketch-a.svg' } } },
+    answer: { verdict: 'chosen', chosen: ['b'], shownOrder: ['b', 'a'], scores: { a: 4, b: 8 }, feedback: { overall: 'Warmer is better', options: { a: 'Too curt' }, sketches: { a: 'sketch-a-2.svg' } } },
     earlier: [{ verdict: 'none', chosen: [], shownOrder: ['b', 'a'] }],
   });
   assert.deepEqual(describeAnswer(answered), [
@@ -86,7 +86,7 @@ test('an answer is described as the user saw it', () => {
     '  Chose 1 "Long" (b) 8/10; left 2 "Short" (a) 4/10',
     '  Said: "Warmer is better"',
     '  On 2 (a): "Too curt"',
-    '  Drew: sketch-a.html',
+    '  Drew: sketch-a-2.html',
     '  This replaces an answer they gave before, kept under earlier.',
   ]);
   const none = round('2026-01-01-002-closing', 'cards', { answer: { verdict: 'none', chosen: [], shownOrder: ['a', 'b'] } });

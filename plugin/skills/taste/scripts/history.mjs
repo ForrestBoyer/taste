@@ -180,7 +180,7 @@ function describeRound(round) {
   for (const [key, file] of Object.entries(feedback.sketches ?? {})) {
     const on = key === 'overall' ? 'an idea on a blank page' : `option ${key}`;
     const at = feedback.sketchAt?.[key] === undefined ? '' : `, drawn at ${feedback.sketchAt[key]}ms`;
-    const files = [file, key === 'overall' ? null : `sketch-${key}.html`].filter(Boolean)
+    const files = [file, key === 'overall' ? null : file.replace(/\.svg$/, '.html')].filter(Boolean)
       .map((name) => path.join(roundsDir(library), round.id, name)).join(' and ');
     lines.push(`Sketch of ${on}${at}: ${files}`);
   }

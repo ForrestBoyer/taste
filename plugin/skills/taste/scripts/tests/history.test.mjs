@@ -11,7 +11,7 @@ const AREAS = [
 const round = (id, scope, topic = 'components/toggle') => ({
   id, medium: 'ios', platform: 'mobile', context: 'settings-list', topics: [topic], question: 'Which toggle?',
   options: [{ id: 'a', file: 'a.html', traits: { radius: 'full' } }, { id: 'b', file: 'b.html' }],
-  answer: { answeredAt: '2026-01-01T00:00:00.000Z', verdict: 'chosen', chosen: ['b'], shownOrder: ['b', 'a'], scores: { b: 8 }, feedback: { overall: 'Softer', options: { a: 'Too round' } } },
+  answer: { answeredAt: '2026-01-01T00:00:00.000Z', verdict: 'chosen', chosen: ['b'], shownOrder: ['b', 'a'], scores: { b: 8 }, feedback: { overall: 'Softer', options: { a: 'Too round' }, sketches: { a: 'sketch-a-2.svg' } } },
   ...scope,
 });
 
@@ -38,6 +38,7 @@ test('a topic is read with the ideas from the widest in, then its evidence from 
   ]);
   assert.match(stdout, /Verdict: chose b\n- a \[left, shown 2\] radius=full\n {4}feedback: Too round\n.*\n- b \[CHOSEN 8\/10, shown 1\]/);
   assert.match(stdout, /Overall feedback: Softer/);
+  assert.match(stdout, /Sketch of option a: .*r-4-same.sketch-a-2\.svg and .*r-4-same.sketch-a-2\.html/);
 
   // What a condensed preference does not yet account for: two rounds and a note.
   const preference = path.join(library, 'areas', 'screens', 'profiles', 'one', 'preferences', 'components', 'toggle.md');

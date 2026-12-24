@@ -702,7 +702,7 @@ export function validateAnswer(round, answer) {
   for (const [key, strokes] of Object.entries(answer?.feedback?.sketches ?? {})) {
     if (key !== 'overall' && !optionIds.includes(key)) errors.push(`sketch names unknown option "${key}"`);
     // Sent as strokes; stored as the name of the drawing made from them.
-    const stored = typeof strokes === 'string' && strokes === `sketch-${key}.svg`;
+    const stored = typeof strokes === 'string' && new RegExp(`^sketch-${key}(-\\d+)?\\.svg$`).test(strokes);
     if (!stored && !validStrokes(strokes)) errors.push(`sketch for "${key}" is not a list of strokes`);
   }
   const view = answer?.feedback?.view;
@@ -853,8 +853,8 @@ export function visitOrder(rounds) {
 export async function loadSketchStrokes(library, round) {
   const answer = round.answer;
   const strokes = {};
-  for (const key of Object.keys(answer?.feedback?.sketches ?? {})) {
-    const text = await fs.readFile(path.join(roundsDir(library), round.id, `sketch-${key}.json`), 'utf8').catch(() => null);
+  for (const [key, file] of Object.entries(answer?.feedback?.sketches ?? {})) {
+    const text = await fs.readFile(path.join(roundsDir(library), round.id, file.replace(/\.svg$/, '.json')), 'utf8').catch(() => null);
     if (text) strokes[key] = JSON.parse(text);
   }
   return strokes;
@@ -929,8 +929,6 @@ export async function saveAnswer(library, id, answer) {
   const errors = validateAnswer(round, { ...clean, feedback: { ...clean.feedback, sketches, view: answer?.feedback?.view } });
   if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
   const folder = path.join(roundsDir(library), id);
-  const file = path.join(folder, 'round.json');
-  const temporary = `${file}.${process.pid}.tmp`;
   const viewport = viewportOf(round, guideOf(library));
   const view = answer?.feedback?.view;
   if (view) clean.feedback.view = view;
@@ -938,21 +936,28 @@ export async function saveAnswer(library, id, answer) {
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
   if (moments.length) clean.feedback.sketchAt = Object.fromEntries(moments);
-  for (const key of Object.keys(sketches)) clean.feedback.sketches[key] = `sketch-${key}.svg`;
   // Answering a round again keeps the answer it replaces, unless nothing
-  // but the time differs, in its drawings too.
+  // but the time differs.
+  const drawn = round.answer?.feedback?.sketches ?? {};
   const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
-  if (round.answer && same(round.answer, clean) && isDeepStrictEqual(await loadSketchStrokes(library, round), sketches)) return round.answer;
-  const earlier = await keepSketches(folder, [...(round.earlier ?? []), ...(round.answer ? [round.answer] : [])]);
+  if (round.answer && isDeepStrictEqual(Object.keys(drawn).sort(), Object.keys(sketches).sort())
+    && isDeepStrictEqual(await loadSketchStrokes(library, round), sketches)
+    && same(round.answer, { ...clean, feedback: { ...clean.feedback, ...(round.answer.feedback?.sketches ? { sketches: drawn } : {}) } })) return round.answer;
+  const earlier = ownDrawings([...(round.earlier ?? []), ...(round.answer ? [round.answer] : [])]);
+  const number = drawingNumber(earlier);
   for (const [key, strokes] of Object.entries(sketches)) {
+    const name = `sketch-${key}${number}`;
     const svg = sketchSvg(strokes, viewport);
-    await fs.writeFile(path.join(folder, `sketch-${key}.svg`), svg);
-    await fs.writeFile(path.join(folder, `sketch-${key}.json`), JSON.stringify(strokes));
+    await fs.writeFile(path.join(folder, `${name}.svg`), svg);
+    await fs.writeFile(path.join(folder, `${name}.json`), JSON.stringify(strokes));
+    clean.feedback.sketches[key] = `${name}.svg`;
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
     const html = await fs.readFile(path.join(folder, option.file), 'utf8');
-    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg, view));
+    await fs.writeFile(path.join(folder, `${name}.html`), sketchedOption(html, svg, view));
   }
+  const file = path.join(folder, 'round.json');
+  const temporary = `${file}.${process.pid}.tmp`;
   // A new answer has not been processed yet.
   const { processed, ...rest } = round;
   await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...(earlier.length ? { earlier } : {}), answer: clean }, null, 2)}\n`);
@@ -960,36 +965,29 @@ export async function saveAnswer(library, id, answer) {
   return clean;
 }
 
-// Gives the drawings of the answers a new one replaces names of their own,
-// such as sketch-b-1.svg for the first answer, before the new drawings take
-// theirs. Only the last answer to draw on an option still has its files: a
-// drawing replaced before they were kept is gone, and is named as lost
-// rather than left pointing at a later one.
-async function keepSketches(folder, answers) {
-  const kept = [...answers];
+// What follows the option in the names of an answer's drawings: nothing for
+// the first answer, then -2, -3 and on. No file of an earlier answer is ever
+// written again, so a save that fails leaves the answers before it whole.
+function drawingNumber(earlier) {
+  const used = new Set(earlier.flatMap((answer) => Object.values(answer.feedback?.sketches ?? {})).map((file) => Number(file.match(/-(\d+)\.svg$/)?.[1] ?? 1)));
+  let number = earlier.length + 1;
+  while (used.has(number)) number += 1;
+  return number === 1 ? '' : `-${number}`;
+}
+
+// Drawings once shared one name, so each wrote over the one before. Of the
+// answers that name the same drawing only the last still has it; the others
+// say theirs is lost rather than show a later one.
+function ownDrawings(answers) {
   const seen = new Set();
-  for (let at = kept.length - 1; at >= 0; at -= 1) {
-    const sketches = { ...kept[at].feedback?.sketches };
-    const lost = [...(kept[at].feedback?.lostSketches ?? [])];
-    for (const [key, name] of Object.entries(sketches)) {
-      if (name !== `sketch-${key}.svg`) continue;
-      if (seen.has(key)) {
-        delete sketches[key];
-        lost.push(key);
-        continue;
-      }
-      seen.add(key);
-      const own = `sketch-${key}-${at + 1}`;
-      for (const type of ['svg', 'json', 'html']) {
-        await fs.copyFile(path.join(folder, `sketch-${key}.${type}`), path.join(folder, `${own}.${type}`)).catch((error) => {
-          if (error.code !== 'ENOENT') throw error;
-        });
-      }
-      sketches[key] = `${own}.svg`;
-    }
-    if (kept[at].feedback?.sketches) kept[at] = { ...kept[at], feedback: { ...kept[at].feedback, sketches, ...(lost.length ? { lostSketches: lost } : {}) } };
-  }
-  return kept;
+  return answers.reduceRight((kept, answer) => {
+    const sketches = Object.entries(answer.feedback?.sketches ?? {});
+    const lost = sketches.filter(([, file]) => seen.has(file)).map(([key]) => key);
+    for (const [, file] of sketches) seen.add(file);
+    if (!lost.length) return [answer, ...kept];
+    const left = Object.fromEntries(sketches.filter(([key]) => !lost.includes(key)));
+    return [{ ...answer, feedback: { ...answer.feedback, sketches: left, lostSketches: [...(answer.feedback.lostSketches ?? []), ...lost] } }, ...kept];
+  }, []);
 }
 
 function trimText(value) {
