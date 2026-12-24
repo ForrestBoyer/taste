@@ -108,8 +108,8 @@ export function describeAnswer(round) {
   else lines.push(`  ${answer.verdict === 'none' ? 'None of these' : 'Skipped'}: ${left}`);
   if (answer.feedback?.overall) lines.push(`  Said: "${answer.feedback.overall}"`);
   for (const [id, text] of Object.entries(answer.feedback?.options ?? {})) lines.push(`  On ${order.indexOf(id) + 1} (${id}): "${text}"`);
-  const sketches = Object.keys(answer.feedback?.sketches ?? {});
-  if (sketches.length) lines.push(`  Drew: ${sketches.map((key) => (key === 'overall' ? 'sketch-overall.svg' : `sketch-${key}.html`)).join(', ')}`);
+  const sketches = Object.entries(answer.feedback?.sketches ?? {});
+  if (sketches.length) lines.push(`  Drew: ${sketches.map(([key, file]) => (key === 'overall' ? file : file.replace(/\.svg$/, '.html'))).join(', ')}`);
   if (round.earlier?.length) lines.push('  This replaces an answer they gave before, kept under earlier.');
   return lines;
 }

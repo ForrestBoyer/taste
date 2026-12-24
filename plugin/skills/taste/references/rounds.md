@@ -210,8 +210,10 @@ when the round was answered; a drawing is saved as it sat at that view, and
 The page numbers options by position and shows each option's `label` beside
 its number. The user can step back to an answered round and change it until
 it is processed; submitting again keeps the answer it replaces under
-`earlier`, so read `earlier` as well as `answer`. Once an answer is
-recorded and acted on, run
+`earlier`, so read `earlier` as well as `answer`. Each answer after the first
+has its own number in the names of its drawings, such as `sketch-b-2.svg` and
+`sketch-b-2.html`, and `lostSketches` lists any that were replaced before
+drawings were kept. Once an answer is recorded and acted on, run
 `node scripts/processed.mjs <round-id> --instance <name>` and the round
 leaves the page. Only an answer `wait.mjs` has told you on this
 machine, and the user has not changed since, is marked. For any other, listen

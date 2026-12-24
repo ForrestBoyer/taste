@@ -15,6 +15,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const referencesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../references');
 
@@ -701,7 +702,7 @@ export function validateAnswer(round, answer) {
   for (const [key, strokes] of Object.entries(answer?.feedback?.sketches ?? {})) {
     if (key !== 'overall' && !optionIds.includes(key)) errors.push(`sketch names unknown option "${key}"`);
     // Sent as strokes; stored as the name of the drawing made from them.
-    const stored = typeof strokes === 'string' && strokes === `sketch-${key}.svg`;
+    const stored = typeof strokes === 'string' && new RegExp(`^sketch-${key}(-\\d+)?\\.svg$`).test(strokes);
     if (!stored && !validStrokes(strokes)) errors.push(`sketch for "${key}" is not a list of strokes`);
   }
   const view = answer?.feedback?.view;
@@ -877,8 +878,8 @@ export function visitOrder(rounds) {
 export async function loadSketchStrokes(library, round) {
   const answer = round.answer;
   const strokes = {};
-  for (const key of Object.keys(answer?.feedback?.sketches ?? {})) {
-    const text = await fs.readFile(path.join(roundsDir(library), round.id, `sketch-${key}.json`), 'utf8').catch(() => null);
+  for (const [key, file] of Object.entries(answer?.feedback?.sketches ?? {})) {
+    const text = await fs.readFile(path.join(roundsDir(library), round.id, file.replace(/\.svg$/, '.json')), 'utf8').catch(() => null);
     if (text) strokes[key] = JSON.parse(text);
   }
   return strokes;
@@ -928,7 +929,20 @@ export async function loadRoundWithHtml(library, round) {
   return { ...round, viewport: viewportOf(round, guideOf(library)), media: await hasMedia(folder), options, ...(tester ? { tester } : {}) };
 }
 
-export async function saveAnswer(library, id, answer) {
+// Answers to a round are saved one after another, so each keeps the one
+// before it, however close together they are sent.
+const saving = new Map();
+export function saveAnswer(library, id, answer) {
+  const key = path.join(roundsDir(library), id);
+  const save = () => replaceAnswer(library, id, answer);
+  const turn = (saving.get(key) ?? Promise.resolve()).then(save, save);
+  saving.set(key, turn);
+  const done = () => { if (saving.get(key) === turn) saving.delete(key); };
+  turn.then(done, done);
+  return turn;
+}
+
+async function replaceAnswer(library, id, answer) {
   const rounds = await listRounds(library);
   const round = rounds.find((candidate) => candidate.id === id);
   if (!round) throw Object.assign(new Error(`No round "${id}"`), { status: 404 });
@@ -960,28 +974,58 @@ export async function saveAnswer(library, id, answer) {
   const moments = Object.entries(answer?.feedback?.sketchAt ?? {})
     .filter(([key, at]) => sketches[key] && key !== 'overall' && Number.isInteger(at) && at >= 0);
   if (moments.length) clean.feedback.sketchAt = Object.fromEntries(moments);
+  // Answering a round again keeps the answer it replaces, unless nothing
+  // but the time differs.
+  const drawn = round.answer?.feedback?.sketches ?? {};
+  const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
+  if (round.answer && isDeepStrictEqual(Object.keys(drawn).sort(), Object.keys(sketches).sort())
+    && isDeepStrictEqual(await loadSketchStrokes(library, round), sketches)
+    && same(round.answer, { ...clean, feedback: { ...clean.feedback, ...(round.answer.feedback?.sketches ? { sketches: drawn } : {}) } })) return round.answer;
+  const earlier = ownDrawings([...(round.earlier ?? []), ...(round.answer ? [round.answer] : [])]);
+  const number = drawingNumber(earlier);
   for (const [key, strokes] of Object.entries(sketches)) {
+    const name = `sketch-${key}${number}`;
     const svg = sketchSvg(strokes, viewport);
-    await fs.writeFile(path.join(folder, `sketch-${key}.svg`), svg);
-    await fs.writeFile(path.join(folder, `sketch-${key}.json`), JSON.stringify(strokes));
-    clean.feedback.sketches[key] = `sketch-${key}.svg`;
+    await fs.writeFile(path.join(folder, `${name}.svg`), svg);
+    await fs.writeFile(path.join(folder, `${name}.json`), JSON.stringify(strokes));
+    clean.feedback.sketches[key] = `${name}.svg`;
     if (key === 'overall') continue;
     const option = round.options.find((candidate) => candidate.id === key);
     const html = await fs.readFile(path.join(folder, option.file), 'utf8');
-    await fs.writeFile(path.join(folder, `sketch-${key}.html`), sketchedOption(html, svg, view));
+    await fs.writeFile(path.join(folder, `${name}.html`), sketchedOption(html, svg, view));
   }
   const file = path.join(folder, 'round.json');
   const temporary = `${file}.${process.pid}.tmp`;
-  // Answering a round again keeps the answer it replaces, unless nothing
-  // but the time differs.
-  const same = (a, b) => JSON.stringify({ ...a, answeredAt: 0 }) === JSON.stringify({ ...b, answeredAt: 0 });
-  if (round.answer && same(round.answer, clean)) return round.answer;
-  const earlier = round.answer ? { earlier: [...(round.earlier ?? []), round.answer] } : {};
   // A new answer has not been processed yet.
   const { processed, ...rest } = round;
-  await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...earlier, answer: clean }, null, 2)}\n`);
+  await fs.writeFile(temporary, `${JSON.stringify({ ...rest, ...(earlier.length ? { earlier } : {}), answer: clean }, null, 2)}\n`);
   await fs.rename(temporary, file);
   return clean;
+}
+
+// What follows the option in the names of an answer's drawings: nothing for
+// the first answer, then -2, -3 and on. No file of an earlier answer is ever
+// written again, so a save that fails leaves the answers before it whole.
+function drawingNumber(earlier) {
+  const used = new Set(earlier.flatMap((answer) => Object.values(answer.feedback?.sketches ?? {})).map((file) => Number(file.match(/-(\d+)\.svg$/)?.[1] ?? 1)));
+  let number = earlier.length + 1;
+  while (used.has(number)) number += 1;
+  return number === 1 ? '' : `-${number}`;
+}
+
+// Drawings once shared one name, so each wrote over the one before. Of the
+// answers that name the same drawing only the last still has it; the others
+// say theirs is lost rather than show a later one.
+function ownDrawings(answers) {
+  const seen = new Set();
+  return answers.reduceRight((kept, answer) => {
+    const sketches = Object.entries(answer.feedback?.sketches ?? {});
+    const lost = sketches.filter(([, file]) => seen.has(file)).map(([key]) => key);
+    for (const [, file] of sketches) seen.add(file);
+    if (!lost.length) return [answer, ...kept];
+    const left = Object.fromEntries(sketches.filter(([key]) => !lost.includes(key)));
+    return [{ ...answer, feedback: { ...answer.feedback, sketches: left, lostSketches: [...(answer.feedback.lostSketches ?? []), ...lost] } }, ...kept];
+  }, []);
 }
 
 function trimText(value) {

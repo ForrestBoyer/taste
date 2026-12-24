@@ -191,7 +191,7 @@ and context names before making new ones.
 
 6. Read each answer in full with
    `node scripts/history.mjs <topic> --instance <name>`, including scores,
-   feedback and any sketch (`sketch-<option>.html`, `sketch-overall.svg`),
+   feedback and any sketch, in the files it names,
    where red marks what is wrong and green what is right. Work out the
    reason: what made the chosen option good and the others worse. If an
    idea already explains it, the answer is more evidence for that idea. If
