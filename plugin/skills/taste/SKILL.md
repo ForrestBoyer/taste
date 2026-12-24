@@ -446,8 +446,9 @@ for. For every change to the method:
    limit; what decides the length is whether each line changes what an
    agent does.
 
-Then run `node --test scripts/tests/*.test.mjs`, which checks every place
-`REQUESTS.md` names, and `node scripts/site.mjs start`.
+Then run `node --test scripts/tests/*.test.mjs`, about 15 seconds on a
+library and site of its own, which also checks every place `REQUESTS.md`
+names, and `node scripts/site.mjs start`.
 
 ## Other uses
 

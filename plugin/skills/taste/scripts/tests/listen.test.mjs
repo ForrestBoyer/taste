@@ -1,10 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { inTab, markProcessed, saveAnswer } from '../lib/store.mjs';
 import { describeAnswer, siteNews } from '../lib/listen.mjs';
+import { makeLibrary } from './home.mjs';
 
 const AREAS = [
   { id: 'everything', about: 'Anything at all' },
@@ -25,23 +23,7 @@ function round(id, instance, overrides = {}) {
   };
 }
 
-// A library with two areas, and the rounds given in each.
-async function libraryWith(roundsByArea) {
-  const library = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-'));
-  await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: AREAS }));
-  for (const area of AREAS.map((each) => each.id)) {
-    const profile = path.join(library, 'areas', area, 'profiles', 'one');
-    await fs.mkdir(path.join(profile, 'rounds'), { recursive: true });
-    for (const each of roundsByArea[area] ?? []) {
-      const folder = path.join(profile, 'rounds', each.id);
-      await fs.mkdir(folder);
-      await fs.writeFile(path.join(folder, 'round.json'), JSON.stringify(each));
-      for (const option of each.options) await fs.writeFile(path.join(folder, option.file), `<p>${option.id}</p>`);
-    }
-  }
-  return library;
-}
-
+const libraryWith = (roundsByArea) => makeLibrary(AREAS, roundsByArea);
 const tab = (library, name, area) => ({ name, library, area, profile: 'one' });
 const chose = (id, extra = {}) => ({ verdict: 'chosen', chosen: [id], shownOrder: ['b', 'a'], ...extra });
 

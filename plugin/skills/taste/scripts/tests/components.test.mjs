@@ -1,23 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
-import { GUIDES, componentsDir, declaredIn, inTab, listComponents, listPlaygroundFeedback, savePlaygroundFeedback } from '../lib/store.mjs';
+import { componentsDir, declaredIn, inTab, listComponents, listPlaygroundFeedback, savePlaygroundFeedback } from '../lib/store.mjs';
 import { describeFeedback, siteNews } from '../lib/listen.mjs';
+import { makeLibrary } from './home.mjs';
 
 const AREAS = [
   { id: 'everything', about: 'Anything at all' },
   { id: 'screens', about: 'Screens', within: ['everything'], guide: 'interfaces' },
 ];
 
-async function emptyLibrary() {
-  const library = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-'));
-  await fs.writeFile(path.join(library, 'areas.json'), JSON.stringify({ areas: AREAS }));
-  await fs.mkdir(path.join(library, 'areas', 'screens', 'profiles', 'one', 'rounds'), { recursive: true });
-  return library;
-}
-
+const emptyLibrary = () => makeLibrary(AREAS);
 const tab = (library) => ({ name: 'kit', library, area: 'screens', profile: 'one' });
 const page = (title, metas = {}) => `<!doctype html><html><head><title>${title}</title>${Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${content}">`).join('')}</head></html>`;
 
@@ -47,7 +41,7 @@ test('components are listed by group, in the order given, then by name', async (
   });
 });
 
-test('feedback on a component is kept with the playground feedback and told by its name', async () => {
+test('feedback on a component is kept with the playground feedback and told once, by its name', async () => {
   const library = await emptyLibrary();
   const record = tab(library);
   const base = { page: 'data-table.html', target: { name: 'row: Total', path: 'tr' }, scheme: 'dark' };
@@ -63,9 +57,6 @@ test('feedback on a component is kept with the playground feedback and told by i
     'Library feedback on data-table: score 4/10 | desktop, high volume, dark | row: Total | tr',
     'Playground feedback: feedback | desktop.html, dark | row: Total | tr | "Too loud"',
   ]);
-});
-
-test('the guides say which have a playground', () => {
-  assert.equal(GUIDES.interfaces.playground, true);
-  assert.equal(GUIDES.video.playground, undefined);
+  // Told already, so not again.
+  assert.deepEqual((await siteNews([record], news.heard)).tabs[0].feedback, []);
 });

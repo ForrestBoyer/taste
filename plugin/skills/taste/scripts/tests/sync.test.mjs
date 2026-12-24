@@ -1,49 +1,47 @@
 // Two machines, each with its own clone of one library, kept the same
 // through the remote.
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { repositoryOf, tabsDir } from '../lib/store.mjs';
 import { pullLibrary, share } from '../lib/sync.mjs';
+import { folder, git } from './home.mjs';
 
 // Git may give a file back with other line endings.
 const read = async (file) => (await fs.readFile(file, 'utf8')).trim();
-const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const libraryIn = (root) => path.join(root, 'plugin', 'skills', 'mine');
 
-async function machines() {
-  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-sync-'));
-  const remote = path.join(home, 'remote.git');
-  git(home, 'init', '-q', '--bare', '-b', 'main', remote);
-  const clone = (name) => {
-    const root = path.join(home, name);
-    git(home, 'clone', '-q', remote, root);
-    git(root, 'config', 'user.name', 'Taste');
-    git(root, 'config', 'user.email', 'taste@example.com');
-    git(root, 'checkout', '-q', '-B', 'main');
-    return root;
-  };
-  const first = clone('first');
-  const library = path.join(first, 'plugin', 'skills', 'mine');
-  await fs.mkdir(library, { recursive: true });
-  await fs.writeFile(path.join(library, 'areas.json'), '{}\n');
+// Made once and copied for each test: the clones find the remote beside
+// them.
+let made;
+before(async () => {
+  made = folder('made');
+  git(made, 'init', '-q', '--bare', '--template=', 'remote.git');
+  const first = path.join(made, 'first');
+  git(made, 'clone', '-q', '--template=', 'remote.git', first);
+  git(first, 'remote', 'set-url', 'origin', '../remote.git');
+  await fs.mkdir(libraryIn(first), { recursive: true });
+  await fs.writeFile(path.join(libraryIn(first), 'areas.json'), '{}\n');
   git(first, 'add', '-A');
   git(first, 'commit', '-q', '-m', 'Start');
-  git(first, 'push', '-q', '-u', 'origin', 'main');
-  const second = clone('second');
-  return { first, second, library, there: path.join(second, 'plugin', 'skills', 'mine') };
-}
-
-test('tabs are kept at the root of the library\'s repository, outside the library', async () => {
-  const { first, library } = await machines();
-  assert.equal(repositoryOf(library), path.resolve(first));
-  assert.equal(tabsDir(library), path.join(path.resolve(first), 'tabs'));
+  git(first, 'push', '-q', '-u', 'origin', 'HEAD:main');
+  await fs.cp(first, path.join(made, 'second'), { recursive: true });
 });
+
+async function machines() {
+  const home = folder('machines');
+  await fs.cp(made, home, { recursive: true });
+  const first = path.join(home, 'first');
+  const second = path.join(home, 'second');
+  return { first, second, library: libraryIn(first), there: libraryIn(second) };
+}
 
 test('what is shared reaches the other machine, and nothing else that was staged', async () => {
   const { first, library, there } = await machines();
+  // Tabs are at the root of the library's repository, outside the library.
+  assert.equal(repositoryOf(library), path.resolve(first));
+  assert.equal(tabsDir(library), path.join(path.resolve(first), 'tabs'));
   const tab = path.join(first, 'tabs', 'kitchen');
   await fs.mkdir(tab, { recursive: true });
   await fs.writeFile(path.join(tab, 'tab.json'), '{"name":"kitchen"}\n');
@@ -74,11 +72,28 @@ test('a push the remote refuses is merged and pushed again', async () => {
   assert.equal(git(first, 'rev-parse', 'HEAD'), git(second, 'rev-parse', 'HEAD'));
 });
 
+test('two machines that changed one file each keep their own, with no merge left half done', async (t) => {
+  const { second, library, there } = await machines();
+  const said = t.mock.method(console, 'error', () => {});
+  await fs.writeFile(path.join(library, 'areas.json'), 'here\n');
+  await fs.writeFile(path.join(there, 'areas.json'), 'there\n');
+  assert.equal(await share(library, [path.join(library, 'areas.json')], 'Here'), true);
+  assert.equal(await share(there, [path.join(there, 'areas.json')], 'There'), false);
+  assert.equal(await pullLibrary(there), false);
+  assert.equal(said.mock.callCount(), 2);
+  assert.equal(await read(path.join(there, 'areas.json')), 'there');
+  assert.equal(git(second, 'log', '-1', '--format=%s'), 'There');
+  assert.equal(git(second, 'status', '--porcelain'), '');
+  await assert.rejects(fs.access(path.join(second, '.git', 'MERGE_HEAD')));
+});
+
 test('a path outside the repository, or a library in none, is left alone', async () => {
-  const { library } = await machines();
-  const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'taste-outside-'));
-  await fs.writeFile(path.join(outside, 'work.json'), '{}\n');
-  assert.equal(await share(library, [path.join(outside, 'work.json')], 'Outside'), false);
-  assert.equal(await share(outside, [path.join(outside, 'work.json')], 'No repository'), false);
+  const { first, library } = await machines();
+  const outside = folder('outside');
+  const file = path.join(outside, 'work.json');
+  await fs.writeFile(file, '{}\n');
+  assert.equal(await share(library, [file], 'Outside'), false);
+  assert.equal(git(first, 'log', '-1', '--format=%s'), 'Start');
+  assert.equal(await share(outside, [file], 'No repository'), false);
   assert.equal(await pullLibrary(outside), false);
 });
