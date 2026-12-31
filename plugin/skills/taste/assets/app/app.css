@@ -134,14 +134,19 @@ button.primary kbd { border-color: currentColor; }
 }
 .score-value:hover { color: var(--text); background: var(--well-strong); }
 .score-value[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.card-line .icon { min-height: 28px; width: 30px; }
-/* In a rating round the score is the answer, so it leads under the thing,
-   at a size to press without aiming. Only the pen stays beside it. */
-.options.rating .card-line { justify-content: center; }
-.options.rating .card-line .icon:not(.sketch-toggle) { display: none; }
-.options.rating .score { flex: 0 1 440px; max-width: 440px; margin: 0; padding: 3px; border-radius: 9px; }
+.card-line .icon, .card-head .icon { min-height: 28px; width: 30px; }
+/* In a rating round the score is the answer, so it is the one control
+   under the thing, at a size to press without aiming. The pen sits above,
+   beside the title. While it is out, its tools take the score's place and
+   the score keeps its room, so the thing stays where it is. */
+.options.rating .card-head .sketch-toggle { grid-column: 3; justify-self: end; }
+.options.rating .card-head .option-current { grid-column: 1; justify-self: start; }
+.options.rating .card-line { display: grid; grid-template-columns: minmax(0, 1fr); }
+.options.rating .card-line > * { grid-area: 1 / 1; justify-self: center; }
+.options.rating .card-line .icon { display: none; }
+.options.rating .score { width: 100%; max-width: 440px; margin: 0; padding: 3px; border-radius: 9px; }
 .options.rating .score-value { min-height: 38px; font-size: 15px; font-weight: 600; border-radius: 7px; }
-.card-line .icon svg { width: 15px; height: 15px; }
+.card-line .icon svg, .card-head .icon svg { width: 15px; height: 15px; }
 .card textarea { width: 100%; }
 
 textarea {
@@ -277,6 +282,8 @@ button[hidden], .focus-pick[hidden] { display: none; }
 .sketch-tools { display: none; align-items: center; gap: 4px; margin-right: auto; }
 .card.sketching .sketch-tools { display: flex; }
 .card.sketching .score, .card.sketching .note-toggle { display: none; }
+.options.rating .card.sketching .score { display: flex; visibility: hidden; }
+.options.rating .sketch-tools { margin: 0; white-space: nowrap; }
 .sketch-tools button:not(.swatch) { min-height: 28px; padding: 0 10px; }
 .sketch-surface { position: relative; }
 .sketch-surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
