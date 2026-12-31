@@ -69,7 +69,7 @@ the opposite of an earlier request, only the later one is listed.
 | Request | Carried by |
 | --- | --- |
 | Optional 1–10 scores per option, more than one choice, or none | `references/rounds.md`, site |
-| Sketch over an option where it is, at its zoom, without opening another page, and the drawing stays on what it was drawn over | `references/rounds.md`, site, `assets/graphs/kit.js` |
+| Sketch over an option where it is, in rating rounds too, at its zoom, without opening another page, and the drawing stays on what it was drawn over | `references/rounds.md`, site, `assets/graphs/kit.js` |
 | An idea can be sketched on a blank page | site |
 | Pen colors mean the same everywhere: red is wrong, green is right | SKILL: Train step 6; `references/rounds.md`, site |
 | Record taste the user shows outside rounds, as notes | SKILL: Notes |

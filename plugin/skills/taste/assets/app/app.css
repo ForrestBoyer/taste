@@ -135,10 +135,10 @@ button.primary kbd { border-color: currentColor; }
 .score-value:hover { color: var(--text); background: var(--well-strong); }
 .score-value[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .card-line .icon { min-height: 28px; width: 30px; }
-/* In a rating round the score is the answer, so it is the one control
-   under the thing, at a size to press without aiming. */
+/* In a rating round the score is the answer, so it leads under the thing,
+   at a size to press without aiming. Only the pen stays beside it. */
 .options.rating .card-line { justify-content: center; }
-.options.rating .card-line .icon { display: none; }
+.options.rating .card-line .icon:not(.sketch-toggle) { display: none; }
 .options.rating .score { flex: 0 1 440px; max-width: 440px; margin: 0; padding: 3px; border-radius: 9px; }
 .options.rating .score-value { min-height: 38px; font-size: 15px; font-weight: 600; border-radius: 7px; }
 .card-line .icon svg { width: 15px; height: 15px; }
