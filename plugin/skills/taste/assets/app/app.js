@@ -795,6 +795,17 @@ function setScore(card, optionId, score) {
 // A rating round shows one thing the user is asked to score.
 const isRating = () => round?.kind === 'rating';
 
+// Whether Enter in a rating round presses the focused button rather than
+// sending the answer. Until there is an answer it presses any button. After
+// that it sends the answer, except from the pen and its tools, Skip, or an
+// answer not yet picked.
+function pressesOnEnter(target) {
+  const button = target.closest('a, button');
+  if (!button) return false;
+  return verdict() === 'skipped'
+    || button.matches('a, .sketch-toggle, .card.sketching .sketch-tools button, #sketch-idea, #skip, :is(.score-value, #none)[aria-pressed="false"]');
+}
+
 function select(optionId) {
   if (selection.has(optionId)) selection.delete(optionId);
   else selection.add(optionId);
@@ -1552,15 +1563,14 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   // In a rating round the number keys give the score, 0 for ten, and Enter
-  // sends it. On a button Enter presses that button, except the score already
-  // given, so clicking a score and pressing Enter sends it too.
+  // sends it.
   if (isRating()) {
     if (/^[0-9]$/.test(event.key)) {
       setScore(el('options').firstElementChild, shown[0].id, Number(event.key) || 10);
       // Enter now sends this score, whichever button was used last.
       document.activeElement?.blur();
     }
-    if (event.key === 'Enter' && !event.target.closest('a, button:not(.score-value[aria-pressed="true"])')) {
+    if (event.key === 'Enter' && !event.repeat && !pressesOnEnter(event.target)) {
       event.preventDefault();
       submit(verdict());
     }
