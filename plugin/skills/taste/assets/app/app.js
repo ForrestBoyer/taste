@@ -416,11 +416,15 @@ function renderRound(next, counts) {
       const card = document.createElement('article');
       card.className = 'card';
       card.dataset.option = option.id;
+      // In a rating round the pen sits beside the title, where it takes no
+      // room from the option or the scores.
+      const pen = `<button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M16.500 2.500l3.500 3.500-9.500 9.500-4.500 1 1-4.500z"/><path d="M6 16.500c-2.500 1-2.500 4 .500 4 3 0 3.500-2 6-2s3 2 5.500 2c1.500 0 2.500-.500 3-1"/></svg><span class="tip">Sketch on it</span></button>`;
       card.innerHTML = `
         <div class="card-head">
           <button type="button" class="choose filled secondary" aria-pressed="false" title="${single ? 'Yes, I like it' : `Choose (${index + 1})`}"${rating ? ' hidden' : ''}>${single ? 'Yes' : index + 1}</button>
           ${option.label ? `<span class="option-label" title="${escapeHtml(option.label)}">${escapeHtml(option.label)}</span>` : ''}
           ${option.current ? '<span class="option-current">Current</span>' : ''}
+          ${rating ? pen : ''}
         </div>
         <div class="stage"></div>
         <div class="card-line">
@@ -433,7 +437,7 @@ function renderRound(next, counts) {
             <button type="button" class="quiet sketch-clear">Clear</button>
             <button type="button" class="filled sketch-done">Done</button>
           </div>
-          <button type="button" class="icon sketch-toggle" aria-pressed="false" aria-label="Sketch on option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M16.500 2.500l3.500 3.500-9.500 9.500-4.500 1 1-4.500z"/><path d="M6 16.500c-2.500 1-2.500 4 .500 4 3 0 3.500-2 6-2s3 2 5.500 2c1.500 0 2.500-.500 3-1"/></svg><span class="tip">Sketch on it</span></button>
+          ${rating ? '' : pen}
           <button type="button" class="icon note-toggle" aria-pressed="false" aria-controls="feedback-${option.id}" aria-label="Say why for option ${index + 1}"><svg viewBox="0 0 24 24"><path d="M5 5.500h14v10H11l-4 3.500v-3.500H5z"/></svg><span class="tip">Say why</span></button>
           <button type="button" class="icon expand" aria-pressed="false" aria-label="View option ${index + 1} full size"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><span class="tip">Full size</span></button>
         </div>
@@ -790,6 +794,17 @@ function setScore(card, optionId, score) {
 
 // A rating round shows one thing the user is asked to score.
 const isRating = () => round?.kind === 'rating';
+
+// Whether Enter in a rating round presses the focused button rather than
+// sending the answer. Until there is an answer it presses any button. After
+// that it sends the answer, except from the pen and its tools, Skip, or an
+// answer not yet picked.
+function pressesOnEnter(target) {
+  const button = target.closest('a, button');
+  if (!button) return false;
+  return verdict() === 'skipped'
+    || button.matches('a, .sketch-toggle, .card.sketching .sketch-tools button, #sketch-idea, #skip, :is(.score-value, #none)[aria-pressed="false"]');
+}
 
 function select(optionId) {
   if (selection.has(optionId)) selection.delete(optionId);
@@ -1534,7 +1549,7 @@ document.addEventListener('keydown', (event) => {
     setFocus((focused + (event.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length);
     return;
   }
-  if (focused !== null && event.key === 'Enter') {
+  if (focused !== null && event.key === 'Enter' && !isRating()) {
     select(shown[focused].id);
     return;
   }
@@ -1550,8 +1565,15 @@ document.addEventListener('keydown', (event) => {
   // In a rating round the number keys give the score, 0 for ten, and Enter
   // sends it.
   if (isRating()) {
-    if (/^[0-9]$/.test(event.key)) setScore(el('options').firstElementChild, shown[0].id, Number(event.key) || 10);
-    if (event.key === 'Enter') submit(verdict());
+    if (/^[0-9]$/.test(event.key)) {
+      setScore(el('options').firstElementChild, shown[0].id, Number(event.key) || 10);
+      // Enter now sends this score, whichever button was used last.
+      document.activeElement?.blur();
+    }
+    if (event.key === 'Enter' && !event.repeat && !pressesOnEnter(event.target)) {
+      event.preventDefault();
+      submit(verdict());
+    }
     return;
   }
   const number = Number(event.key);
