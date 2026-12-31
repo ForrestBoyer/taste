@@ -1538,7 +1538,7 @@ document.addEventListener('keydown', (event) => {
     setFocus((focused + (event.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length);
     return;
   }
-  if (focused !== null && event.key === 'Enter') {
+  if (focused !== null && event.key === 'Enter' && !isRating()) {
     select(shown[focused].id);
     return;
   }

@@ -139,6 +139,8 @@ button.primary kbd { border-color: currentColor; }
    under the thing, at a size to press without aiming. The pen sits above,
    beside the title. While it is out, its tools take the score's place and
    the score keeps its room, so the thing stays where it is. */
+.options.rating .card-head > * { grid-row: 1; }
+.options.rating .card-head .option-label { overflow-wrap: anywhere; }
 .options.rating .card-head .sketch-toggle { grid-column: 3; justify-self: end; }
 .options.rating .card-head .option-current { grid-column: 1; justify-self: start; }
 .options.rating .card-line { display: grid; grid-template-columns: minmax(0, 1fr); }
